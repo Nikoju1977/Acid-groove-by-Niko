@@ -22,3 +22,6 @@ AudioWorklet, filtre non linéaire, port Open303 après audit, véritable slide 
 
 ## Masterpiece Studio V0.4
 Mode par défaut Acidcore 175 BPM, 7 minutes (306 mesures, 419,657 secondes), énergie 85%, complexité 80%, émotion 70%, analogique 90%, variations 75%, mastering Club. Tous les réglages modifient effectivement le PCM. Motif récurrent, progression harmonique, nappes, variations par phrases, sidechain, transitions et compression liée stéréo avec saturation de sortie. Club/Dynamic/Streaming sont des profils DSP, pas une certification LUFS ou true peak. Tests : 96 presets à 8 kHz, rendu complet par blocs de 419,657 s à 8 kHz, rendu WAV court à 44,1 kHz, déterminisme et effet des six réglages. MP3, rendu intégral 44,1 kHz et écoute navigateur non encore validés.
+
+## V0.5 Production Universe
+160 presets. Fusion de deux styles avec blend 0–100%, alternance de familles rythmiques en Auto ; 12 tonalités, 8 gammes, 8 rythmiques, 8 timbres et 4 arrangements. 625213440 configurations ordonnées théoriques hors seed et réglages continus (pas une garantie d'autant de sorties uniques). Test PCM court pour tous les presets, six dimensions comparées. Le bouton Surprise choisit une combinaison et une nouvelle seed. MP3 et écoute réelle restent à valider.
