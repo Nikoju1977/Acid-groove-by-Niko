@@ -1,0 +1,48 @@
+'use strict';
+// Original procedural arrangement engine. No samples or remote audio.
+const STYLES={
+'Acid House':[125,0,0.28,0.5,0.12], 'Acid Techno':[145,0,0.52,0.8,0.08],
+'Acidcore':[175,0,0.9,0.92,0.04], 'Hard Techno':[155,0,0.82,0.8,0.04],
+'Hard Tekno':[170,0,0.86,0.83,0.07], 'Tribe':[160,0,0.65,0.78,0.16],
+'Free Tekno':[180,0,0.85,0.85,0.1], 'Mental Tekno':[170,0,0.72,0.86,0.15],
+'Hardcore':[190,0,0.96,0.65,0.03], 'Gabber':[185,0,0.97,0.65,0.04],
+'Industrial Hardcore':[195,0,0.98,0.78,0.03], 'Frenchcore':[200,0,0.95,0.87,0.02],
+'Uptempo Hardcore':[220,0,0.99,0.91,0.02], 'Speedcore':[270,0,0.99,0.74,0],
+'Breakbeat Rave':[145,1,0.5,0.65,0.14], 'Jungle':[165,1,0.36,0.65,0.16],
+'Drum and Bass':[174,1,0.58,0.75,0.08], 'Neurofunk':[174,1,0.84,0.86,0.06],
+'Goa Trance':[145,2,0.35,0.9,0.02], 'Psytrance':[148,2,0.48,0.94,0.01],
+'Dark Psy':[160,2,0.72,0.97,0.01], 'Hi-Tech Psy':[185,2,0.86,0.98,0.01],
+'Hard Trance':[150,0,0.55,0.82,0.03], 'Hardstyle':[150,3,0.88,0.75,0.03],
+'Rawstyle':[155,3,0.98,0.85,0.02], 'EBM':[125,0,0.62,0.75,0.13],
+'Oldschool Rave':[140,1,0.46,0.68,0.12], 'Acid Breaks':[135,1,0.63,0.8,0.13]
+};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), tau=2*Math.PI;
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(s>>>0)/4294967296}}
+function arrangement(bars){let cuts=[0,.12,.27,.39,.61,.72,.90,1],names=['Intro','Groove','Build','Drop I','Break','Drop II','Outro'];return names.map((name,i)=>({name,start:Math.floor(cuts[i]*bars),end:Math.floor(cuts[i+1]*bars)})).filter(s=>s.end>s.start)}
+function plan(opts){const p=STYLES[opts.style]||STYLES['Acid Techno'],bpm=clamp(Number(opts.bpm)||p[0],90,300),seconds=clamp(Number(opts.seconds)||180,10,600),bars=Math.max(4,Math.round(seconds*bpm/240)),seed=(Number(opts.seed)>>>0)||1;return {p,bpm,bars,seconds:bars*240/bpm,seed,sections:arrangement(bars),style:opts.style}}
+function makeEngine(opts,sr=44100){const q=plan(opts),[,,drive,density,swing]=q.p,mode=q.p[1],rand=rng(q.seed),noise=rng(q.seed^0x7f4a7c15),scales=[[0,3,5,7,10],[0,2,3,5,7,10],[0,1,4,5,7,8,11],[0,3,5,7,8,10]],scale=scales[mode],root=33+Math.floor(rand()*7),stepSamples=sr*60/q.bpm/4;
+const patterns=Array.from({length:2},(_,v)=>Array.from({length:16},(_,i)=>({note:root+12*v+scale[Math.floor(rand()*scale.length)]+(rand()<.16?12:0),gate:i===0||rand()<(v?density*.65:density),accent:i%4===0||rand()<.2,slide:rand()<.27})));
+const voices=patterns.map(()=>({ph:0,f:55,target:55,z:[0,0,0,0],age:1e6,gate:false,accent:false,slide:false}));let frame=0,step=-1,next=0,kickAge=1e6,kickPhase=0,hatAge=1e6,clapAge=1e6,percAge=1e6,percPhase=0,leadPhase=0,leadFreq=220,leadAge=1e6,noisePrev=0,delayIndex=0;
+const delay=new Float32Array(Math.max(1,Math.floor(sr*60/q.bpm*.75)));
+let section=0,energy=0,bar=0,stepIn=0,filter=0,feedback=0,padLevel=0,kickOn=false,hatOn=false,clapOn=false,leadOn=false;const total=Math.round(q.seconds*sr);
+function trigger(){step++;stepIn=step%16;bar=Math.floor(step/16);while(section<q.sections.length-1&&bar>=q.sections[section].end)section++;const s=q.sections[section],pos=clamp((bar-s.start)/Math.max(1,s.end-s.start),0,1),name=s.name;
+energy=({Intro:.28,Groove:.65,Build:.72+pos*.24,'Drop I':.93,Break:.18,'Drop II':1,Outro:.4*(1-pos)+.08})[name];filter=clamp(.035+energy*.18+Math.sin(bar*.39)*.035+drive*.025,.02,.36);feedback=clamp(2+drive*1.25+energy*.25,0,3.55);padLevel=name==='Break'?.15:name==='Intro'?.06:mode===2?.07:.025;
+kickOn=name!=='Break'&&(mode===1?[0,6,10].includes(stepIn):stepIn%4===0)&&!(name==='Outro'&&pos>.8);
+hatOn=name!=='Break'&&(stepIn%4===2||energy>.8&&stepIn%2===1);clapOn=energy>.48&&[4,12].includes(stepIn);if(mode===1&&energy>.4)clapOn=[4,12].includes(stepIn);
+if(name==='Build'&&pos>.5&&stepIn%(pos>.8?1:2)===0)clapOn=true;
+if(kickOn){kickAge=0;kickPhase=0}if(hatOn)hatAge=0;if(clapOn)clapAge=0;if(energy>.5&&[3,7,11,15].includes(stepIn)){percAge=0;percPhase=0}
+for(let v=0;v<2;v++){let a=voices[v],p=patterns[v][stepIn],n=p.note;if(bar%8===7&&stepIn>=12)n=clamp(n+scale[(stepIn+bar)%scale.length],24,76);if(name==='Drop II'&&v===1&&bar%4>=2)n+=12;let oldSlide=a.slide&&a.gate;a.gate=p.gate&&(v===0?energy>.25:energy>.65||name==='Break'&&stepIn%4===0);a.target=440*2**((n-69)/12);if(!oldSlide)a.f=a.target;a.slide=p.slide;a.accent=p.accent;a.age=0}
+leadOn=(mode===2||name==='Break'||name==='Drop II')&&stepIn%4===0;if(leadOn){leadFreq=440*2**((root+24+scale[(bar+Math.floor(stepIn/4))%scale.length]-69)/12);leadAge=0}
+next+=stepSamples*(1+(stepIn%2?-1:1)*swing)}
+function block(count){const L=new Int16Array(count),R=new Int16Array(count);for(let j=0;j<count;j++,frame++){if(frame>=next)trigger();let kick=0,hat=0,clap=0,perc=0,bass=[0,0],lead=0;let n=noise()*2-1,high=n-noisePrev;noisePrev=n;
+let kt=kickAge++/sr;if(kt<.38){kickPhase+=tau*(48+135*Math.exp(-kt*55))/sr;kick=Math.tanh(Math.sin(kickPhase)*(1+drive*7))*Math.exp(-kt*(mode===3?8:13))*.62}
+let ht=hatAge++/sr;if(ht<.13)hat=high*Math.exp(-ht*45)*.13;
+let ct=clapAge++/sr;if(ct<.22)clap=n*Math.exp(-ct*19)*(.12+.08*Math.sin(ct*280)**2);
+let pt=percAge++/sr;if(pt<.12){percPhase+=tau*(180+220*Math.exp(-pt*35))/sr;perc=Math.sin(percPhase)*Math.exp(-pt*34)*.10}
+for(let v=0;v<2;v++){let a=voices[v],at=a.age++/sr;a.f+=(a.target-a.f)*.0015;a.ph=(a.ph+a.f/sr)%1;let dt=a.f/sr,osc=2*a.ph-1;if(a.ph<dt){let x=a.ph/dt;osc-=x+x-x*x-1}else if(a.ph>1-dt){let x=(a.ph-1)/dt;osc-=x*x+x+x+1}if(v===1&&mode===2)osc=Math.tanh(osc*3);let e=Math.exp(-at*(7+drive*4)),c=clamp(filter+e*(a.accent?.20:.13),.015,.48),x=Math.tanh(osc-a.z[3]*feedback);for(let z=0;z<4;z++){a.z[z]+=c*(x-a.z[z]);x=a.z[z]}let gate=a.gate?Math.min(1,at*450)*Math.exp(-at*(a.slide?2:6)):0;bass[v]=Math.tanh(x*(2+drive*5))*gate*(a.accent?.26:.18)*(v?.67:1)*(0.65+.35*energy)}
+let lt=leadAge++/sr;if(lt<1.5){leadPhase=(leadPhase+leadFreq/sr)%1;lead=(Math.sin(tau*leadPhase)+.24*Math.sin(tau*leadPhase*2))*Math.exp(-lt*3.4)*padLevel}
+let echo=delay[delayIndex];delay[delayIndex]=lead+echo*.36;delayIndex=(delayIndex+1)%delay.length;let mid=kick+hat+clap+perc;let fade=Math.min(1,frame/(sr*.02),Math.max(0,(total-frame)/(sr*.12)));let l=Math.tanh((mid+bass[0]+bass[1]*.65+lead+echo*.28)*1.25)*.90*fade,r=Math.tanh((mid+bass[0]*.78+bass[1]+lead+echo*.45)*1.25)*.90*fade;L[j]=Math.round(clamp(l,-1,1)*32767);R[j]=Math.round(clamp(r,-1,1)*32767)}return [L,R]}
+return {q,total,block}}
+function header(n,sr){const b=new ArrayBuffer(44),v=new DataView(b);const s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};s(0,'RIFF');v.setUint32(4,36+n*4,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*4,true);return b}
+function render(opts,format,emit,sr=44100){const e=makeEngine(opts,sr),chunks=[],size=1152;let enc=null;if(format==='mp3'){if(typeof lamejs==='undefined')importScripts('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js');enc=new lamejs.Mp3Encoder(2,sr,320)}else chunks.push(header(e.total,sr));let last=-1;for(let i=0;i<e.total;i+=size){let [l,r]=e.block(Math.min(size,e.total-i));if(enc){let b=enc.encodeBuffer(l,r);if(b.length)chunks.push(new Uint8Array(b))}else{let b=new ArrayBuffer(l.length*4),v=new DataView(b);for(let j=0;j<l.length;j++){v.setInt16(j*4,l[j],true);v.setInt16(j*4+2,r[j],true)}chunks.push(b)}let p=Math.floor(100*(i+size)/e.total);if(p!==last){last=p;emit({type:'progress',value:Math.min(99,p)})}}if(enc){let b=enc.flush();if(b.length)chunks.push(new Uint8Array(b))}return new Blob(chunks,{type:enc?'audio/mpeg':'audio/wav'})}
+self.onmessage=e=>{try{let m=e.data;if(m.type==='styles'){self.postMessage({type:'styles',styles:Object.entries(STYLES).map(([name,p])=>({name,bpm:p[0]}))});return}if(m.type==='plan'){self.postMessage({type:'plan',plan:plan(m.opts)});return}if(m.type==='render'){let blob=render(m.opts,m.format,x=>self.postMessage(x));self.postMessage({type:'done',blob,format:m.format})}}catch(err){self.postMessage({type:'error',message:String(err.message||err)})}};
