@@ -79,3 +79,6 @@ Identité timbrale déterministe par seed, quatre interprétations Signature/Hyp
 
 ## V0.21 Artistic Director — consolidation
 Conserve les quatre interprétations et la révision de phrases de V0.20, ajoute un audit des phrases de quatre mesures indépendant de la transposition et des réponses mélodiques enrichies. 192 presets PCM courts, quatre partitions sept minutes, quatre interprétations PCM distinctes. Publication GitHub Pages.
+
+## V0.22 Signature Synth & Timeline
+14 patches lead de synthèse par famille, mélange PolyBLEP/FM/sinus et saturation adaptée. Bouton EXTRAIT RÉEL BREAK → DROP : jusqu'à 24 secondes de la timeline originale (8 secondes avant Drop II, puis reprise), sans raccourcir la structure, WAV 16 bits 22,05 kHz sans mastering adaptatif complet. Le worker calcule le début pour préserver l'état DSP, donc coût CPU proportionnel à la position. Tests PCM courts des 192 styles, signatures DSP distinctes des 14 patches, format WAV extrait réel. GitHub Pages uniquement.
