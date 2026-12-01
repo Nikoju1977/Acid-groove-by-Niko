@@ -58,3 +58,6 @@ Dix réglages kick/bass indépendants autour du profil de genre : pitch (±6 dem
 
 ## Hébergement GitHub Pages
 Application statique sans build. Activer Settings > Pages > Deploy from a branch > main > /(root). URL prévue : https://nikoju1977.github.io/Acid-groove-by-Niko/ . Les chemins PWA sont relatifs. L'activation de Pages reste nécessaire si elle n'a pas déjà été faite.
+
+## V0.16 Masterpiece Sound Design
+Kick hardcore/hardstyle à deux étages punch/queue, rumble mono dérivé du kick (3 délais à rétroaction et filtrage), Reese Neurofunk avec traitement spectral modulé, phase de la rolling bass psy réinitialisée hors legato. Six contours de thème, variations et cadence ; sélection composite 72% audio + 28% structure heuristique (récurrence, intervalles, variété, résolution). Tests courts 192 presets, réponse impulsionnelle rumble, diversité des thèmes et validité des kicks. Ce score ne certifie pas la qualité artistique. Hébergement GitHub Pages uniquement ; activation du site via Settings > Pages si nécessaire.
