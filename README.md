@@ -67,3 +67,6 @@ Structures adaptées à 14 familles, forme choisie et seed ; frontières aligné
 
 ### V0.17 — Préécoute comparative
 Bouton COMPARER LES 3 MEILLEURS : classement des candidats puis trois WAV de formes abrégées (~24 s, 22,05 kHz/16 bits), choix manuel de la seed. Les aperçus ne représentent pas des extraits de la timeline intégrale et n'utilisent pas le mastering adaptatif complet. Les réglages doivent rester identiques au moment du rendu. Structure WAV et syntaxe JS vérifiées ; test navigateur et écoute à effectuer.
+
+## V0.18 Harmonic & Transition Director
+Progressions déterministes adaptées aux familles et à la gamme, accords à quatre voix, extensions diatoniques dans les breaks/drops mélodiques, inversions et conduite de voix, harmonie partagée par basse et leads hors motifs à fondamentale fixe. Montées filtrées synchronisées aux fins de build/break, impacts tonals et bruités à l'entrée des drops, pad enrichi avec oscillateurs désaccordés. MIDI de pad/stabs à quatre notes. Tests : 192 presets PCM, 1920 vérifications harmoniques et partition Trance sept minutes. Aucun jugement artistique certifié. GitHub Pages uniquement.
