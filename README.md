@@ -61,3 +61,6 @@ Application statique sans build. Activer Settings > Pages > Deploy from a branch
 
 ## V0.16 Masterpiece Sound Design
 Kick hardcore/hardstyle à deux étages punch/queue, rumble mono dérivé du kick (3 délais à rétroaction et filtrage), Reese Neurofunk avec traitement spectral modulé, phase de la rolling bass psy réinitialisée hors legato. Six contours de thème, variations et cadence ; sélection composite 72% audio + 28% structure heuristique (récurrence, intervalles, variété, résolution). Tests courts 192 presets, réponse impulsionnelle rumble, diversité des thèmes et validité des kicks. Ce score ne certifie pas la qualité artistique. Hébergement GitHub Pages uniquement ; activation du site via Settings > Pages si nécessaire.
+
+## V0.17 Arrangement Director
+Structures adaptées à 14 familles, forme choisie et seed ; frontières alignées aux phrases. Intro progressive, build avec coupure, break relancé, Drop II avec réponse et outro DJ. Analyse complète des événements MIDI de chaque candidat (contraste rythmique, montée, diversité, répétition, différence entre drops, outro). Score composite : 45% audio court, 20% thème, 35% arrangement complet événementiel. Pas de rendu audio intégral de tous les candidats ni de certification artistique. Tests : 192 presets, 120 structures, quatre partitions 7 minutes et variations de seed. GitHub Pages uniquement.
