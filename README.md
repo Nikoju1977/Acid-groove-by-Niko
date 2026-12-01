@@ -70,3 +70,6 @@ Bouton COMPARER LES 3 MEILLEURS : classement des candidats puis trois WAV de for
 
 ## V0.18 Harmonic & Transition Director
 Progressions déterministes adaptées aux familles et à la gamme, accords à quatre voix, extensions diatoniques dans les breaks/drops mélodiques, inversions et conduite de voix, harmonie partagée par basse et leads hors motifs à fondamentale fixe. Montées filtrées synchronisées aux fins de build/break, impacts tonals et bruités à l'entrée des drops, pad enrichi avec oscillateurs désaccordés. MIDI de pad/stabs à quatre notes. Tests : 192 presets PCM, 1920 vérifications harmoniques et partition Trance sept minutes. Aucun jugement artistique certifié. GitHub Pages uniquement.
+
+## V0.19 Masterpiece Orchestrator
+Cycle de développement thématique de 128 mesures en huit blocs de 16 mesures (six transformations), arpèges à six voix avec dyades selon le style, textures modulées et feedback de délai adapté à la section. Arpèges exportés dans la piste MIDI contre-mélodie et le stem lead. Tests : 192 presets PCM courts, six modes, dyade, partition Trance sept minutes. Les transformations sont déterministes ; aucune validation artistique à l'écoute. GitHub Pages uniquement.
