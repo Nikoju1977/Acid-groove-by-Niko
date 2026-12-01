@@ -49,3 +49,6 @@ Sept bus stéréo avec coupe-bas, égalisation deux bandes, compression liée et
 
 ## V0.13 Adaptive Master & MIDI
 Analyse intégrale du mix (K-weighting), gain adaptatif borné ±6 dB, cible par famille et profil, limiteur stéréo anticipatif 5 ms avec alignement temporel, estimation crêtes inter-échantillons par interpolation cubique 4x (non certifiée BS.1770). MIDI type 1, 480 PPQ, tempo et 7 pistes instrumentales dérivées des événements du séquenceur, sans glissandos analogiques ni effets. Tests : WAV24 Acidcore 60 s 44,1 kHz, MIDI 7 min (événements et fins de pistes vérifiés), 192 presets PCM. Le master reste deux passes et peut être coûteux sur mobile. Écoute, MP3 et conformité true peak restent à valider.
+
+## V0.14 Low End & Sound Banks
+14 profils dédiés de kick et basses (acid, rumble, tribal, distorted, reverse, rolling, Reese, dub, wobble, pluck, FM, pulse, analog), rythmiques de basses et sidechain spécifiques. Quatre banques synthétisées originales Studio/Vintage/Industrial/Acoustic, 16 variantes par famille et banque. Kicks hardcore/hardstyle accordés à la fondamentale, durée bornée au tempo. Tests : 896 formes d'onde à 8 kHz, 192 presets PCM courts. Acoustic est une synthèse inspirée de percussions acoustiques, pas un enregistrement. Les banques ne sont pas des instruments externes. Validation artistique, MP3 et exports longs restent à vérifier.
