@@ -64,3 +64,6 @@ Kick hardcore/hardstyle à deux étages punch/queue, rumble mono dérivé du kic
 
 ## V0.17 Arrangement Director
 Structures adaptées à 14 familles, forme choisie et seed ; frontières alignées aux phrases. Intro progressive, build avec coupure, break relancé, Drop II avec réponse et outro DJ. Analyse complète des événements MIDI de chaque candidat (contraste rythmique, montée, diversité, répétition, différence entre drops, outro). Score composite : 45% audio court, 20% thème, 35% arrangement complet événementiel. Pas de rendu audio intégral de tous les candidats ni de certification artistique. Tests : 192 presets, 120 structures, quatre partitions 7 minutes et variations de seed. GitHub Pages uniquement.
+
+### V0.17 — Préécoute comparative
+Bouton COMPARER LES 3 MEILLEURS : classement des candidats puis trois WAV de formes abrégées (~24 s, 22,05 kHz/16 bits), choix manuel de la seed. Les aperçus ne représentent pas des extraits de la timeline intégrale et n'utilisent pas le mastering adaptatif complet. Les réglages doivent rester identiques au moment du rendu. Structure WAV et syntaxe JS vérifiées ; test navigateur et écoute à effectuer.
