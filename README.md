@@ -40,3 +40,6 @@ Sélection automatique de 4, 8 ou 12 seeds sur pré-rendus de 24 s à 12 kHz (fo
 
 ## V0.10 Analog Depth
 Filtre TPT original 4 pôles avec compensation approximative de boucle de rétroaction et accent/enveloppe indépendants du gate ; ce n'est pas Open303. Réverbération algorithmique stéréo à quatre lignes de délai, modulation de cutoff par phrases, variations des notes et breaks. Stems additifs conservés (réverbération dans FX). Tests : 192 presets PCM, rendu Acidcore WAV24 intégral d'environ 1 minute à 44,1 kHz, recombinaison des stems sur 24 s à 12 kHz. Pas de validation artistique, de true peak certifié ni de test MP3.
+
+## V0.11 Thematic Composer
+Motifs de deux mesures par famille avec antécédent/réponse, variations, cadences, contre-voix intercalée, stabs harmoniques et leads désaccordés. Le thème est déterministe et suit la gamme. Lead et pads conservent leurs stems. Tests : 192 presets PCM, cinq rendus de 24 s à 44,1 kHz sans clipping, recombinaison des stems Trance, thème déterministe. Qualité artistique et MP3 non validés à l'écoute.
