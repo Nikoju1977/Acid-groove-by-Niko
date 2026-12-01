@@ -55,3 +55,6 @@ Analyse intégrale du mix (K-weighting), gain adaptatif borné ±6 dB, cible par
 
 ## V0.15 Low End Designer
 Dix réglages kick/bass indépendants autour du profil de genre : pitch (±6 demi-tons), tail, drive, punch, tone, decay, drive basse, sub, ducking fréquentiel et motion. Sidechain dynamique séparant la bande grave (~125 Hz) des médiums, avec attaque et relâchement. Le traitement précède les bus/stems. Tests : 192 presets PCM courts, variation durée kick, atténuation sub par sidechain. Aucun nouveau sample externe. Le contrôle n'est pas une analyse spectrale exhaustive ; validation artistique à faire.
+
+## Hébergement GitHub Pages
+Application statique sans build. Activer Settings > Pages > Deploy from a branch > main > /(root). URL prévue : https://nikoju1977.github.io/Acid-groove-by-Niko/ . Les chemins PWA sont relatifs. L'activation de Pages reste nécessaire si elle n'a pas déjà été faite.
