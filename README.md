@@ -34,3 +34,6 @@ Sélection automatique de 4, 8 ou 12 seeds sur pré-rendus de 24 s à 12 kHz (fo
 
 ## V0.8 Family Sound Engine
 192 presets, 14 profils DSP distincts (acid, techno, tribe, hardcore, hardstyle, psy, dnb, jungle, bass, house, trance, industrial, electro, wave). Kicks multicouches, snare synthétique, hats vélocisés, basses et leads par famille, phrase A/B/fill, montée et crash, delay filtré. Tests PCM courts pour tous les presets et rendus complets courts 44,1 kHz sur 14 styles représentatifs. Pas d'émulation matérielle certifiée ni de validation artistique. MP3 et écoute navigateur non testés.
+
+## V0.9 Studio Stems
+7 stems stéréo WAV24 individuels (kick, drums, bass/sub, acid/synth2, lead/delay, pads, FX) et premaster. Même seed/réglages = synchronisation ; gain commun de 0,5 avant EQ/compresseur master, somme additive vérifiée à 12 kHz (24 s). Oscillateurs Reese à trois phases détunées et pulse PolyBLEP. Mesure LUFS estimée par K-weighting et portes absolue/relative ; test +6,02 dB sur sinus doublé. Pas de certification BS.1770 ni true peak. 192 presets testés, WAV24 court 44,1 kHz vérifié. Écoute, MP3 et exports longs sur mobile à valider.
