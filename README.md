@@ -46,3 +46,6 @@ Motifs de deux mesures par famille avec antécédent/réponse, variations, caden
 
 ## V0.12 Studio Mixer & Macro Arrangement
 Sept bus stéréo avec coupe-bas, égalisation deux bandes, compression liée et trim -18/+6 dB, automatisations de niveau selon un cycle de 64 mesures divisé en huit états de 8 mesures pour les sections longues. Variations mélodiques et fills. Même chaîne avant master pour stems et prémaster. Tests : 192 presets PCM, rendu complet Acidcore 60 s 44,1 kHz WAV24, somme des stems à 12 kHz 24 s, contrôle du trim -6 dB, huit états macro. Le mix automatique reste heuristique, pas une validation artistique ni true peak certifié.
+
+## V0.13 Adaptive Master & MIDI
+Analyse intégrale du mix (K-weighting), gain adaptatif borné ±6 dB, cible par famille et profil, limiteur stéréo anticipatif 5 ms avec alignement temporel, estimation crêtes inter-échantillons par interpolation cubique 4x (non certifiée BS.1770). MIDI type 1, 480 PPQ, tempo et 7 pistes instrumentales dérivées des événements du séquenceur, sans glissandos analogiques ni effets. Tests : WAV24 Acidcore 60 s 44,1 kHz, MIDI 7 min (événements et fins de pistes vérifiés), 192 presets PCM. Le master reste deux passes et peut être coûteux sur mobile. Écoute, MP3 et conformité true peak restent à valider.
