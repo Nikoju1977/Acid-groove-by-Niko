@@ -85,3 +85,6 @@ Conserve les quatre interprétations et la révision de phrases de V0.20, ajoute
 
 ## V0.23 Multilayer & Spatial Studio
 Couche lead harmonique avec enveloppe indépendante, charleys à six oscillateurs métalliques et bruit filtré, caisse claire à deux modes et trois impulsions de clap. Spatialisation différentielle filtrée des leads, pads et percussions ; basse et kick centrés, somme mono préservée avant compression. Percussions entièrement synthétiques, pas d'échantillons acoustiques. Tests PCM courts des 192 styles, 896 formes d'onde, identité de somme mono, reconstruction des stems et basse centrée. GitHub Pages uniquement.
+
+## V0.24 Auto Mix Engineer
+Analyse intégrale à 8 kHz en une passe des sept bus, RMS relatif au kick, énergie grave/aiguë estimée, indicateur de chevauchement kick/basse. Gains correctifs bornés (-4/+3 dB), atténuation graves bornée (-3/0 dB). Bouton ANALYSER LE MIX INTÉGRAL : correction facultative liée aux réglages exacts, appliquée aux exports directs et stems. Recalcul nécessaire après modification des réglages. Analyse heuristique par filtres larges, non FFT ni mesure de masquage psychoacoustique. Tests PCM 192 styles, analyse Hard Techno, reconstruction stems corrigés et WAV24 court. GitHub Pages uniquement.
