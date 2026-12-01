@@ -73,3 +73,6 @@ Progressions déterministes adaptées aux familles et à la gamme, accords à qu
 
 ## V0.19 Masterpiece Orchestrator
 Cycle de développement thématique de 128 mesures en huit blocs de 16 mesures (six transformations), arpèges à six voix avec dyades selon le style, textures modulées et feedback de délai adapté à la section. Arpèges exportés dans la piste MIDI contre-mélodie et le stem lead. Tests : 192 presets PCM courts, six modes, dyade, partition Trance sept minutes. Les transformations sont déterministes ; aucune validation artistique à l'écoute. GitHub Pages uniquement.
+
+## V0.20 Artistic Director
+Identité timbrale déterministe par seed, quatre interprétations Signature/Hypnotic/Emotional/Peak Time : brillance, detune, drive, spatialisation, niveaux mélodiques. Révision des réponses et cadences tous les 4/16 bars (conservation, rythme, registre, cadence), avec préécoute comparative quatre interprétations d'une même partition. Tests : 192 presets PCM, identité MIDI sur sept minutes entre interprétations, différence PCM réelle, syntaxe JS. Le système est heuristique, non une IA critique artistique. Préécoutes abrégées, pas des extraits de la version intégrale. GitHub Pages uniquement.
