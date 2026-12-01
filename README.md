@@ -37,3 +37,6 @@ Sélection automatique de 4, 8 ou 12 seeds sur pré-rendus de 24 s à 12 kHz (fo
 
 ## V0.9 Studio Stems
 7 stems stéréo WAV24 individuels (kick, drums, bass/sub, acid/synth2, lead/delay, pads, FX) et premaster. Même seed/réglages = synchronisation ; gain commun de 0,5 avant EQ/compresseur master, somme additive vérifiée à 12 kHz (24 s). Oscillateurs Reese à trois phases détunées et pulse PolyBLEP. Mesure LUFS estimée par K-weighting et portes absolue/relative ; test +6,02 dB sur sinus doublé. Pas de certification BS.1770 ni true peak. 192 presets testés, WAV24 court 44,1 kHz vérifié. Écoute, MP3 et exports longs sur mobile à valider.
+
+## V0.10 Analog Depth
+Filtre TPT original 4 pôles avec compensation approximative de boucle de rétroaction et accent/enveloppe indépendants du gate ; ce n'est pas Open303. Réverbération algorithmique stéréo à quatre lignes de délai, modulation de cutoff par phrases, variations des notes et breaks. Stems additifs conservés (réverbération dans FX). Tests : 192 presets PCM, rendu Acidcore WAV24 intégral d'environ 1 minute à 44,1 kHz, recombinaison des stems sur 24 s à 12 kHz. Pas de validation artistique, de true peak certifié ni de test MP3.
