@@ -52,3 +52,6 @@ Analyse intégrale du mix (K-weighting), gain adaptatif borné ±6 dB, cible par
 
 ## V0.14 Low End & Sound Banks
 14 profils dédiés de kick et basses (acid, rumble, tribal, distorted, reverse, rolling, Reese, dub, wobble, pluck, FM, pulse, analog), rythmiques de basses et sidechain spécifiques. Quatre banques synthétisées originales Studio/Vintage/Industrial/Acoustic, 16 variantes par famille et banque. Kicks hardcore/hardstyle accordés à la fondamentale, durée bornée au tempo. Tests : 896 formes d'onde à 8 kHz, 192 presets PCM courts. Acoustic est une synthèse inspirée de percussions acoustiques, pas un enregistrement. Les banques ne sont pas des instruments externes. Validation artistique, MP3 et exports longs restent à vérifier.
+
+## V0.15 Low End Designer
+Dix réglages kick/bass indépendants autour du profil de genre : pitch (±6 demi-tons), tail, drive, punch, tone, decay, drive basse, sub, ducking fréquentiel et motion. Sidechain dynamique séparant la bande grave (~125 Hz) des médiums, avec attaque et relâchement. Le traitement précède les bus/stems. Tests : 192 presets PCM courts, variation durée kick, atténuation sub par sidechain. Aucun nouveau sample externe. Le contrôle n'est pas une analyse spectrale exhaustive ; validation artistique à faire.
