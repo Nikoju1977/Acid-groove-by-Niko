@@ -16,3 +16,6 @@ Aucun code externe incorporé à cette version. Les licences et dépendances dev
 
 ## Roadmap
 AudioWorklet, filtre non linéaire, port Open303 après audit, véritable slide legato, arrangement, MIDI, MP3, stems, tests audio et CI.
+
+## Automatic Track Studio v0.3
+96 presets, 90–300 BPM, composition déterministe par seed, sept sections, durée de 1 à 10 minutes arrondie à la mesure. DSP original stéréo, kick, hats, clap, perc, deux voix Acid et lead/delay. WAV PCM 16 bits 44,1 kHz ; MP3 via LAME.js 1.2.1 CDN (connexion requise, non testé). Tests exécutés : PCM non nul et déterministe pour 96 presets à 8 kHz sur 4096 échantillons ; export WAV court 44,1 kHz stéréo et en-tête RIFF vérifiés. Les presets sont des interprétations procédurales, pas des émulations certifiées de chaque genre. Tests navigateur, MP3 et exports longs restent à effectuer.
