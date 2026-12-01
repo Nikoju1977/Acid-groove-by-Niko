@@ -43,3 +43,6 @@ Filtre TPT original 4 pôles avec compensation approximative de boucle de rétro
 
 ## V0.11 Thematic Composer
 Motifs de deux mesures par famille avec antécédent/réponse, variations, cadences, contre-voix intercalée, stabs harmoniques et leads désaccordés. Le thème est déterministe et suit la gamme. Lead et pads conservent leurs stems. Tests : 192 presets PCM, cinq rendus de 24 s à 44,1 kHz sans clipping, recombinaison des stems Trance, thème déterministe. Qualité artistique et MP3 non validés à l'écoute.
+
+## V0.12 Studio Mixer & Macro Arrangement
+Sept bus stéréo avec coupe-bas, égalisation deux bandes, compression liée et trim -18/+6 dB, automatisations de niveau selon un cycle de 64 mesures divisé en huit états de 8 mesures pour les sections longues. Variations mélodiques et fills. Même chaîne avant master pour stems et prémaster. Tests : 192 presets PCM, rendu complet Acidcore 60 s 44,1 kHz WAV24, somme des stems à 12 kHz 24 s, contrôle du trim -6 dB, huit états macro. Le mix automatique reste heuristique, pas une validation artistique ni true peak certifié.
