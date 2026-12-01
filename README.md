@@ -25,3 +25,6 @@ Mode par défaut Acidcore 175 BPM, 7 minutes (306 mesures, 419,657 secondes), é
 
 ## V0.5 Production Universe
 160 presets. Fusion de deux styles avec blend 0–100%, alternance de familles rythmiques en Auto ; 12 tonalités, 8 gammes, 8 rythmiques, 8 timbres et 4 arrangements. 625213440 configurations ordonnées théoriques hors seed et réglages continus (pas une garantie d'autant de sorties uniques). Test PCM court pour tous les presets, six dimensions comparées. Le bouton Surprise choisit une combinaison et une nouvelle seed. MP3 et écoute réelle restent à valider.
+
+## V0.6 Studio Quality
+Phrases alignées sur 8 mesures pour arrangements longs, quantification mélodique dans la gamme, accords dérivés de celle-ci, transient kick, sub-bass duckée et centrée, suppression DC/filtre master. WAV 24 bits à partir de PCM float avec dither (pas un WAV 16 bits élargi). Rapport crête échantillon/RMS/crest/mono/DC, rejet des rendus silencieux, non finis ou écrêtés. Ce contrôle technique ne garantit ni qualité artistique, ni conformité LUFS/true peak. 160 presets testés sur PCM court, export WAV24 court vérifié.
