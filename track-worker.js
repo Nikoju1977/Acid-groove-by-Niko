@@ -244,6 +244,9 @@ function composeTheme(seed,scale,fam,root){
  const hits=templates[fam]||templates.techno,theme=Array(32).fill(null),degrees=[0,1,2,3,4,5].filter(x=>x<len),shape=[0,1,2,1,3,2,1,0],offset=Math.floor(r()*2),pitch=d=>scale[((d%len)+len)%len]+12*Math.floor(d/len);
  const first=hits.filter(i=>i<16),contours=[[0,1,2,1,3,2,1,0],[0,2,1,3,2,4,2,1],[0,3,2,1,2,1,4,2],[0,1,0,2,3,2,4,1],[0,2,3,2,1,3,2,0],[0,4,3,2,3,1,2,0]];const contour=contours[Math.floor(r()*contours.length)];let notes=first.map((_,i)=>{let d=contour[(i+offset)%contour.length];if(i>1&&i%3===0&&r()<.32)d+=r()<.5?-1:1;return i===0?0:degrees[clamp(d,0,degrees.length-1)]});
  for(let i=0;i<hits.length;i++){const st=hits[i],j=i%first.length;let d=notes[j];if(st>=16&&j>=Math.max(1,first.length-2))d=i===hits.length-1?0:clamp(d+(seed%2?1:-1),0,len-1);if(i===hits.length-1)d=0;theme[st]={degree:d,note:root+24+pitch(d),length:Math.max(1,Math.min(4,(hits[i+1]??32)-st)),velocity:i%3===0?1:.74+r()*.16}}
+ // Preserve the two-bar identity, but avoid flat contours and introduce a rhythmic answer.
+ const melodic=['trance','house','wave','hardstyle','psy','dnb','electro'].includes(fam);
+ if(melodic){const answer=hits.filter(i=>i>=16);for(let j=1;j<answer.length-1;j++){const st=answer[j],ev=theme[st];if(j%3===2){ev.degree=clamp(ev.degree+(seed%2?1:-1),0,len-1);ev.note=root+24+pitch(ev.degree);ev.velocity*=.92;}}}
  return {theme,scale,root};
 }
 
@@ -351,7 +354,7 @@ function voiceLead(notes,previous){
 function orchestrationAt(bar,sec,seed,fam,amount){
  const phase=Math.floor(bar/16)%8,local=bar-sec.start,pos=local/Math.max(1,sec.end-sec.start),drop=sec.name==='Drop I'||sec.name==='Drop II',melodic=['trance','house','wave','hardstyle','psy','dnb','electro'].includes(fam),p=(phase+(seed%3))%8;
  const modes=['original','answer','sparse','octave','original','inversion','answer','resolution'];
- const mode=modes[p],arp=sec.name==='Break'?.65:sec.name==='Build'?.5+.4*pos:drop?(melodic?.8:.38):sec.name==='Groove'&&pos>.5?.35:0;
+ const mode=local%16>=12&&local%32>=16?'answer':modes[p],arp=sec.name==='Break'?.65:sec.name==='Build'?.5+.4*pos:drop?(melodic?.8:.38):sec.name==='Groove'&&pos>.5?.35:0;
  return {mode,arp:arp*amount,texture:(sec.name==='Break'?.95:sec.name==='Build'?.4+.4*pos:drop?.38:.18)*amount,echo:sec.name==='Break'?.65:sec.name==='Build'?.4+.18*pos:drop?.32:.25,phase};
 }
 function developNote(event,scale,root,state,local){
@@ -359,7 +362,7 @@ function developNote(event,scale,root,state,local){
  if(state.mode==='inversion'&&local>=16)d=Math.max(0,4-d);
  if(state.mode==='answer'&&local>=24)d=Math.min(n-1,d+1);
  if(state.mode==='octave'&&local>=16)oct=12;
- if(state.mode==='resolution'&&local>=28)d=0;
+ if(state.mode==='resolution'&&local>=28)d=0;if(state.mode==='answer'&&local===16)d=0;
  if(state.mode==='sparse'&&local%4!==0)return null;
  return root+24+pitch(d)+oct;
 }
@@ -479,6 +482,14 @@ if(enc){let b=enc.flush();if(b.length)chunks.push(new Uint8Array(b))}const db=x=
 // Short full-form previews with identical controls; only the seed changes.
 
 // Evaluate the actual full-duration sequencer events without sample rendering.
+function phraseAudit(events,bars){
+ const signatures=Array.from({length:Math.ceil(bars/4)},()=>[]);
+ for(const n of events[3]){const i=Math.floor(n.tick/7680);if(i<signatures.length)signatures[i].push([Math.round(n.tick%7680/120),n.note]);}
+ const active=signatures.filter(x=>x.length>=3).map(x=>{x.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);return x.map(([t,n])=>t+':'+(n-x[0][1])).join(',')});
+ let run=0,maxRun=0,last=null;for(const x of active){run=x===last?run+1:1;maxRun=Math.max(maxRun,run);last=x;}
+ const diversity=new Set(active).size/Math.max(1,active.length);
+ return {activePhrases:active.length,maxRun,diversity,score:active.length<3?65:100*(.55*Math.min(1,diversity*3)+.45*Math.max(0,1-(maxRun-1)/8))};
+}
 function judgeArrangement(opts){
  const e=makeEngine({...opts,masterpiece:true,captureMidi:true},12000),p=e.q,events=e.collectMidi(),bars=Array.from({length:p.bars},()=>({hits:0,drums:0,melody:0,notes:[]}));
  for(let t=0;t<events.length;t++)for(const n of events[t]){const i=Math.min(p.bars-1,Math.floor(n.tick/1920)),b=bars[i];b.hits++;if(t===0)b.drums++;if(t>=1&&t<=4){b.melody++;b.notes.push(t+':'+Math.round(n.tick%1920/30)+':'+n.note);}}
@@ -491,7 +502,7 @@ function judgeArrangement(opts){
  const development=drop&&d1?clamp(Math.abs(drop.melody-d1.melody)/Math.max(1,drop.melody,d1.melody)*3+.4,0,1):.5;
  const outroContrast=outro&&drop?clamp((drop.melody-outro.melody)/Math.max(1,drop.melody),0,1):.5;
  const score=100*(.25*contrast+.18*buildup+.20*variety+.15*development+.12*outroContrast+.10*Math.max(0,1-(maxRepeat-1)/8));
- return {score,bars:p.bars,contrast,buildup,variety,development,outroContrast,maxRepeat,sections};
+ const phrases=phraseAudit(events,p.bars);return {score:.8*score+.2*phrases.score,bars:p.bars,contrast,buildup,variety,development,outroContrast,maxRepeat,sections,phrases};
 }
 
 function screenCandidate(opts,sr=12000){
