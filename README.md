@@ -82,3 +82,6 @@ Conserve les quatre interprétations et la révision de phrases de V0.20, ajoute
 
 ## V0.22 Signature Synth & Timeline
 14 patches lead de synthèse par famille, mélange PolyBLEP/FM/sinus et saturation adaptée. Bouton EXTRAIT RÉEL BREAK → DROP : jusqu'à 24 secondes de la timeline originale (8 secondes avant Drop II, puis reprise), sans raccourcir la structure, WAV 16 bits 22,05 kHz sans mastering adaptatif complet. Le worker calcule le début pour préserver l'état DSP, donc coût CPU proportionnel à la position. Tests PCM courts des 192 styles, signatures DSP distinctes des 14 patches, format WAV extrait réel. GitHub Pages uniquement.
+
+## V0.23 Multilayer & Spatial Studio
+Couche lead harmonique avec enveloppe indépendante, charleys à six oscillateurs métalliques et bruit filtré, caisse claire à deux modes et trois impulsions de clap. Spatialisation différentielle filtrée des leads, pads et percussions ; basse et kick centrés, somme mono préservée avant compression. Percussions entièrement synthétiques, pas d'échantillons acoustiques. Tests PCM courts des 192 styles, 896 formes d'onde, identité de somme mono, reconstruction des stems et basse centrée. GitHub Pages uniquement.
