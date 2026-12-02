@@ -1,0 +1,159 @@
+"""Local-only ACID GROOVE bridge: actual ACE-Step.cpp cover, then FFmpeg mastering."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import threading
+import wave
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+ROOT = Path(__file__).resolve().parents[1]
+LIMIT = 180 * 1024 * 1024
+LOCK = threading.Lock()
+
+def wav_info(path):
+    with wave.open(str(path), "rb") as w:
+        channels, rate, width, frames = w.getnchannels(), w.getframerate(), w.getsampwidth(), w.getnframes()
+        if channels != 2 or rate not in (44100, 48000) or width not in (2, 3) or frames <= 0:
+            raise ValueError("Invalid stereo PCM WAV")
+        peak = 0
+        total = count = 0
+        scale = 1 << (8 * width - 1)
+        while True:
+            data = w.readframes(8192)
+            if not data:
+                break
+            for i in range(0, len(data), width):
+                s = int.from_bytes(data[i:i+width], "little", signed=True)
+                peak = max(peak, abs(s))
+                total += s*s
+                count += 1
+        if count != frames * channels or not peak:
+            raise ValueError("Truncated or silent WAV")
+        return {"seconds": frames/rate, "rate": rate, "bits": width*8,
+                "peak_db": 20*math.log10(peak/scale),
+                "rms_db": 10*math.log10(total/count/(scale*scale))}
+
+def validate_pair(a, b):
+    if abs(a["seconds"] - b["seconds"]) > max(0.25, a["seconds"] * 0.005):
+        raise ValueError("Duration drift; original retained")
+    if b["rms_db"] < -50 or b["peak_db"] > -0.5:
+        raise ValueError("Silence or excessive final peak; original retained")
+
+def process(source, folder, args, caption, bpm):
+    original = wav_info(source)
+    if not 5 <= original["seconds"] <= 605:
+        raise ValueError("Only complete tracks from 5 to 605 seconds")
+    req = folder / "request.json"
+    req.write_text(json.dumps({
+        "task_type": "cover-nofsq", "caption": caption,
+        "lyrics": "[Instrumental]", "bpm": bpm, "timesignature": "4",
+        "audio_cover_strength": 0.4, "cover_noise_strength": 0.75,
+        "synth_batch_size": 1, "output_format": "wav24",
+        "seed": 42, "synth_model": args.model
+    }), encoding="utf-8")
+    cmd = [args.ace, "--models", args.models, "--request", str(req),
+           "--src-audio", str(source), "--ref-audio", str(source)]
+    subprocess.run(cmd, cwd=folder, check=True, timeout=3600)
+    candidates = [p for p in folder.glob("*.wav") if p != source]
+    if len(candidates) != 1:
+        raise ValueError("Expected exactly one ACE-Step WAV")
+    final = folder / "final.wav"
+    # Conservative final pass: loudness normalization and true-peak target.
+    subprocess.run([args.ffmpeg, "-nostdin", "-v", "error", "-y", "-i", str(candidates[0]),
+                    "-af", "loudnorm=I=-12:TP=-1.5:LRA=9", "-ar", "48000",
+                    "-ac", "2", "-c:a", "pcm_s24le", str(final)],
+                   check=True, timeout=600)
+    result = wav_info(final)
+    validate_pair(original, result)
+    return final, original, result
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(ROOT), **kw)
+    def local(self):
+        return self.headers.get("Host") in ("127.0.0.1:8765", "localhost:8765")
+    def do_GET(self):
+        if not self.local():
+            return self.send_error(403)
+        if self.path == "/api/neural/health":
+            body = b'{"ready":true,"engine":"ACE-Step.cpp"}'
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Cache-Control","no-store")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        return super().do_GET()
+    def do_POST(self):
+        if self.path != "/api/neural/process":
+            return self.send_error(404)
+        if not self.local() or self.headers.get("Origin") != "http://" + self.headers.get("Host","") or self.headers.get("X-Niko-Local") != "1":
+            return self.send_error(403)
+        try:
+            n = int(self.headers.get("Content-Length","0"))
+            bpm = int(self.headers.get("X-Niko-Bpm","145"))
+            caption = self.headers.get("X-Niko-Style","Acid techno")[:160]
+            if not 44 <= n <= LIMIT or not 90 <= bpm <= 300:
+                raise ValueError("Invalid size or BPM")
+            if self.headers.get("Content-Type") != "audio/wav":
+                raise ValueError("WAV required")
+        except ValueError as e:
+            return self.send_error(400,str(e))
+        if not LOCK.acquire(blocking=False):
+            return self.send_error(409,"Neural engine busy")
+        try:
+            with tempfile.TemporaryDirectory(prefix="niko-neural-") as tmp:
+                folder = Path(tmp)
+                source = folder / "source.wav"
+                self.connection.settimeout(120)
+                with source.open("wb") as out:
+                    remaining = n
+                    while remaining:
+                        chunk = self.rfile.read(min(remaining, 1024*1024))
+                        if not chunk:
+                            raise ValueError("Incomplete upload")
+                        out.write(chunk)
+                        remaining -= len(chunk)
+                final, a, b = process(source, folder, self.server.config,
+                    caption + ", instrumental electronic music, preserve groove, kick, bass and arrangement", bpm)
+                self.send_response(200)
+                self.send_header("Content-Type","audio/wav")
+                self.send_header("Content-Length",str(final.stat().st_size))
+                self.send_header("Cache-Control","no-store")
+                self.send_header("X-Niko-QC",json.dumps({"original":a,"candidate":b},separators=(",",":")))
+                self.end_headers()
+                with final.open("rb") as f:
+                    shutil.copyfileobj(f,self.wfile)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as e:
+            self.log_error("Neural processing failed: %s",e)
+            self.send_error(422,"Neural processing failed; original retained")
+        finally:
+            LOCK.release()
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--ace",required=True,help="Path to ace-synth executable")
+    p.add_argument("--models",required=True,help="Path to GGUF models directory")
+    p.add_argument("--model",default="")
+    p.add_argument("--ffmpeg",default="ffmpeg")
+    args = p.parse_args()
+    args.ace = str(Path(args.ace).resolve())
+    args.models = str(Path(args.models).resolve())
+    args.ffmpeg = shutil.which(args.ffmpeg)
+    if not Path(args.ace).is_file() or not Path(args.models).is_dir() or not args.ffmpeg:
+        p.error("Install ace-synth, GGUF models and FFmpeg first")
+    server = ThreadingHTTPServer(("127.0.0.1",8765),Handler)
+    server.config = args
+    print("ACID GROOVE Dual Engine: http://127.0.0.1:8765")
+    server.serve_forever()
+
+if __name__ == "__main__":
+    main()
