@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const assert=require('node:assert/strict');
+const out=process.argv[2];
+if(!out)throw Error('Usage: node tests/render-long.cjs output.wav');
+const ctx=vm.createContext({Blob,self:{postMessage(){}}});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'..','track-worker.js'),'utf8'),ctx);
+ctx.opts={style:'Acidcore',bpm:175,seconds:420,seed:42,masterpiece:true,master:'Club',energy:85,complexity:80,emotion:70,analog:90,variations:75};
+(async()=>{
+ const blob=vm.runInContext('render(opts,"wav24",()=>{},44100)',ctx,{timeout:900000});
+ const data=Buffer.from(await blob.arrayBuffer());
+ assert.equal(data.toString('ascii',0,4),'RIFF');
+ assert.equal(data.readUInt16LE(22),2);
+ assert.equal(data.readUInt16LE(34),24);
+ assert.equal(data.readUInt32LE(24),44100);
+ const seconds=data.readUInt32LE(40)/(6*44100);
+ assert(Math.abs(seconds-420)<6,'Expected approximately seven minutes, got '+seconds);
+ fs.writeFileSync(out,data);
+ console.log(JSON.stringify({seconds,bytes:data.length,bits:24,rate:44100,stage:'procedural NIKO only'}));
+})().catch(e=>{console.error(e);process.exitCode=1;});
