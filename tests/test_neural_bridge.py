@@ -20,6 +20,21 @@ def make_wav(path, seconds=5, amp=1000):
         w.writeframes(struct.pack("<hh",amp,-amp)*44100*seconds)
 
 class BridgeTests(unittest.TestCase):
+    def test_preview_source_is_real_bounded_excerpt(self):
+        with tempfile.TemporaryDirectory() as d:
+            original=Path(d)/"source.wav"
+            preview=Path(d)/"preview.wav"
+            make_wav(original,seconds=20)
+            bridge.preview_source(original,preview)
+            self.assertEqual(bridge.wav_info(preview)["seconds"],12)
+            self.assertEqual(bridge.wav_info(original)["seconds"],20)
+    def test_preview_ticket_bound_to_source_and_prompt_and_single_use(self):
+        key=("hash", "Acidcore", 175, "prompt one")
+        ticket=bridge.issue_approval(key)
+        self.assertFalse(bridge.consume_approval(ticket,("hash","Acidcore",175,"other prompt")))
+        ticket=bridge.issue_approval(key)
+        self.assertTrue(bridge.consume_approval(ticket,key))
+        self.assertFalse(bridge.consume_approval(ticket,key))
     def test_silence_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"silence.wav"
