@@ -36,7 +36,16 @@ class ChainTests(unittest.TestCase):
                 final.write_bytes(wav_bytes(round(a["seconds"]),amp=1500+500*stage))
                 return final,a,bridge.wav_info(final)
             return run
-        server=ThreadingHTTPServer(("127.0.0.1",0),bridge.Handler)
+        rejected = threading.Event()
+        finish_rejected_response = threading.Event()
+        class HandlerWithSlowCleanup(bridge.Handler):
+            def send_error(self, code, message=None, explain=None):
+                super().send_error(code, message, explain)
+                if message == "Listen to a fresh preview with these exact settings first" and self.headers.get("X-Niko-Prompt") == quote("Changed prompt"):
+                    self.wfile.flush()
+                    rejected.set()
+                    finish_rejected_response.wait(10)
+        server=ThreadingHTTPServer(("127.0.0.1",0), HandlerWithSlowCleanup)
         server.config=object()
         thread=threading.Thread(target=server.serve_forever,daemon=True)
         thread.start()
@@ -60,8 +69,12 @@ class ChainTests(unittest.TestCase):
                 self.assertEqual(status,200)
                 ticket=h["X-Niko-Approval"]
                 self.assertEqual(request(2,"process",source,"Changed prompt",ticket)[0],409)
-                status,h,_=request(2,"preview",source,"New second prompt")
-                self.assertEqual(status,200)
+                self.assertTrue(rejected.wait(3))
+                try:
+                    status,h,_=request(2,"preview",source,"New second prompt")
+                    self.assertEqual(status,200)
+                finally:
+                    finish_rejected_response.set()
                 status,h,second=request(2,"process",source,"New second prompt",h["X-Niko-Approval"])
                 self.assertEqual(status,200)
                 lineage=h["X-Niko-Lineage"]
@@ -80,6 +93,7 @@ class ChainTests(unittest.TestCase):
                 self.assertEqual(calls[4][2],hashlib.sha256(second).hexdigest())
                 self.assertEqual([x[3] for x in calls],[12,12,20,12,20])
         finally:
+            finish_rejected_response.set()
             server.shutdown()
             server.server_close()
             thread.join()

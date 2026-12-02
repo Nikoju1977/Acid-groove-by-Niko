@@ -19,6 +19,7 @@ from engine import ace15_adapter
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 180 * 1024 * 1024
 LOCK = threading.Lock()
+UPLOAD_SLOTS = threading.BoundedSemaphore(2)
 APPROVALS = {}  # One-use local preview tickets; protected by LOCK.
 LINEAGE = {}  # Stage-2 full output receipts, protected by LOCK.
 
@@ -190,8 +191,9 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("WAV required")
         except ValueError as e:
             return self.send_error(400,str(e))
-        if not LOCK.acquire(blocking=False):
-            return self.send_error(409,"Neural engine busy")
+        # Limit concurrent local uploads without holding the model lock during I/O.
+        if not UPLOAD_SLOTS.acquire(blocking=False):
+            return self.send_error(409,"Two local audio requests already in progress")
         try:
             with tempfile.TemporaryDirectory(prefix="niko-neural-") as tmp:
                 folder = Path(tmp)
@@ -208,20 +210,31 @@ class Handler(SimpleHTTPRequestHandler):
                         digest.update(chunk)
                         remaining -= len(chunk)
                 source_hash = digest.hexdigest()
-                if stage==3 and not valid_lineage(lineage,source_hash):
-                    return self.send_error(409,"Stage 3 requires the exact full Stage 2 output")
-                key = (stage,source_hash,caption,bpm,prompt,lineage)
-                audition = self.path == "/api/neural/preview"
-                if not audition and not consume_approval(self.headers.get("X-Niko-Approval", ""), key):
-                    return self.send_error(409,"Listen to a fresh preview with these exact settings first")
-                render_source = preview_source(source, folder / "preview-source.wav") if audition else source
-                processor = process_stage2 if stage==2 else process
-                final, a, b = processor(render_source, folder, self.server.config,
-                    caption + ", " + prompt, bpm)
-                if audition:
-                    ticket = issue_approval(key)
-                elif stage==2:
-                    output_lineage=issue_lineage(final)
+                conflict = None
+                if not LOCK.acquire(blocking=False):
+                    return self.send_error(409, "Neural engine busy")
+                try:
+                    key = (stage,source_hash,caption,bpm,prompt,lineage)
+                    audition = self.path == "/api/neural/preview"
+                    if stage == 3 and not valid_lineage(lineage, source_hash):
+                        conflict = "Stage 3 requires the exact full Stage 2 output"
+                    elif not audition and not consume_approval(self.headers.get("X-Niko-Approval", ""), key):
+                        conflict = "Listen to a fresh preview with these exact settings first"
+                    else:
+                        render_source = preview_source(source, folder / "preview-source.wav") if audition else source
+                        processor = process_stage2 if stage == 2 else process
+                        final, a, b = processor(render_source, folder, self.server.config,
+                            caption + ", " + prompt, bpm)
+                        if audition:
+                            ticket = issue_approval(key)
+                        elif stage == 2:
+                            output_lineage = issue_lineage(final)
+                finally:
+                    LOCK.release()
+                # A browser can start the next stage as soon as the last WAV
+                # byte arrives, even if this handler is still cleaning up.
+                if conflict:
+                    return self.send_error(409, conflict)
                 self.send_response(200)
                 self.send_header("Content-Type","audio/wav")
                 self.send_header("Content-Length",str(final.stat().st_size))
@@ -241,7 +254,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.log_error("Neural processing failed: %s",e)
             self.send_error(422,"Neural processing failed; original retained")
         finally:
-            LOCK.release()
+            UPLOAD_SLOTS.release()
 
 def main():
     p = argparse.ArgumentParser()

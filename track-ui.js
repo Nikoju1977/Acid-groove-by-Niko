@@ -35,6 +35,27 @@ function chainPauseOthers(except){audio.pause();approvalAudio.pause();for(const 
 chainPreview.onplay=()=>chainPauseOthers(chainPreview);
 chainPreview.onended=()=>{if(chainApproval&&chainApproval.prompt===chainPrompt()){chainApproval.listened=true;chainStatus.textContent='Moteur '+chainStage+' : préécoute terminée. Valide ou modifie le prompt.';chainRefresh();}};
 for(const id of ['acePrompt','cppPrompt'])$(id).addEventListener('input',()=>{if(chainApproval&&chainApproval.prompt!==chainPrompt()){chainApproval.listened=false;chainStatus.textContent='Prompt modifié : nouvelle préécoute nécessaire.';chainRefresh();}});
+const chainPresets={
+ acePrompt:[
+  ['Deep Dub','Preserve the instrumental arrangement and pulse. Add warm dub chords, a rounded bass and restrained tape echoes. Leave space around the kick.'],
+  ['Warehouse Raw','Keep the tempo, sections and lead motif. Recast the drums as dry warehouse techno with a gritty acid texture and a strong central kick.'],
+  ['Tribal Organic','Keep the original arrangement and motif. Add layered hand-percussion-like patterns and warm tactile textures; preserve the instrumental focus.']
+ ],
+ cppPrompt:[
+  ['Deep Dub','Preserve the exact tempo, key and phrase structure. Tighten the mono sub, soften brittle highs and leave the dub echoes behind the foreground.'],
+  ['Warehouse Raw','Preserve the kick pattern and transitions from this input. Clarify transients and separate kick from rumble without making the mix brittle.'],
+  ['Tribal Organic','Preserve the layered groove and timing. Clarify percussion attacks, retain the room texture and keep low bass centred.']
+ ]
+};
+for(const [id,presets] of Object.entries(chainPresets)){
+ const field=$(id),label=document.createElement('label'),select=document.createElement('select'),apply=document.createElement('button');
+ label.textContent='Banque de prompts · moteur '+(id==='acePrompt'?2:3)+' ';
+ select.id=id+'Bank';select.append(new Option('Choisir un profil',''));presets.forEach(([name],i)=>select.append(new Option(name,String(i))));
+ apply.type='button';apply.id=id+'Apply';apply.disabled=true;apply.textContent='Appliquer au prompt';
+ select.onchange=()=>{apply.disabled=select.value==='';};
+ apply.onclick=()=>{if(select.value==='')return;field.value=presets[+select.value][1];field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};
+ label.append(select);field.closest('label').after(label,apply);
+}
 chainEnabled.onchange=chainRefresh;
 $('chainStop').onclick=chainCancel;
 $('chainRetry').onclick=()=>chainRequest(true);
@@ -58,7 +79,7 @@ async function chainRequest(audition){
   if(!r.ok||r.headers.get('Content-Type')!=='audio/wav'||r.headers.get('X-Niko-Stage')!==String(stage))throw Error('Bridge HTTP '+r.status);
   const qc=JSON.parse(r.headers.get('X-Niko-QC')||'null'),blob=await r.blob();if(epoch!==chainEpoch)return;
   if(!qc?.candidate||blob.size<44)throw Error('Contrôle qualité absent');
-  if(audition){const approvalTicket=r.headers.get('X-Niko-Approval');if(!approvalTicket)throw Error('Ticket manquant');chainPreviewURL=URL.createObjectURL(blob);chainPreview.src=chainPreviewURL;chainPreview.hidden=false;chainApproval={ticket:approvalTicket,prompt,listened:false};chainStatus.textContent='Moteur '+stage+' : écoute le résultat du prompt avant de continuer.';}
+  if(audition){if(prompt!==chainPrompt()){chainStatus.textContent='Prompt modifié pendant le calcul : relance la préécoute.';return;}const approvalTicket=r.headers.get('X-Niko-Approval');if(!approvalTicket)throw Error('Ticket manquant');chainPreviewURL=URL.createObjectURL(blob);chainPreview.src=chainPreviewURL;chainPreview.hidden=false;chainApproval={ticket:approvalTicket,prompt,listened:false};chainStatus.textContent='Moteur '+stage+' : écoute le résultat du prompt avant de continuer.';}
   else if(stage===2){chainLineage=r.headers.get('X-Niko-Lineage');if(!chainLineage)throw Error('Traçabilité moteur 2 manquante');chainAddOutput(2,blob);chainSource=blob;chainStage=3;next=true;chainStatus.textContent='Master 2 conservé. Préparation automatique du moteur 3 sur ce WAV.';}
   else{chainAddOutput(3,blob);chainSource=null;chainStatus.textContent='Chaîne terminée : les trois masters sont disponibles. Qualité artistique à confirmer à l’écoute.';}
  }catch(e){if(epoch===chainEpoch)chainStatus.textContent='Moteur '+stage+' interrompu : '+e.message+'. Les masters précédents sont conservés. Réessaie la préécoute.';}

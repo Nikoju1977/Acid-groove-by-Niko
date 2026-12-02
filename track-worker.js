@@ -273,7 +273,9 @@ function macroArrangement(bar,section,variation,seed=1){
  const base=curves[section.name]||curves.Groove,active=['Drop I','Drop II','Groove'].includes(section.name),profiles=[[[1,.68,.78,.85,1,.65],[1,1,.85,1,1,.75],[.91,1.05,1.12,1,1.05,.8],[1,.85,1.15,.85,.85,1.15]],[[1,.85,1.1,1.1,.92,.75],[.92,1.13,.85,.75,1,1],[1.04,.8,1.2,1.1,1.08,.9],[.95,1.15,.95,1,.9,1.2]]],p=active?profiles[(cycle+(seed&1))%2][stage]:[1,1,1,1,1,1],g=i=>base[i]*(1+(p[i]-1)*amount);
  return {bass:g(0),acid:g(1),lead:g(2),pads:g(3),drums:g(4),fx:g(5),shift:section.name==='Drop II'?(stage%2?12:7):stage===3?5:0,answer:active&&(stage===2||cycle===1&&stage===1||section.name==='Drop II'&&stage===1),fill:amount>.4&&((local%8===7&&end>1)||(last&&section.name==='Build')),stage,pos,last,local};
 }
-const BANK_NAMES=['Studio','Vintage','Industrial','Acoustic'];
+// Drive, decay, and transient colour for synthesized drums; the arrangement is unchanged.
+const BANK_SHAPES={Studio:[1,1,1],Vintage:[.82,1.12,.8],Industrial:[1.55,.95,1.22],Acoustic:[.55,.85,1.1],
+ 'Deep Dub':[.68,1.34,.66],'Warehouse Raw':[1.72,.80,1.32],'Tribal Organic':[.71,1.05,1.24]};
 // Profiles: kick body Hz, tail seconds, sweep Hz, sweep rate, distortion,
 // bass synthesis, envelope rate, bass drive, level, bass gate rhythm.
 const LOW_END={
@@ -304,7 +306,7 @@ function lowEndProcessor(sr,c){
 function soundPatch(p){if(!p||typeof p!=='object')return null;const n=(k,a,b,d)=>typeof p[k]==='number'&&Number.isFinite(p[k])?clamp(p[k],a,b):d;return {wave:p.wave==='square'?'Square':'Saw',cutoff:n('cutoff',100,5000,850),res:n('res',0,18,8),env:n('env',0,6000,2200),decay:n('decay',40,500,160),drive:n('drive',0,100,25),level:n('level',0,100,65)};}
 function designControls(p){if(!p||typeof p!=='object')return null;return Object.fromEntries(['kickBody','kickClick','kickSweep','drumTone','drumDecay','leadTone','padTone','fxTone','motion'].map(k=>[k,typeof p[k]==='number'&&Number.isFinite(p[k])?clamp(p[k],0,100)/100:.5]));}
 function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSettings({}),design=null){
- const r=rng(seed^0x6f35e291),p=LOW_END[fam],shape={Studio:[1,1,1],Vintage:[.82,1.12,.8],Industrial:[1.55,.95,1.22],Acoustic:[.55,.85,1.1]}[BANK_NAMES.includes(mode)?mode:'Studio'];
+ const r=rng(seed^0x6f35e291),p=LOW_END[fam],shape=Object.hasOwn(BANK_SHAPES,mode)?BANK_SHAPES[mode]:BANK_SHAPES.Studio;
  const heavy=fam==='hardcore'||fam==='hardstyle',tribal=fam==='tribe'||fam==='house';
  const nearest=(hz)=>{let f=440*2**((root-69)/12);while(f<hz*.75)f*=2;while(f>hz*1.5)f/=2;return f};
  function make(kind,v){let dur=kind==='kick'?Math.min(p[1]*shape[1]*2**((controls.kickTail-.5)*2),heavy?Math.max(.15,60/bpm*.96):.8):(kind==='hat'?.22:kind==='snare'?.30:.23)*(design?2**(2*(design.drumDecay-.5)):1),a=new Float32Array(Math.ceil(dur*sr)),phase=0,punchPhase=0,lo=0,hi=0,body=0,membrane=0,metalPh=[0,0,0,0,0,0];
