@@ -1,0 +1,56 @@
+name: Sound Design Lab validation
+on:
+  pull_request:
+  push:
+    branches: [main, feature/sound-design-lab-v025]
+permissions:
+  contents: read
+jobs:
+  sound-design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check track-ui.js && node --check track-worker.js && node --check sw.js
+      - run: node --test tests/audio-quality.cjs
+      - name: Browser smoke
+        run: |
+          npm install --prefix /tmp/acid-smoke --no-save playwright@1.51.1
+          /tmp/acid-smoke/node_modules/.bin/playwright install --with-deps chromium
+          python3 -m http.server 8765 > /tmp/acid-server.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('/tmp/acid-smoke/node_modules/playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try {
+              const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.goto('http://127.0.0.1:8765/');
+              await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===192);
+              await page.locator('#labAdvanced summary').click();
+              await page.locator('#labEnable').check();
+              await page.locator('#labLinkAcid').selectOption('A');
+              await page.locator('#labName').fill('CI patch');
+              await page.locator('#labSave').click();
+              await page.locator('#labNeutral').click();
+              await page.locator('#labLoad').click();
+              assert(await page.locator('#labEnable').isChecked());
+              assert.equal(await page.locator('#labLinkAcid').inputValue(),'A');
+              await page.locator('#labVoice').selectOption('acid');
+              await page.locator('#labPreview').click();
+              await page.waitForFunction(()=>!document.querySelector('#labExport').disabled,{},{timeout:90000});
+              const downloadPromise=page.waitForEvent('download');
+              await page.locator('#labExport').click();
+              const download=await downloadPromise;
+              assert(download.suggestedFilename().endsWith('.wav'));
+              await page.locator('#labVoice').selectOption('manualA');
+              await page.locator('#labPreview').click();
+              await page.waitForFunction(()=>!document.querySelector('#labExport').disabled,{},{timeout:90000});
+              assert.deepEqual(errors,[]);
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
