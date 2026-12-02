@@ -1,0 +1,65 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const {chromium,devices}=require(process.env.ACID_PLAYWRIGHT_PATH||'playwright');
+const target=process.env.ACID_BROWSER_URL||'http://127.0.0.1:8766/';
+(async()=>{
+ const browser=await chromium.launch();
+ try {
+  const page=await browser.newPage({...devices['Galaxy S9+'],acceptDownloads:true});
+  const errors=[],neuralRequests=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(r.url().includes('/api/neural/'))neuralRequests.push(r.url());});
+  await page.goto(target);
+  await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===216);
+  assert(await page.locator('#chainEnabled').isChecked());
+  assert.equal(await page.locator('#acePromptBank option').count(),11);
+  assert.equal(await page.locator('#cppPromptBank option').count(),11);
+  await page.locator('#acePromptBank').selectOption({label:'Dub Large'});
+  await page.locator('#acePromptApply').click();
+  await page.locator('#cppPromptBank').selectOption({label:'Club Punch'});
+  await page.locator('#cppPromptApply').click();
+  await page.locator('#autoLength').selectOption('60');
+  await page.locator('#autoWav24').click();
+  await page.waitForFunction(()=>document.querySelector('#approvalAudio').readyState>=1 && !document.querySelector('#approvalAudio').hidden,{}, {timeout:90000});
+  assert(await page.locator('#approvalAccept').isDisabled());
+  await page.locator('#approvalAudio').dispatchEvent('ended');
+  await page.locator('#approvalAccept').click();
+  const ready=async stage=>{await page.waitForFunction(n=>{
+   const player=document.querySelector('#chainPreview');
+   return !player.hidden && player.readyState>=1 && document.querySelector('#chainStatus').textContent.startsWith('Moteur '+n+' : écoute');
+  },stage,{timeout:150000});};
+  await ready(2);
+  assert.match(await page.locator('#chainStatus').textContent(),/chaleur/);
+  assert(await page.locator('#chainAccept').isDisabled());
+  await page.locator('#chainPreview').dispatchEvent('ended');
+  assert(await page.locator('#chainAccept').isEnabled());
+  await page.locator('#acePrompt').fill('bright mono');
+  assert(await page.locator('#chainAccept').isDisabled());
+  await page.locator('#chainRetry').click();
+  await ready(2);
+  assert.match(await page.locator('#chainStatus').textContent(),/brillance/);
+  await page.locator('#chainPreview').dispatchEvent('ended');
+  await page.locator('#chainAccept').click();
+  await ready(3);
+  assert.match(await page.locator('#chainStatus').textContent(),/impact/);
+  assert(await page.locator('#chainAccept').isDisabled());
+  await page.locator('#chainPreview').dispatchEvent('ended');
+  await page.locator('#chainAccept').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#chainPlayers > div').length===2,{}, {timeout:150000});
+  const download=async loc=>{
+   const [file]=await Promise.all([page.waitForEvent('download'),loc.click()]);
+   const wav=await fs.readFile(await file.path());
+   assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.toString('ascii',8,12),'WAVE');assert.equal(wav.readUInt16LE(34),24);
+   return wav;
+  };
+  const full2=await download(page.locator('#chainPlayers button').nth(0));
+  const full3=await download(page.locator('#chainPlayers button').nth(1));
+  assert.equal(full2.length,full3.length);assert(full2.length>15000000);
+  assert.notDeepEqual(full2,full3);
+  assert(await page.locator('#autoDownload').isEnabled());
+  assert.deepEqual(neuralRequests,[]);
+  assert.deepEqual(errors,[]);
+  console.log('Mobile Chromium: preview gates, edit/retry, 2 WAV24 downloads, no neural requests.');
+ } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

@@ -20,8 +20,9 @@ $('approvalNew').onclick=()=>{if(!busy&&lastApprovalRequest){const r=lastApprova
 audio.addEventListener('play',()=>approvalAudio.pause());$('play').addEventListener('click',()=>approvalAudio.pause());
 // Local-only sequential neural chain. Original master and each stage remain independent.
 const chainLocal=location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='8765';
+const chainBrowser=!chainLocal&&typeof Worker==='function';
 const chainPanel=document.createElement('section');chainPanel.id='tripleChain';
-chainPanel.innerHTML='<h2>TRIPLE ENGINE · NIKO → ACE-STEP 1.5 → ACE-STEP.CPP</h2><label><input id="chainEnabled" type="checkbox" disabled> Enchaîner automatiquement les deux moteurs IA après le master WAV24 NIKO</label><button id="chainCheck" type="button" hidden>VÉRIFIER LES MOTEURS LOCAUX</button><p id="chainStatus" role="status" aria-live="polite">Chaîne expérimentale. Les deux moteurs ACE-Step nécessitent une installation locale ; ils ne sont pas exécutés sur le site public.</p><div id="chainPlayers" class="controls"></div><audio id="chainPreview" controls preload="metadata" style="width:100%" hidden></audio><div class="row"><button id="chainAccept" type="button" class="primary" disabled>VALIDER ET GÉNÉRER</button><button id="chainRetry" type="button" disabled>REFAIRE LA PRÉÉCOUTE</button><button id="chainEdit" type="button" disabled>MODIFIER LE PROMPT</button><button id="chainStop" type="button" disabled>ANNULER</button></div><p>Chaque IA reçoit le WAV intégral produit par le moteur précédent, jamais un prompt seul. Le moteur 3 ne démarre qu’après le résultat intégral validé du moteur 2. Les exports originaux restent accessibles.</p>';
+chainPanel.innerHTML='<h2 id="chainTitle">TRIPLE ENGINE · NIKO → ACE-STEP 1.5 → ACE-STEP.CPP</h2><label><input id="chainEnabled" type="checkbox" disabled><span id="chainLabel"> Enchaîner automatiquement les deux moteurs IA après le master WAV24 NIKO</span></label><button id="chainCheck" type="button" hidden>VÉRIFIER LES MOTEURS LOCAUX</button><p id="chainStatus" role="status" aria-live="polite">Chaîne expérimentale. Les deux moteurs ACE-Step nécessitent une installation locale ; ils ne sont pas exécutés sur le site public.</p><div id="chainPlayers" class="controls"></div><audio id="chainPreview" controls preload="metadata" style="width:100%" hidden></audio><div class="row"><button id="chainAccept" type="button" class="primary" disabled>VALIDER ET GÉNÉRER</button><button id="chainRetry" type="button" disabled>REFAIRE LA PRÉÉCOUTE</button><button id="chainEdit" type="button" disabled>MODIFIER LE PROMPT</button><button id="chainStop" type="button" disabled>ANNULER</button></div><p id="chainHelp">Chaque IA reçoit le WAV intégral produit par le moteur précédent, jamais un prompt seul. Le moteur 3 ne démarre qu’après le résultat intégral validé du moteur 2. Les exports originaux restent accessibles.</p>';
 $('neuralConfig').after(chainPanel);
 const chainStatus=$('chainStatus'),chainPreview=$('chainPreview'),chainEnabled=$('chainEnabled');
 let chainReady=false,chainController=null,chainEpoch=0,chainSource=null,chainApproval=null,chainStage=2,chainPreviewURL=null,chainLineage='',chainMeta=null,chainOutputURLs=[];
@@ -39,12 +40,26 @@ const chainPresets={
  acePrompt:[
   ['Deep Dub','Preserve the instrumental arrangement and pulse. Add warm dub chords, a rounded bass and restrained tape echoes. Leave space around the kick.'],
   ['Warehouse Raw','Keep the tempo, sections and lead motif. Recast the drums as dry warehouse techno with a gritty acid texture and a strong central kick.'],
-  ['Tribal Organic','Keep the original arrangement and motif. Add layered hand-percussion-like patterns and warm tactile textures; preserve the instrumental focus.']
+  ['Tribal Organic','Keep the original arrangement and motif. Add layered hand-percussion-like patterns and warm tactile textures; preserve the instrumental focus.'],
+  ['Sub Centré','Tight mono sub. Keep the existing groove and order.'],
+  ['Acid Éclatant','Bright stereo acid, tight kick. Keep the existing notes and arrangement.'],
+  ['Dub Large','Warm wide mix, mono sub and roomy atmosphere.'],
+  ['Tape Rave','Warm gritty saturation and wide stereo. Preserve the groove.'],
+  ['Digital Clean','Bright mono low end, preserve the melody and rhythm.'],
+  ['Rumble Focal','Gritty tight low end, mono bass, dry percussive transients.'],
+  ['Air Warehouse','Bright wide highs and gritty edge while retaining the kick pattern.']
  ],
  cppPrompt:[
   ['Deep Dub','Preserve the exact tempo, key and phrase structure. Tighten the mono sub, soften brittle highs and leave the dub echoes behind the foreground.'],
   ['Warehouse Raw','Preserve the kick pattern and transitions from this input. Clarify transients and separate kick from rumble without making the mix brittle.'],
-  ['Tribal Organic','Preserve the layered groove and timing. Clarify percussion attacks, retain the room texture and keep low bass centred.']
+  ['Tribal Organic','Preserve the layered groove and timing. Clarify percussion attacks, retain the room texture and keep low bass centred.'],
+  ['Club Punch','Club punch and bright clarity. Preserve the mix accents.'],
+  ['Streaming Dynamique','Soft dynamic streaming master with natural attacks.'],
+  ['Vinyle Sombre','Dark dynamic master, soften harsh highs.'],
+  ['Festival Sombre','Club loud impact, warm dark tone. Keep the arrangement.'],
+  ['Détail Dynamique','Dynamic and bright, preserve quiet parts and transients.'],
+  ['Hi-Fi Clair','Bright clarity while holding headroom and the existing groove.'],
+  ['Tendu Doux','Dark spectral balance, keep the arrangement and leave headroom.']
  ]
 };
 for(const [id,presets] of Object.entries(chainPresets)){
@@ -61,27 +76,62 @@ $('chainStop').onclick=chainCancel;
 $('chainRetry').onclick=()=>chainRequest(true);
 $('chainEdit').onclick=()=>{chainClearPreview();chainStatus.textContent='Modifie le prompt du moteur '+chainStage+' puis relance la préécoute.';$(chainPromptId()).focus();chainRefresh();};
 $('chainAccept').onclick=()=>{if(chainApproval?.listened&&chainApproval.prompt===chainPrompt())chainRequest(false);};
-function chainAddOutput(stage,blob){const url=URL.createObjectURL(blob),wrap=document.createElement('div'),label=document.createElement('p'),player=document.createElement('audio'),btn=document.createElement('button');chainOutputURLs.push(url);label.textContent='MASTER MOTEUR '+stage+(stage===2?' · ACE-Step 1.5':' · ACE-Step.cpp FINAL');player.controls=true;player.preload='metadata';player.src=url;player.style.width='100%';player.onplay=()=>chainPauseOthers(player);btn.type='button';btn.textContent='EXPORTER MOTEUR '+stage+' WAV24';btn.onclick=()=>{const a=document.createElement('a');a.href=url;a.download='acid-groove-engine-'+stage+'-'+chainMeta.seed+'.wav';a.click();};wrap.append(label,player,btn);$('chainPlayers').append(wrap);}
+function chainAddOutput(stage,blob){const url=URL.createObjectURL(blob),wrap=document.createElement('div'),label=document.createElement('p'),player=document.createElement('audio'),btn=document.createElement('button');chainOutputURLs.push(url);label.textContent='MASTER MOTEUR '+stage+(stage===2?' · '+(chainBrowser?'MIXAGE':'ACE-Step 1.5'):' · '+(chainBrowser?'MASTERING':'ACE-Step.cpp')+' FINAL');player.controls=true;player.preload='metadata';player.src=url;player.style.width='100%';player.onplay=()=>chainPauseOthers(player);btn.type='button';btn.textContent='EXPORTER MOTEUR '+stage+' WAV24';btn.onclick=()=>{const a=document.createElement('a');a.href=url;a.download='acid-groove-engine-'+stage+'-'+chainMeta.seed+'.wav';a.click();};wrap.append(label,player,btn);$('chainPlayers').append(wrap);}
+function runMobileStage(source,stage,prompt,preview,signal,progress){
+ return new Promise((resolve,reject)=>{
+  const w=new Worker('./mobile-master-worker.js');
+  const finish=(error,result)=>{signal.removeEventListener('abort',abort);w.terminate();if(error)reject(error);else resolve(result);};
+  const abort=()=>finish(new Error('Attente annulée'));
+  signal.addEventListener('abort',abort,{once:true});
+  if(signal.aborted){abort();return;}
+  w.onmessage=({data})=>{
+   if(data.type==='progress')progress(data.pct);
+   else if(data.type==='done')finish(null,data);
+   else finish(new Error(data.message||'Traitement audio impossible'));
+  };
+  w.onerror=()=>finish(new Error('Le moteur audio du navigateur ne démarre pas. Recharge l’application.'));
+  try{w.postMessage({source,stage,prompt,preview});}
+  catch(e){finish(e);}
+ });
+}
 async function chainRequest(audition){
  if(busy||!chainReady||!chainEnabled.checked||!chainSource)return;
  const stage=chainStage,prompt=chainPrompt(),ticket=chainApproval?.ticket;
  if(!prompt){chainStatus.textContent='Un prompt est requis.';return;}
- if(!audition&&(!chainApproval?.listened||chainApproval.prompt!==prompt||!ticket))return;
+ if(!audition&&(!chainApproval?.listened||chainApproval.prompt!==prompt||chainApproval.source!==chainSource||chainApproval.stage!==stage||!ticket))return;
  chainClearPreview();const epoch=++chainEpoch;chainController=new AbortController();setBusy(true);chainRefresh();
  chainStatus.textContent='Moteur '+stage+' · '+(audition?'préécoute de 12 secondes':'génération intégrale approuvée')+'…';
  chainPanel.scrollIntoView({block:'nearest'});
  let next=false;
  try{
-  const headers={'Content-Type':'audio/wav','X-Niko-Local':'1','X-Niko-Stage':String(stage),'X-Niko-Bpm':String(chainMeta.bpm),'X-Niko-Prompt':encodeURIComponent(prompt),'X-Niko-Style':String(chainMeta.style).replace(/[^ -~]/g,'').slice(0,100)};
-  if(stage===3)headers['X-Niko-Lineage']=chainLineage;
-  if(!audition)headers['X-Niko-Approval']=ticket;
-  const r=await fetch(audition?'/api/neural/preview':'/api/neural/process',{method:'POST',headers,body:chainSource,signal:chainController.signal,cache:'no-store'});
-  if(!r.ok||r.headers.get('Content-Type')!=='audio/wav'||r.headers.get('X-Niko-Stage')!==String(stage))throw Error('Bridge HTTP '+r.status);
-  const qc=JSON.parse(r.headers.get('X-Niko-QC')||'null'),blob=await r.blob();if(epoch!==chainEpoch)return;
+  let qc,blob,approvalTicket,lineage;
+  if(chainBrowser){
+   ({qc,blob}=await runMobileStage(chainSource,stage,prompt,audition,chainController.signal,pct=>{
+    if(epoch===chainEpoch)chainStatus.textContent='Moteur '+stage+' · '+(audition?'préécoute':'rendu complet')+' · '+pct+' %';
+   }));
+   if(audition)approvalTicket='local-preview';
+  }else{
+   const headers={'Content-Type':'audio/wav','X-Niko-Local':'1','X-Niko-Stage':String(stage),'X-Niko-Bpm':String(chainMeta.bpm),'X-Niko-Prompt':encodeURIComponent(prompt),'X-Niko-Style':String(chainMeta.style).replace(/[^ -~]/g,'').slice(0,100)};
+   if(stage===3)headers['X-Niko-Lineage']=chainLineage;
+   if(!audition)headers['X-Niko-Approval']=ticket;
+   const r=await fetch(audition?'/api/neural/preview':'/api/neural/process',{method:'POST',headers,body:chainSource,signal:chainController.signal,cache:'no-store'});
+   if(!r.ok||r.headers.get('Content-Type')!=='audio/wav'||r.headers.get('X-Niko-Stage')!==String(stage))throw Error('Bridge HTTP '+r.status);
+   qc=JSON.parse(r.headers.get('X-Niko-QC')||'null');blob=await r.blob();approvalTicket=r.headers.get('X-Niko-Approval');lineage=r.headers.get('X-Niko-Lineage');
+  }
+  if(epoch!==chainEpoch)return;
   if(!qc?.candidate||blob.size<44)throw Error('Contrôle qualité absent');
-  if(audition){if(prompt!==chainPrompt()){chainStatus.textContent='Prompt modifié pendant le calcul : relance la préécoute.';return;}const approvalTicket=r.headers.get('X-Niko-Approval');if(!approvalTicket)throw Error('Ticket manquant');chainPreviewURL=URL.createObjectURL(blob);chainPreview.src=chainPreviewURL;chainPreview.hidden=false;chainApproval={ticket:approvalTicket,prompt,listened:false};chainStatus.textContent='Moteur '+stage+' : écoute le résultat du prompt avant de continuer.';}
-  else if(stage===2){chainLineage=r.headers.get('X-Niko-Lineage');if(!chainLineage)throw Error('Traçabilité moteur 2 manquante');chainAddOutput(2,blob);chainSource=blob;chainStage=3;next=true;chainStatus.textContent='Master 2 conservé. Préparation automatique du moteur 3 sur ce WAV.';}
-  else{chainAddOutput(3,blob);chainSource=null;chainStatus.textContent='Chaîne terminée : les trois masters sont disponibles. Qualité artistique à confirmer à l’écoute.';}
+  if(audition){
+   if(prompt!==chainPrompt()){chainStatus.textContent='Prompt modifié pendant le calcul : relance la préécoute.';return;}
+   if(!approvalTicket)throw Error('Préécoute non validée');
+   chainPreviewURL=URL.createObjectURL(blob);chainPreview.src=chainPreviewURL;chainPreview.hidden=false;
+   chainApproval={ticket:approvalTicket,prompt,listened:false,source:chainSource,stage};
+   const details=chainBrowser?' · Réglages : '+(qc.tags?.length?qc.tags.join(', '):'équilibre standard, aucun mot-clé reconnu'):'';
+   chainStatus.textContent='Moteur '+stage+' : écoute le résultat avant de continuer'+details+'.';
+  }else if(stage===2){
+   if(!chainBrowser&&!lineage)throw Error('Traçabilité moteur 2 manquante');
+   chainLineage=lineage||'';chainAddOutput(2,blob);chainSource=blob;chainStage=3;next=true;
+   chainStatus.textContent='Master 2 conservé. Préparation automatique du moteur 3 sur ce WAV.';
+  }else{chainAddOutput(3,blob);chainSource=null;chainStatus.textContent='Chaîne terminée : les trois masters sont disponibles.';}
  }catch(e){if(epoch===chainEpoch)chainStatus.textContent='Moteur '+stage+' interrompu : '+e.message+'. Les masters précédents sont conservés. Réessaie la préécoute.';}
  finally{if(epoch===chainEpoch){chainController=null;setBusy(false);chainRefresh();if(next)chainRequest(true);}}
 }
@@ -102,6 +152,19 @@ async function chainCheckLocal(){
  finally{chainCheck.disabled=false;chainRefresh();}
 }
 if(chainLocal){chainCheck.hidden=false;chainCheck.onclick=chainCheckLocal;chainCheckLocal();}
+else if(chainBrowser){
+ $('engineConfigTitle').textContent='MIXAGE ET MASTERING · BANQUES DE PROMPTS';
+ $('engineConfigNote').textContent='Ce mode applique des mots-clés à des traitements audio locaux. Il ne dirige pas un modèle IA : il ne change ni les notes, ni les instruments, ni l’arrangement.';
+ $('engineLabel2').textContent='MOTEUR 2 · MIXAGE';$('engineNote2').textContent='Égalisation, stéréo, saturation';
+ $('engineLabel3').textContent='MOTEUR 3 · MASTERING';$('engineNote3').textContent='Compression et limiteur';
+ $('acePrompt').closest('label').firstChild.textContent='Prompt de mixage';
+ $('cppPrompt').closest('label').firstChild.textContent='Prompt de mastering';
+ $('chainTitle').textContent='3 MASTERS · NIKO → MIXAGE → MASTERING';
+ $('chainLabel').textContent=' Enchaîner le mixage et le mastering après le WAV 24 bits NIKO';
+ $('chainHelp').textContent='Traitement audio sur cet appareil, sans IA ni envoi de fichiers. Le mixage puis le mastering utilisent le WAV précédent. Choisis une banque ou des mots-clés dans chaque prompt, puis écoute chaque extrait avant de valider. Limite : 140 Mio par WAV.';
+ chainReady=true;chainEnabled.checked=true;chainRefresh();
+ chainStatus.textContent='Mode navigateur prêt. Après le WAV 24 bits NIKO, la première préécoute démarre. ACE-Step reste disponible uniquement en installation locale.';
+}
 
 function setBusy(value){busy=value;for(const id of ['stemSelect','stemRender','proCandidates','proRender','proTimeline','proAudition','interpretAudition','interpretation','autoWav','autoWav24','autoMidi','autoMp3','autoNew','autoStyle','autoBpm','autoLength','autoSeed','autoMode','masterReset','masterProfile','soundBank','lowReset',...lowKeys.map(k=>'low_'+k),'mixReset','mixAnalyse','mixClear',...mixKeys.map(k=>'mix_'+k),'universe','fusionReset','fusionStyle','fusionBlend','prodKey','prodScale','prodRhythm','prodTimbre','prodForm',...keys.map(k=>'master'+k)])$(id).disabled=value;$('autoCancel').disabled=!value;for(const b of $('proPreviews').querySelectorAll('button'))b.disabled=value;for(const b of document.querySelectorAll('#labAdvanced input,#labAdvanced select,#labAdvanced button,#labLoad,#labPreview'))b.disabled=value;refreshApproval();chainRefresh();}
 function timeline(p){latestPlan=p;const grid=$('autoTimeline');grid.replaceChildren();for(const section of p.sections){const item=document.createElement('div');item.style.flexGrow=section.end-section.start;item.style.flexBasis='0';item.style.minWidth='85px';const title=document.createElement('b');title.textContent=section.name;const desc=document.createElement('small');desc.textContent=(section.end-section.start)+' mes.';item.append(title,desc);grid.append(item)}$('autoInfo').textContent=p.bars+' mesures · '+p.bpm+' BPM · '+Math.floor(Math.round(p.seconds)/60)+':'+String(Math.round(p.seconds)%60).padStart(2,'0')+' environ · Seed '+p.seed+(p.fusion?' · Fusion '+p.fusion+' '+Math.round(p.mix*100)+'%':'')}
