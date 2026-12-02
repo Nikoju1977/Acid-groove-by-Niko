@@ -21,7 +21,7 @@ neuralSave.onclick=()=>{if(!neuralURL)return;const a=document.createElement('a')
 async function neuralPass(blob,meta){
  const epoch=++neuralEpoch;neuralController=new AbortController();neuralCancel.disabled=false;neuralEnabled.disabled=true;neuralStatus.textContent='Master NIKO conservé. Reconstruction ACE-Step.cpp puis mastering final…';
  try{
-  const response=await fetch('/api/neural/process',{method:'POST',headers:{'Content-Type':'audio/wav','X-Niko-Local':'1','X-Niko-Bpm':String(meta.bpm),'X-Niko-Style':String(meta.style).replace(/[^ -~]/g,'').slice(0,100)},body:blob,signal:neuralController.signal,cache:'no-store'});
+  const response=await fetch('/api/neural/process',{method:'POST',headers:{'Content-Type':'audio/wav','X-Niko-Local':'1','X-Niko-Bpm':String(meta.bpm),'X-Niko-Cpp-Prompt':encodeURIComponent(($('cppPrompt')?.value||'').trim().slice(0,1600).replace(/[\uD800-\uDFFF]/g,' ')),'X-Niko-Style':String(meta.style).replace(/[^ -~]/g,'').slice(0,100)},body:blob,signal:neuralController.signal,cache:'no-store'});
   if(!response.ok||response.headers.get('Content-Type')!=='audio/wav')throw Error('Traitement indisponible (HTTP '+response.status+')');
   const qc=JSON.parse(response.headers.get('X-Niko-QC')||'null');const candidate=await response.blob();if(epoch!==neuralEpoch)return;
   if(!qc?.candidate||candidate.size<44)throw Error('Contrôle qualité absent');
