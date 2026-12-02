@@ -31,7 +31,17 @@ jobs:
               const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
               await page.goto('http://127.0.0.1:8765/');
-              await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===192);
+              await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===216);
+              assert.equal(await page.locator('#soundBank option').count(),20);
+              assert.equal(await page.locator('#styleBankSelect option').count(),16);
+              await page.locator('#styleBankSelect').selectOption('9');
+              await page.locator('#styleBankApply').click();
+              assert.equal(await page.locator('#autoStyle').inputValue(),'Organic Afro House');
+              assert.equal(await page.locator('#soundBank').inputValue(),'Afro Organic');
+              assert((await page.locator('#acePrompt').inputValue()).includes('afro house'));
+              assert((await page.locator('#cppPrompt').inputValue()).includes('natural percussion'));
+              await page.locator('#autoStyle').selectOption('Acidcore');
+              await page.locator('#soundBank').selectOption('Studio');
               await page.locator('#labAdvanced summary').click();
               await page.locator('#labEnable').check();
               await page.locator('#labLinkAcid').selectOption('A');
