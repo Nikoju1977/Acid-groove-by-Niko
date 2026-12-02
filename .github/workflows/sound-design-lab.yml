@@ -51,6 +51,21 @@ jobs:
               await page.locator('#labVoice').selectOption('manualA');
               await page.locator('#labPreview').click();
               await page.waitForFunction(()=>!document.querySelector('#labExport').disabled,{},{timeout:90000});
+              await page.locator('#autoLength').selectOption('60');
+              await page.locator('#autoWav24').click();
+              await page.waitForFunction(()=>!document.querySelector('#approvalAudio').hidden,{},{timeout:90000});
+              assert(await page.locator('#approvalAccept').isDisabled());
+              assert(await page.locator('#autoDownload').isDisabled());
+              await page.locator('#autoSeed').fill('12345');
+              await page.locator('#approvalAudio').dispatchEvent('ended');
+              assert(await page.locator('#approvalAccept').isDisabled());
+              await page.locator('#approvalRetry').click();
+              await page.waitForFunction(()=>!document.querySelector('#approvalAudio').hidden,{},{timeout:90000});
+              await page.locator('#approvalAudio').dispatchEvent('ended');
+              assert(await page.locator('#approvalAccept').isEnabled());
+              await page.locator('#approvalAccept').click();
+              assert(await page.locator('#autoCancel').isEnabled());
+              await page.locator('#autoCancel').click();
               assert.deepEqual(errors,[]);
             } finally {await browser.close();}
           })().catch(e=>{console.error(e);process.exit(1)});
