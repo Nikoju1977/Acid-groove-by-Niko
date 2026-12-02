@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import struct
 import shutil
 import json
+import subprocess
 
 spec = importlib.util.spec_from_file_location("bridge", Path(__file__).resolve().parents[1]/"engine/neural_bridge.py")
 bridge = importlib.util.module_from_spec(spec)
@@ -52,5 +53,25 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(a,b)
             self.assertTrue(final.exists())
             self.assertTrue(source.exists())
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg not installed")
+    def test_real_ffmpeg_post_master_with_simulated_neural_input(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)
+            source=folder/"source.wav"
+            ffmpeg=shutil.which("ffmpeg")
+            subprocess.run([ffmpeg,"-v","error","-f","lavfi","-i","sine=frequency=110:duration=5","-ac","2","-c:a","pcm_s24le",str(source)],check=True)
+            args=SimpleNamespace(ace="ace-synth",models="/models",model="",ffmpeg=ffmpeg)
+            actual_run=subprocess.run
+            def run(cmd,**kwargs):
+                if cmd[0]=="ace-synth":
+                    shutil.copy(source,folder/"request0.wav")
+                else:
+                    return actual_run(cmd,**kwargs)
+            with patch.object(bridge.subprocess,"run",side_effect=run):
+                final,a,b=bridge.process(source,folder,args,"Acidcore",175)
+            self.assertEqual(b["bits"],24)
+            self.assertEqual(b["rate"],48000)
+            self.assertAlmostEqual(a["seconds"],b["seconds"],places=2)
+            self.assertNotEqual(source.read_bytes(),final.read_bytes())
 if __name__=="__main__":
     unittest.main()
