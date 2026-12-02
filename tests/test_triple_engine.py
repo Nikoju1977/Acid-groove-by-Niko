@@ -32,19 +32,29 @@ class ChainTests(unittest.TestCase):
                 content=path.read_bytes()
                 a=bridge.wav_info(path)
                 calls.append((stage,caption,hashlib.sha256(content).hexdigest(),a["seconds"]))
-                final=folder/"final.wav"
+                name = "held-preview.wav" if stage == 2 and a["seconds"] == 12 and caption.endswith("New second prompt") else "final.wav"
+                final=folder/name
                 final.write_bytes(wav_bytes(round(a["seconds"]),amp=1500+500*stage))
                 return final,a,bridge.wav_info(final)
             return run
         rejected = threading.Event()
         finish_rejected_response = threading.Event()
+        preview_sent = threading.Event()
+        finish_preview_response = threading.Event()
+        copyfileobj = bridge.shutil.copyfileobj
+        def hold_preview_response(source_file, response):
+            copyfileobj(source_file, response)
+            if Path(source_file.name).name == "held-preview.wav":
+                response.flush()
+                preview_sent.set()
+                finish_preview_response.wait(20)
         class HandlerWithSlowCleanup(bridge.Handler):
             def send_error(self, code, message=None, explain=None):
                 super().send_error(code, message, explain)
                 if message == "Listen to a fresh preview with these exact settings first" and self.headers.get("X-Niko-Prompt") == quote("Changed prompt"):
                     self.wfile.flush()
                     rejected.set()
-                    finish_rejected_response.wait(10)
+                    finish_rejected_response.wait(20)
         server=ThreadingHTTPServer(("127.0.0.1",0), HandlerWithSlowCleanup)
         server.config=object()
         thread=threading.Thread(target=server.serve_forever,daemon=True)
@@ -61,7 +71,11 @@ class ChainTests(unittest.TestCase):
             finally:
                 c.close()
         try:
-            with patch.object(bridge,"process_stage2",side_effect=processor(2)),patch.object(bridge,"process",side_effect=processor(3)):
+            with (
+                patch.object(bridge, "process_stage2", side_effect=processor(2)),
+                patch.object(bridge, "process", side_effect=processor(3)),
+                patch.object(bridge.shutil, "copyfileobj", side_effect=hold_preview_response),
+            ):
                 self.assertEqual(request(3,"preview",source,"Third prompt")[0],409)
                 self.assertEqual(request(2,"process",source,"Second prompt")[0],409)
                 self.assertEqual(calls,[])
@@ -73,11 +87,13 @@ class ChainTests(unittest.TestCase):
                 try:
                     status,h,_=request(2,"preview",source,"New second prompt")
                     self.assertEqual(status,200)
+                    self.assertTrue(preview_sent.wait(3))
+                    status,h,second=request(2,"process",source,"New second prompt",h["X-Niko-Approval"])
+                    self.assertEqual(status,200)
+                    lineage=h["X-Niko-Lineage"]
                 finally:
+                    finish_preview_response.set()
                     finish_rejected_response.set()
-                status,h,second=request(2,"process",source,"New second prompt",h["X-Niko-Approval"])
-                self.assertEqual(status,200)
-                lineage=h["X-Niko-Lineage"]
                 self.assertNotEqual(second,source)
                 self.assertEqual(request(3,"preview",source,"Third prompt",lineage=lineage)[0],409)
                 status,h,_=request(3,"preview",second,"Third prompt",lineage=lineage)
@@ -93,6 +109,7 @@ class ChainTests(unittest.TestCase):
                 self.assertEqual(calls[4][2],hashlib.sha256(second).hexdigest())
                 self.assertEqual([x[3] for x in calls],[12,12,20,12,20])
         finally:
+            finish_preview_response.set()
             finish_rejected_response.set()
             server.shutdown()
             server.server_close()

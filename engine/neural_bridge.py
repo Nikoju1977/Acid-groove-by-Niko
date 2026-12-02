@@ -171,6 +171,25 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.split('?', 1)[0] not in ('/', '/index.html', '/track-ui.js', '/track-worker.js', '/sw.js', '/manifest.webmanifest', '/icon.svg'):
             return self.send_error(404)
         return super().do_GET()
+    def receive_source(self, source, length):
+        # The slot belongs to the upload, not to the render or its response.
+        if not UPLOAD_SLOTS.acquire(blocking=False):
+            return None
+        try:
+            self.connection.settimeout(120)
+            digest = hashlib.sha256()
+            with source.open("wb") as out:
+                while length:
+                    chunk = self.rfile.read(min(length, 1024 * 1024))
+                    if not chunk:
+                        raise ValueError("Incomplete upload")
+                    out.write(chunk)
+                    digest.update(chunk)
+                    length -= len(chunk)
+            return digest.hexdigest()
+        finally:
+            UPLOAD_SLOTS.release()
+
     def do_POST(self):
         if self.path not in ("/api/neural/process", "/api/neural/preview"):
             return self.send_error(404)
@@ -191,25 +210,13 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("WAV required")
         except ValueError as e:
             return self.send_error(400,str(e))
-        # Limit concurrent local uploads without holding the model lock during I/O.
-        if not UPLOAD_SLOTS.acquire(blocking=False):
-            return self.send_error(409,"Two local audio requests already in progress")
         try:
             with tempfile.TemporaryDirectory(prefix="niko-neural-") as tmp:
                 folder = Path(tmp)
                 source = folder / "source.wav"
-                self.connection.settimeout(120)
-                digest = hashlib.sha256()
-                with source.open("wb") as out:
-                    remaining = n
-                    while remaining:
-                        chunk = self.rfile.read(min(remaining, 1024*1024))
-                        if not chunk:
-                            raise ValueError("Incomplete upload")
-                        out.write(chunk)
-                        digest.update(chunk)
-                        remaining -= len(chunk)
-                source_hash = digest.hexdigest()
+                source_hash = self.receive_source(source, n)
+                if source_hash is None:
+                    return self.send_error(409, "Two local audio uploads already in progress")
                 conflict = None
                 if not LOCK.acquire(blocking=False):
                     return self.send_error(409, "Neural engine busy")
@@ -253,8 +260,6 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             self.log_error("Neural processing failed: %s",e)
             self.send_error(422,"Neural processing failed; original retained")
-        finally:
-            UPLOAD_SLOTS.release()
 
 def main():
     p = argparse.ArgumentParser()

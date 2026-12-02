@@ -2,7 +2,7 @@ name: Sound Design Lab validation
 on:
   pull_request:
   push:
-    branches: [main, feature/sound-design-lab-v025]
+    branches: [main, feature/sound-design-lab-v025, feature/triple-engine-chain]
 permissions:
   contents: read
 jobs:
