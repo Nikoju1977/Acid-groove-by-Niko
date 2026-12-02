@@ -1,5 +1,19 @@
 # ACID GROOVE by NIKO
 
+<p align="center"><img src="studio-niko-project-cover.svg" width="1200" alt="ACID GROOVE — illustration de l'identité graphique Studio Niko" /></p>
+
+**Producteurs de musique électronique** · Composition procédurale, synthèse et arrangements exportables.
+
+[Moteur audio](track-worker.js) · [Tests audio](tests/audio-quality.cjs) · [Application](https://nikoju1977.github.io/Acid-groove-by-Niko/) · [Contrôles GitHub](https://github.com/Nikoju1977/Acid-groove-by-Niko/actions)
+
+| Repères | État |
+| --- | --- |
+| Preuves | [Contrôle antérieur vérifié](https://github.com/Nikoju1977/Acid-groove-by-Niko/actions/runs/46796508199) — consulter la révision associée. |
+| Limites | La qualité artistique, le MP3 et les exports longs restent à vérifier. |
+
+*La bannière est une illustration graphique, non une capture de l'application. Les droits et attributions restent ceux du dépôt.*
+
+
 ## Démarrage rapide — édition du 2 décembre 2026
 
 - [Application GitHub Pages](https://nikoju1977.github.io/Acid-groove-by-Niko/) (publication à vérifier indépendamment).
