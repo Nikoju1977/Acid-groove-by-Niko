@@ -178,7 +178,31 @@ const STYLES={
 "Synthwave":[112,0,0.27,0.54,0.11],
 "Darkwave":[118,0,0.53,0.64,0.12],
 "Electroclash":[130,1,0.56,0.67,0.14],
-"EBM Oldschool":[125,0,0.67,0.74,0.13]
+"EBM Oldschool":[125,0,0.67,0.74,0.13],
+"Detroit Acid House":[126,0,0.37,0.7,0.19],
+"Acid Dub Techno":[128,0,0.34,0.58,0.12],
+"Acid Hardgroove Techno":[150,0,0.72,0.83,0.21],
+"Acid Warehouse Tekno":[168,0,0.85,0.86,0.15],
+"Mental Spiral Tekno":[174,0,0.78,0.92,0.17],
+"Tribe Acidcore":[182,0,0.93,0.95,0.16],
+"Raw Industrial Hardcore":[201,0,0.99,0.82,0.02],
+"Early Gabber":[180,0,0.91,0.66,0.05],
+"Doom Industrial Hardcore":[145,0,0.96,0.53,0.02],
+"Acid Reverse Bass Hardstyle":[152,3,0.87,0.91,0.04],
+"Rawstyle Industrial":[158,3,0.98,0.85,0.02],
+"Psychedelic Hard Trance":[148,2,0.61,0.9,0.04],
+"Forest Dark Psy":[158,2,0.79,0.96,0.02],
+"Goa Acid Trance":[145,2,0.51,0.95,0.03],
+"Twilight Hi-Tech Psy":[180,2,0.86,0.99,0.02],
+"Minimal Neurofunk DnB":[174,1,0.65,0.76,0.06],
+"Industrial Crossbreed DnB":[180,1,0.95,0.85,0.04],
+"Atmospheric Acid Jungle":[166,1,0.46,0.78,0.17],
+"Oldschool Rave Breaks":[142,1,0.5,0.73,0.23],
+"Acid UK Garage":[136,1,0.42,0.76,0.25],
+"Organic Afro House":[122,0,0.2,0.63,0.24],
+"Deep Organic House":[120,0,0.16,0.47,0.23],
+"Cinematic Melodic Techno":[128,0,0.39,0.79,0.05],
+"Dark Industrial EBM":[128,0,0.81,0.72,0.13]
 };
 
 // Production profiles: kick frequency/pitch sweep/decay, drive, hats, snare,
@@ -273,9 +297,8 @@ function macroArrangement(bar,section,variation,seed=1){
  const base=curves[section.name]||curves.Groove,active=['Drop I','Drop II','Groove'].includes(section.name),profiles=[[[1,.68,.78,.85,1,.65],[1,1,.85,1,1,.75],[.91,1.05,1.12,1,1.05,.8],[1,.85,1.15,.85,.85,1.15]],[[1,.85,1.1,1.1,.92,.75],[.92,1.13,.85,.75,1,1],[1.04,.8,1.2,1.1,1.08,.9],[.95,1.15,.95,1,.9,1.2]]],p=active?profiles[(cycle+(seed&1))%2][stage]:[1,1,1,1,1,1],g=i=>base[i]*(1+(p[i]-1)*amount);
  return {bass:g(0),acid:g(1),lead:g(2),pads:g(3),drums:g(4),fx:g(5),shift:section.name==='Drop II'?(stage%2?12:7):stage===3?5:0,answer:active&&(stage===2||cycle===1&&stage===1||section.name==='Drop II'&&stage===1),fill:amount>.4&&((local%8===7&&end>1)||(last&&section.name==='Build')),stage,pos,last,local};
 }
-// Drive, decay, and transient colour for synthesized drums; the arrangement is unchanged.
-const BANK_SHAPES={Studio:[1,1,1],Vintage:[.82,1.12,.8],Industrial:[1.55,.95,1.22],Acoustic:[.55,.85,1.1],
- 'Deep Dub':[.68,1.34,.66],'Warehouse Raw':[1.72,.80,1.32],'Tribal Organic':[.71,1.05,1.24]};
+const BANK_PROFILES={Studio:[1,1,1],Vintage:[.82,1.12,.8],Industrial:[1.55,.95,1.22],Acoustic:[.55,.85,1.1],"Deep Dub":[.68,1.34,.66],"Warehouse Raw":[1.72,.80,1.32],"Tribal Organic":[.71,1.05,1.24],...{"Acid Analog":[1.19,0.88,1.08],"Warehouse Rumble":[1.36,1.29,0.87],"Tribe Percussion":[1.24,0.94,1.38],"Gabber Punch":[1.8,1.06,1.47],"Rawstyle Tail":[1.69,1.28,1.18],"Psy Precision":[0.86,0.64,1.18],"Neuro Metallic":[1.43,0.78,1.49],"Jungle Breaks":[0.87,0.82,1.36],"UK Bass":[1.21,0.83,1.23],"Afro Organic":[0.67,1.04,0.92],"Deep Warm":[0.72,1.23,0.72],"Melodic Wide":[0.92,1.16,0.94],"EBM Machine":[1.48,0.76,1.15],"Electro 808":[0.78,1.32,1.06],"Dub Space":[0.62,1.36,0.63],"Rave 90s":[1.11,1.04,1.31]}};
+const BANK_NAMES=Object.keys(BANK_PROFILES);
 // Profiles: kick body Hz, tail seconds, sweep Hz, sweep rate, distortion,
 // bass synthesis, envelope rate, bass drive, level, bass gate rhythm.
 const LOW_END={
@@ -306,7 +329,7 @@ function lowEndProcessor(sr,c){
 function soundPatch(p){if(!p||typeof p!=='object')return null;const n=(k,a,b,d)=>typeof p[k]==='number'&&Number.isFinite(p[k])?clamp(p[k],a,b):d;return {wave:p.wave==='square'?'Square':'Saw',cutoff:n('cutoff',100,5000,850),res:n('res',0,18,8),env:n('env',0,6000,2200),decay:n('decay',40,500,160),drive:n('drive',0,100,25),level:n('level',0,100,65)};}
 function designControls(p){if(!p||typeof p!=='object')return null;return Object.fromEntries(['kickBody','kickClick','kickSweep','drumTone','drumDecay','leadTone','padTone','fxTone','motion'].map(k=>[k,typeof p[k]==='number'&&Number.isFinite(p[k])?clamp(p[k],0,100)/100:.5]));}
 function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSettings({}),design=null){
- const r=rng(seed^0x6f35e291),p=LOW_END[fam],shape=Object.hasOwn(BANK_SHAPES,mode)?BANK_SHAPES[mode]:BANK_SHAPES.Studio;
+ const r=rng(seed^0x6f35e291),p=LOW_END[fam],shape=BANK_PROFILES[BANK_NAMES.includes(mode)?mode:'Studio'];
  const heavy=fam==='hardcore'||fam==='hardstyle',tribal=fam==='tribe'||fam==='house';
  const nearest=(hz)=>{let f=440*2**((root-69)/12);while(f<hz*.75)f*=2;while(f>hz*1.5)f/=2;return f};
  function make(kind,v){let dur=kind==='kick'?Math.min(p[1]*shape[1]*2**((controls.kickTail-.5)*2),heavy?Math.max(.15,60/bpm*.96):.8):(kind==='hat'?.22:kind==='snare'?.30:.23)*(design?2**(2*(design.drumDecay-.5)):1),a=new Float32Array(Math.ceil(dur*sr)),phase=0,punchPhase=0,lo=0,hi=0,body=0,membrane=0,metalPh=[0,0,0,0,0,0];
