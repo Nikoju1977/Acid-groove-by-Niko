@@ -52,14 +52,14 @@ def process(source, folder, args, caption, bpm):
     req.write_text(json.dumps({
         "task_type": "cover-nofsq", "caption": caption,
         "lyrics": "[Instrumental]", "bpm": bpm, "timesignature": "4",
-        "audio_cover_strength": 0.4, "cover_noise_strength": 0.75,
+        "audio_cover_strength": 0.4,
         "synth_batch_size": 1, "output_format": "wav24",
         "seed": 42, "synth_model": args.model
     }), encoding="utf-8")
     cmd = [args.ace, "--models", args.models, "--request", str(req),
            "--src-audio", str(source), "--ref-audio", str(source)]
     subprocess.run(cmd, cwd=folder, check=True, timeout=3600)
-    candidates = [p for p in folder.glob("*.wav") if p != source]
+    candidates = sorted(folder.glob("request*.wav"))
     if len(candidates) != 1:
         raise ValueError("Expected exactly one ACE-Step WAV")
     final = folder / "final.wav"
@@ -77,6 +77,10 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(ROOT), **kw)
     def local(self):
         return self.headers.get("Host") in ("127.0.0.1:8765", "localhost:8765")
+    def do_HEAD(self):
+        if not self.local() or self.path.split('?', 1)[0] not in ('/', '/index.html', '/track-ui.js', '/track-worker.js', '/sw.js', '/manifest.webmanifest', '/icon.svg'):
+            return self.send_error(404)
+        return super().do_HEAD()
     def do_GET(self):
         if not self.local():
             return self.send_error(403)
@@ -89,6 +93,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        # Serve only the application's static files, never repository metadata or local secrets.
+        if self.path.split('?', 1)[0] not in ('/', '/index.html', '/track-ui.js', '/track-worker.js', '/sw.js', '/manifest.webmanifest', '/icon.svg'):
+            return self.send_error(404)
         return super().do_GET()
     def do_POST(self):
         if self.path != "/api/neural/process":
@@ -147,8 +154,10 @@ def main():
     args = p.parse_args()
     args.ace = str(Path(args.ace).resolve())
     args.models = str(Path(args.models).resolve())
+    if args.model.endswith(".gguf"):
+        args.model = args.model[:-5]
     args.ffmpeg = shutil.which(args.ffmpeg)
-    if not Path(args.ace).is_file() or not Path(args.models).is_dir() or not args.ffmpeg:
+    if not Path(args.ace).is_file() or not Path(args.models).is_dir() or not args.ffmpeg or not any(Path(args.models).glob("*.gguf")):
         p.error("Install ace-synth, GGUF models and FFmpeg first")
     server = ThreadingHTTPServer(("127.0.0.1",8765),Handler)
     server.config = args
