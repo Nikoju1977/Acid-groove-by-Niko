@@ -122,3 +122,15 @@ Extension opt-in de V0.24. Lorsque le design avancé et la liaison Acid sont dé
 - Design avancé : corps/click/pitch sweep du kick, couleur et durée des drums, filtres lead/pad/FX, modulation du lead. Les dix contrôles Low End sont conservés.
 - Tests exécutés dans le moteur JavaScript : 192 styles comparés à main (4096 frames à 8 kHz, identiques sans design), 192 styles personnalisés avec PCM fini ; huit stems/premaster Acidcore sur environ 12 secondes à 8 kHz. Les contrôles WAV24 et régressions sont ajoutés à tests/audio-quality.cjs. Tests navigateur, MP3 et qualité artistique restent à confirmer.
 Aucune nouvelle dépendance d'exécution ou API payante. Les patches sont locaux au navigateur.
+
+
+## Dual Engine — seconde passe neuronale (expérimental)
+
+Le master complet WAV 24 issu de NIKO est transmis automatiquement à ACE-Step.cpp en mode `cover-nofsq` si le bridge local est actif. Le fichier original reste accessible. Le candidat neuronal passe par FFmpeg (cible -12 LUFS / -1,5 dBTP), puis par des contrôles de durée, de silence et de crête PCM. Ces contrôles ne prouvent ni le BPM, ni la tonalité, ni la qualité artistique. Comparer les versions à niveau égal.
+
+1. Installer Python 3.12+, FFmpeg et [ACE-Step.cpp](https://github.com/ServeurpersoCom/acestep.cpp) avec ses modèles GGUF (voir les licences des poids et les besoins matériels en amont). Construire `ace-synth` selon la documentation officielle.
+2. À la racine du dépôt ACID GROOVE : `python engine/neural_bridge.py --ace /chemin/ace-synth --models /chemin/models` (sous Windows, utiliser le chemin de `ace-synth.exe`).
+3. Ouvrir `http://127.0.0.1:8765/`. La seconde passe est activée automatiquement après vérification du bridge ; décochable. Générer un master complet WAV 24 ou utiliser Masterpiece. Les stems, MIDI, MP3 et extraits ne déclenchent pas cette passe.
+4. Écouter l'original et le candidat ; télécharger séparément le WAV 24 bits neuronal s'il convient. L'annulation de l'attente côté navigateur ne stoppe pas nécessairement le processus local.
+
+Le bridge écoute uniquement en boucle locale et n'envoie pas de fichiers vers un service externe. GitHub Pages et Vercel statiques ne peuvent pas exécuter ce moteur. Aucun quota cloud gratuit ni résultat d'inférence réel garanti. Le pipeline utilise un backend ACE-Step.cpp, pas deux implémentations successives de la même famille. La première passe est le moteur procédural NIKO. Les tests du bridge simulent les exécutables ; une validation audio réelle est nécessaire avant une mise en production.
