@@ -1,0 +1,35 @@
+name: Publish Acid Groove to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: acid-groove-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate static application
+        run: |
+          node --check track-ui.js
+          node --check track-worker.js
+          node --check sw.js
+          test -s index.html
+          mkdir -p public
+          cp index.html track-ui.js track-worker.js sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
