@@ -125,3 +125,6 @@ Aucune nouvelle dépendance d'exécution ou API payante. Les patches sont locaux
 
 ## V0.26 — Audition avant production
 Chaque nouveau rendu automatique WAV, WAV24, MP3 et stem passe par une préécoute de 12 secondes tirée de la timeline réelle (22,05 kHz, sans mastering adaptatif intégral). La sélection Masterpiece PRO est effectuée avant la préécoute ; la seed retenue est verrouillée par la validation. Le rendu intégral ne commence qu'après écoute terminée et action manuelle VALIDER ET GÉNÉRER. Toute modification des réglages invalide cette approbation ; le bouton REFAIRE LA PRÉÉCOUTE utilise les réglages actuels, NOUVELLE VARIATION choisit une nouvelle seed. MIDI, analyses, préécoutes et export manuel de la groovebox restent indépendants. Les champs ACE-Step et ACE-Step.cpp sont des configurations locales : ils ne démarrent pas de modèle sur l'hébergement statique.
+
+## V0.27 — Style Banks
+216 styles (24 nouveaux), 20 profils de percussion synthétique (16 nouveaux), 16 univers de production. Une banque règle le style, le BPM et le profil DSP de Masterpiece, ainsi que deux prompts modifiables pour les futurs moteurs neuronaux. Les quatre profils d'origine sont inchangés. Aucun échantillon ni modèle payant ajouté ; les prompts ne constituent pas une inférence neuronale sur GitHub Pages.
