@@ -1,5 +1,8 @@
 """Local-only ACID GROOVE bridge: actual ACE-Step.cpp cover, then FFmpeg mastering."""
 import argparse
+import hashlib
+import secrets
+import time
 import json
 import math
 import os
@@ -15,6 +18,7 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 180 * 1024 * 1024
 LOCK = threading.Lock()
+APPROVALS = {}  # One-use local preview tickets; protected by LOCK.
 
 def wav_info(path):
     with wave.open(str(path), "rb") as w:
@@ -44,6 +48,39 @@ def validate_pair(a, b):
         raise ValueError("Duration drift; original retained")
     if b["rms_db"] < -50 or b["peak_db"] > -0.5:
         raise ValueError("Silence or excessive final peak; original retained")
+
+def preview_source(source, destination):
+    with wave.open(str(source), "rb") as src:
+        channels, width, rate, frames = src.getnchannels(), src.getsampwidth(), src.getframerate(), src.getnframes()
+        if channels != 2 or rate not in (44100, 48000) or width not in (2, 3) or frames < 5*rate:
+            raise ValueError("Invalid source WAV for preview")
+        count = min(frames, 12*rate)
+        start = min(frames-count, int(frames*0.15))
+        src.setpos(start)
+        data = src.readframes(count)
+        if len(data) != count*channels*width:
+            raise ValueError("Truncated source preview")
+        with wave.open(str(destination), "wb") as dst:
+            dst.setnchannels(channels)
+            dst.setsampwidth(width)
+            dst.setframerate(rate)
+            dst.writeframes(data)
+    return destination
+
+def issue_approval(key):
+    now = time.monotonic()
+    for token, (expires, _) in list(APPROVALS.items()):
+        if expires < now:
+            APPROVALS.pop(token, None)
+    while len(APPROVALS) >= 8:
+        APPROVALS.pop(next(iter(APPROVALS)))
+    token = secrets.token_urlsafe(24)
+    APPROVALS[token] = (now+1800, key)
+    return token
+
+def consume_approval(token, key):
+    record = APPROVALS.pop(token, None)
+    return bool(record and record[0] >= time.monotonic() and record[1] == key)
 
 def process(source, folder, args, caption, bpm):
     original = wav_info(source)
@@ -99,7 +136,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_error(404)
         return super().do_GET()
     def do_POST(self):
-        if self.path != "/api/neural/process":
+        if self.path not in ("/api/neural/process", "/api/neural/preview"):
             return self.send_error(404)
         if not self.local() or self.headers.get("Origin") != "http://" + self.headers.get("Host","") or self.headers.get("X-Niko-Local") != "1":
             return self.send_error(403)
@@ -121,6 +158,7 @@ class Handler(SimpleHTTPRequestHandler):
                 folder = Path(tmp)
                 source = folder / "source.wav"
                 self.connection.settimeout(120)
+                digest = hashlib.sha256()
                 with source.open("wb") as out:
                     remaining = n
                     while remaining:
@@ -128,14 +166,24 @@ class Handler(SimpleHTTPRequestHandler):
                         if not chunk:
                             raise ValueError("Incomplete upload")
                         out.write(chunk)
+                        digest.update(chunk)
                         remaining -= len(chunk)
-                final, a, b = process(source, folder, self.server.config,
+                key = (digest.hexdigest(), caption, bpm, prompt)
+                audition = self.path == "/api/neural/preview"
+                if not audition and not consume_approval(self.headers.get("X-Niko-Approval", ""), key):
+                    return self.send_error(409,"Listen to a fresh preview with these exact settings first")
+                render_source = preview_source(source, folder / "preview-source.wav") if audition else source
+                final, a, b = process(render_source, folder, self.server.config,
                     caption + ", " + (prompt or "instrumental electronic music, preserve groove, kick, bass and arrangement"), bpm)
+                if audition:
+                    ticket = issue_approval(key)
                 self.send_response(200)
                 self.send_header("Content-Type","audio/wav")
                 self.send_header("Content-Length",str(final.stat().st_size))
                 self.send_header("Cache-Control","no-store")
                 self.send_header("X-Niko-QC",json.dumps({"original":a,"candidate":b},separators=(",",":")))
+                if audition:
+                    self.send_header("X-Niko-Approval",ticket)
                 self.end_headers()
                 with final.open("rb") as f:
                     shutil.copyfileobj(f,self.wfile)
