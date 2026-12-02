@@ -161,7 +161,7 @@ class Handler(SimpleHTTPRequestHandler):
     def local(self):
         return self.headers.get("Host") in ("127.0.0.1:8765", "localhost:8765")
     def do_HEAD(self):
-        if not self.local() or self.path.split('?', 1)[0] not in ('/', '/index.html', '/track-ui.js', '/track-worker.js', '/sw.js', '/manifest.webmanifest', '/icon.svg'):
+        if not self.local() or self.path.split('?', 1)[0] not in ('/', '/index.html', '/track-ui.js', '/track-worker.js', '/mobile-master-worker.js', '/sw.js', '/manifest.webmanifest', '/icon.svg'):
             return self.send_error(404)
         return super().do_HEAD()
     def do_GET(self):
@@ -178,7 +178,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         # Serve only the application's static files, never repository metadata or local secrets.
-        if self.path.split('?', 1)[0] not in ('/', '/index.html', '/track-ui.js', '/track-worker.js', '/sw.js', '/manifest.webmanifest', '/icon.svg'):
+        if self.path.split('?', 1)[0] not in ('/', '/index.html', '/track-ui.js', '/track-worker.js', '/mobile-master-worker.js', '/sw.js', '/manifest.webmanifest', '/icon.svg'):
             return self.send_error(404)
         return super().do_GET()
     def receive_source(self, source, length):

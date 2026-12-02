@@ -18,7 +18,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --check mobile-master-worker.js
       - run: node --check track-worker.js
       - run: node --check track-ui.js
       - run: node --check sw.js
-      - run: node --test tests/audio-quality.cjs
+      - run: node --test tests/audio-quality.cjs tests/mobile-master.cjs

@@ -23,10 +23,11 @@ jobs:
         run: |
           node --check track-ui.js
           node --check track-worker.js
+          node --check mobile-master-worker.js
           node --check sw.js
           test -s index.html
           mkdir -p public
-          cp index.html track-ui.js track-worker.js sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
+          cp index.html track-ui.js track-worker.js mobile-master-worker.js sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

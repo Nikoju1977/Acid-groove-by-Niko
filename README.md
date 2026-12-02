@@ -132,3 +132,7 @@ Chaque nouveau rendu automatique WAV, WAV24, MP3 et stem passe par une préécou
 ### Chaîne locale à trois moteurs (expérimentale)
 
 Les 216 styles et les 16 préréglages de style sont conservés. Trois banques de percussions synthétiques supplémentaires portent le total à 23. Le pont local enchaîne les deux moteurs ACE-Step après le WAV24 NIKO, avec un prompt et une préécoute à valider à chaque étape. Les tests de contrat utilisent des moteurs simulés. L'inférence réelle des deux moteurs reste à vérifier ; le site public est statique et ne les exécute pas. Voir [installation locale et limites](engine/README.md).
+
+### Mode navigateur · trois masters sans serveur
+
+Sur le site public, génère un WAV 24 bits NIKO et valide sa préécoute. Le navigateur propose ensuite **Mixage**, puis **Mastering** à partir de la sortie complète du mixage. Chacun a dix banques de prompts modifiables, une préécoute et son bouton d'export. Le WAV NIKO n'est pas écrasé. Les mots-clés règlent de vrais traitements (égalisation, stéréo, saturation légère, compression et limiteur de crête échantillonnée), sans ajouter d'instruments ni réécrire la composition. Ce mode n'est ni ACE-Step ni une IA générative : aucun modèle, compte, abonnement ou envoi d'audio. WAV PCM24 stéréo 44,1/48 kHz, limite 140 Mio par WAV ; la mémoire et le temps de rendu dépendent de l'appareil. Les deux moteurs ACE-Step restent réservés au serveur local optionnel.

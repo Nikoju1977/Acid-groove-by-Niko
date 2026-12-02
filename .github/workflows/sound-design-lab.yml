@@ -2,7 +2,7 @@ name: Sound Design Lab validation
 on:
   pull_request:
   push:
-    branches: [main, feature/sound-design-lab-v025, feature/triple-engine-chain]
+    branches: [main, feature/sound-design-lab-v025, feature/triple-engine-chain, feature/mobile-master-chain]
 permissions:
   contents: read
 jobs:
@@ -99,3 +99,8 @@ jobs:
             } finally {await browser.close();}
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
+      - name: Browser mobile master chain (no local ACE server)
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/acid-mobile-server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8766/ >/dev/null && break; sleep 1; done
+          ACID_PLAYWRIGHT_PATH=/tmp/acid-smoke/node_modules/playwright node tests/mobile-browser.cjs
