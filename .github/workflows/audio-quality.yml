@@ -22,3 +22,8 @@ jobs:
       - run: node --check track-ui.js
       - run: node --check sw.js
       - run: node --test tests/audio-quality.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m py_compile engine/neural_bridge.py
+      - run: python -m unittest discover -s tests -p test_neural_bridge.py

@@ -1,0 +1,29 @@
+name: Dual Engine long master acceptance
+on:
+  push:
+    branches: ['feature/dual-engine-neural']
+    paths: ['tests/render-long.cjs', '.github/workflows/dual-engine-long.yml', 'track-worker.js', 'engine/neural_bridge.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  long-master:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/render-long.cjs niko-acidcore-original.wav
+      - run: |
+          ffmpeg -hide_banner -nostdin -v error -i niko-acidcore-original.wav -af loudnorm=I=-12:TP=-1.5:LRA=9 -ar 48000 -ac 2 -c:a pcm_s24le niko-acidcore-dsp-only.wav
+          ffprobe -v error -show_entries stream=codec_name,sample_rate,channels,bits_per_sample:format=duration -of json niko-acidcore-dsp-only.wav
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acidcore-seven-minute-original-and-dsp-only
+          path: niko-acidcore-*.wav
+          retention-days: 3
+          compression-level: 0
