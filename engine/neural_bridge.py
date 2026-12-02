@@ -10,6 +10,7 @@ import tempfile
 import threading
 import wave
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 180 * 1024 * 1024
@@ -106,6 +107,7 @@ class Handler(SimpleHTTPRequestHandler):
             n = int(self.headers.get("Content-Length","0"))
             bpm = int(self.headers.get("X-Niko-Bpm","145"))
             caption = self.headers.get("X-Niko-Style","Acid techno")[:160]
+            prompt = unquote(self.headers.get("X-Niko-Cpp-Prompt",""))[:1600].strip()
             if not 44 <= n <= LIMIT or not 90 <= bpm <= 300:
                 raise ValueError("Invalid size or BPM")
             if self.headers.get("Content-Type") != "audio/wav":
@@ -128,7 +130,7 @@ class Handler(SimpleHTTPRequestHandler):
                         out.write(chunk)
                         remaining -= len(chunk)
                 final, a, b = process(source, folder, self.server.config,
-                    caption + ", instrumental electronic music, preserve groove, kick, bass and arrangement", bpm)
+                    caption + ", " + (prompt or "instrumental electronic music, preserve groove, kick, bass and arrangement"), bpm)
                 self.send_response(200)
                 self.send_header("Content-Type","audio/wav")
                 self.send_header("Content-Length",str(final.stat().st_size))
