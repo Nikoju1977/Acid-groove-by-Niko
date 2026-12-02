@@ -128,3 +128,7 @@ Chaque nouveau rendu automatique WAV, WAV24, MP3 et stem passe par une préécou
 
 ## V0.27 — Style Banks
 216 styles (24 nouveaux), 20 profils de percussion synthétique (16 nouveaux), 16 univers de production. Une banque règle le style, le BPM et le profil DSP de Masterpiece, ainsi que deux prompts modifiables pour les futurs moteurs neuronaux. Les quatre profils d'origine sont inchangés. Aucun échantillon ni modèle payant ajouté ; les prompts ne constituent pas une inférence neuronale sur GitHub Pages.
+
+### Chaîne locale à trois moteurs (expérimentale)
+
+Les 216 styles et les 16 préréglages de style sont conservés. Trois banques de percussions synthétiques supplémentaires portent le total à 23. Le pont local enchaîne les deux moteurs ACE-Step après le WAV24 NIKO, avec un prompt et une préécoute à valider à chaque étape. Les tests de contrat utilisent des moteurs simulés. L'inférence réelle des deux moteurs reste à vérifier ; le site public est statique et ne les exécute pas. Voir [installation locale et limites](engine/README.md).

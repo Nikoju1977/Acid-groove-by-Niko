@@ -46,3 +46,19 @@ test('Sound Lab custom WAV24 renders at 44.1 kHz',async()=>{
  context.opts={style:'Acidcore',bpm:175,seconds:10,seed:42,masterpiece:true,stem:'acid',acidPatch:{wave:'square',cutoff:950,res:12,env:4000,decay:140,drive:75,level:70}};
  const blob=evaluate('render(opts,"wav24",()=>{},44100)');const wav=Buffer.from(await blob.arrayBuffer());assert.equal(wav.readUInt32LE(24),44100);assert.equal(wav.readUInt16LE(34),24);assert.equal(wav.readUInt32LE(40),wav.length-44);assert(wav.subarray(44).some(x=>x!==0));
 });
+
+test('three new drum banks are distinct, deterministic and preserve the original default',()=>{
+ const sample=soundBank=>{
+  context.opts={...opts,masterpiece:true,stem:'kick',soundBank};
+  return Array.from(evaluate('makeEngine(opts,8000).block(4096,true)[0]'));
+ };
+ const studio=sample('Studio');assert.deepEqual(sample(undefined),studio);
+ assert.deepEqual(sample('__proto__'),studio);
+ const newBanks=['Deep Dub','Warehouse Raw','Tribal Organic'];
+ const samples=newBanks.map(sample);
+ samples.forEach((pcm,i)=>{
+  assert(pcm.every(Number.isFinite)&&pcm.some(v=>Math.abs(v)>1e-6));
+  assert.deepEqual(pcm,sample(newBanks[i]));assert.notDeepEqual(pcm,studio);
+  for(let j=0;j<i;j++)assert.notDeepEqual(pcm,samples[j]);
+ });
+});
