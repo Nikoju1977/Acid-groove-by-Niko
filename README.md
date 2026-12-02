@@ -1,5 +1,14 @@
 # ACID GROOVE by NIKO
 
+## Démarrage rapide — édition du 2 décembre 2026
+
+- [Application GitHub Pages](https://nikoju1977.github.io/Acid-groove-by-Niko/) (publication à vérifier indépendamment).
+- Local : `python -m http.server 8000`, puis `http://localhost:8000/`. Activer le son par une action utilisateur.
+- Les moteurs de génération et d'export sont dans `track-worker.js`; l'interface d'arrangement dans `track-ui.js`. Les exports longs dépendent de la RAM et du CPU. Le MP3 dépend de son encodeur externe.
+- Vérifications de base : `node --check track-worker.js`, `node --check track-ui.js`, `node --check sw.js`. Aucun workflow principal observé avant cette révision; les tests cités dans l'historique ne valent pas une CI actuelle. Aucun classement professionnel ni qualité de mastering garantie.
+- Maintenance : [AutoCoder Studio Niko](https://github.com/Nikoju1977/AutoCoder-Studio-Niko). Les droits existants sont conservés; aucune nouvelle licence tierce attribuée.
+
+
 Studio Niko Design — groovebox Acid autonome et gratuite. V0.1 : deux synthétiseurs originaux inspirés de la TB-303, 16 pas par voix, accent, approximation du slide, filtre résonant Web Audio, distorsion, kick/hat/clap synthétiques, swing, presets génératifs, mutation, sauvegarde locale et export WAV mono 44,1 kHz 16 bits.
 
 ## Utilisation
