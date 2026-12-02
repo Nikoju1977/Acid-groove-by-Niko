@@ -113,5 +113,12 @@ Couche lead harmonique avec enveloppe indépendante, charleys à six oscillateur
 ## V0.24 Auto Mix Engineer
 Analyse intégrale à 8 kHz en une passe des sept bus, RMS relatif au kick, énergie grave/aiguë estimée, indicateur de chevauchement kick/basse. Gains correctifs bornés (-4/+3 dB), atténuation graves bornée (-3/0 dB). Bouton ANALYSER LE MIX INTÉGRAL : correction facultative liée aux réglages exacts, appliquée aux exports directs et stems. Recalcul nécessaire après modification des réglages. Analyse heuristique par filtres larges, non FFT ni mesure de masquage psychoacoustique. Tests PCM 192 styles, analyse Hard Techno, reconstruction stems corrigés et WAV24 court. GitHub Pages uniquement.
 
-## V0.25 Sound Design Lab (proposition)
-Extension de V0.24 sans modification du DSP, des arrangements ni des exports existants. Préécoute isolée de Kick, Bass et Acid Masterpiece sur une forme abrégée de 12 secondes avec le worker d'origine, et de deux mesures Acid A/B manuelles avec OfflineAudioContext. Export du résultat WAV 24 bits / 44,1 kHz, forme d'onde mesurée et bibliothèque locale de 100 patches nommés. Les patches sauvegardent les dix contrôles Low End, la banque, le timbre global et les réglages des deux Acid manuels sans modifier leurs séquences. Les Acid manuels ne pilotent pas le synthé automatique ; le Low End et le timbre global affectent Masterpiece. Pas encore de test navigateur ni d'écoute artistique. Aucun nouveau service ni dépendance externe.
+## V0.25 Sound Design Lab
+Extension opt-in de V0.24. Lorsque le design avancé et la liaison Acid sont désactivés, le DSP historique est préservé. Les arrangements, notes, exports et 192 styles sont conservés.
+- Préécoute isolée des sept stems Masterpiece sur une forme abrégée de 12 secondes, et de deux mesures Acid A/B manuelles. Export WAV 24 bits / 44,1 kHz.
+- Forme d'onde mesurée et spectre approximatif sur une fenêtre forte (pas d'analyseur continu).
+- Bibliothèque locale de 100 patches nommés, mutation et hybridation. Les séquences restent inchangées.
+- Liaison optionnelle d'Acid A/B vers le timbre de la deuxième voix automatique avec oscillateur, cutoff, résonance, enveloppe, decay, drive et niveau. Le filtre 4 pôles non linéaire original est réutilisé ; ce n'est pas une émulation certifiée.
+- Design avancé : corps/click/pitch sweep du kick, couleur et durée des drums, filtres lead/pad/FX, modulation du lead. Les dix contrôles Low End sont conservés.
+- Tests exécutés dans le moteur JavaScript : 192 styles comparés à main (4096 frames à 8 kHz, identiques sans design), 192 styles personnalisés avec PCM fini ; huit stems/premaster Acidcore sur environ 12 secondes à 8 kHz. Les contrôles WAV24 et régressions sont ajoutés à tests/audio-quality.cjs. Tests navigateur, MP3 et qualité artistique restent à confirmer.
+Aucune nouvelle dépendance d'exécution ou API payante. Les patches sont locaux au navigateur.
