@@ -9,3 +9,5 @@ Open http://127.0.0.1:8765. The public static Pages site cannot execute either m
 API contract: https://ace-step.github.io/ACE-Step-1.5/en/API ; CPP implementation: https://github.com/ServeurpersoCom/acestep.cpp .
 
 **Banques de style.** Deep Dub, Warehouse Raw et Tribal Organic ajoutent des textures de batterie synthétiques au moteur NIKO, sans changer l'arrangement ni la banque Studio par défaut. Les moteurs 2 et 3 ont chacun leurs propres exemples de prompts modifiables. Appliquer un profil à un moteur ne change pas l'autre. Après changement du prompt utilisé, une nouvelle préécoute est nécessaire. Le pont local utilise Python 3.12+ pour relire les WAV PCM extensibles produits par FFmpeg.
+
+Use the optional `--model acestep-v15-turbo-Q8_0.gguf` to select an installed GGUF file explicitly. The bridge sends the exact filename, including its extension, to the current ACE-Step.cpp registry. Use **Vérifier les moteurs locaux** after starting the API: an HTTP 200 from ACE-Step 1.5 alone is not enough; the model must report that it has finished loading. Nothing is sent to a public audio service.

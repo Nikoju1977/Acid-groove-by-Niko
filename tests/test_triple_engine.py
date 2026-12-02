@@ -114,6 +114,29 @@ class ChainTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join()
+    def test_engine2_health_does_not_confuse_server_with_loaded_models(self):
+        from io import BytesIO
+        for models_initialized, expected in ((False, False), (True, True), (None, False)):
+            with self.subTest(models_initialized=models_initialized):
+                response = BytesIO(json.dumps({
+                    "data": {"status": "ok", "models_initialized": models_initialized},
+                    "code": 200, "error": None
+                }).encode())
+                response.status = 200
+                with patch.object(ace15_adapter, "local_request", return_value=response):
+                    self.assertIs(ace15_adapter.ready(), expected)
+
+    def test_cpp_model_uses_exact_gguf_registry_filename(self):
+        with tempfile.TemporaryDirectory() as d:
+            filename = "acestep-v15-turbo-Q8_0.gguf"
+            (Path(d) / filename).touch()
+            self.assertEqual(bridge.resolve_cpp_model(filename, d), filename)
+            self.assertEqual(bridge.resolve_cpp_model(filename[:-5], d), filename)
+            self.assertEqual(bridge.resolve_cpp_model("", d), "")
+            for name in ("other", "../" + filename):
+                with self.assertRaises(ValueError):
+                    bridge.resolve_cpp_model(name, d)
+
     def test_adapter_rejects_nonlocal_paths(self):
         for path in ["https://example.com/audio","//example.com/audio"]:
             with self.assertRaises(ValueError):

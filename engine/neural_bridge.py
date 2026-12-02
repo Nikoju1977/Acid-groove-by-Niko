@@ -117,6 +117,16 @@ def process_stage2(source, folder, args, caption, bpm):
     validate_pair(original,result)
     return final, original, result
 
+def resolve_cpp_model(name, folder):
+    if not name:
+        return ""
+    if Path(name).name != name or "\\" in name:
+        raise ValueError("ACE-Step.cpp model must be a filename")
+    filename = name if name.endswith(".gguf") else f"{name}.gguf"
+    if not (Path(folder) / filename).is_file():
+        raise ValueError(f"ACE-Step.cpp model not found: {filename}")
+    return filename
+
 def process(source, folder, args, caption, bpm):
     original = wav_info(source)
     if not 5 <= original["seconds"] <= 605:
@@ -127,7 +137,7 @@ def process(source, folder, args, caption, bpm):
         "lyrics": "[Instrumental]", "bpm": bpm, "timesignature": "4",
         "audio_cover_strength": 0.4,
         "synth_batch_size": 1, "output_format": "wav24",
-        "seed": 42, "synth_model": args.model
+        "seed": 42, "synth_model": resolve_cpp_model(args.model, args.models)
     }), encoding="utf-8")
     cmd = [args.ace, "--models", args.models, "--request", str(req),
            "--src-audio", str(source), "--ref-audio", str(source)]
@@ -270,8 +280,10 @@ def main():
     args = p.parse_args()
     args.ace = str(Path(args.ace).resolve())
     args.models = str(Path(args.models).resolve())
-    if args.model.endswith(".gguf"):
-        args.model = args.model[:-5]
+    try:
+        args.model = resolve_cpp_model(args.model, args.models)
+    except ValueError as exc:
+        p.error(str(exc))
     args.ffmpeg = shutil.which(args.ffmpeg)
     if not Path(args.ace).is_file() or not Path(args.models).is_dir() or not args.ffmpeg or not any(Path(args.models).glob("*.gguf")):
         p.error("Install ace-synth, GGUF models and FFmpeg first")

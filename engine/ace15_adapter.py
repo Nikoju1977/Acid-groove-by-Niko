@@ -32,7 +32,12 @@ def api_json(path, payload=None):
 def ready():
     try:
         with local_request("/health", timeout=3) as response:
-            return response.status == 200
+            if response.status != 200:
+                return False
+            payload = json.loads(response.read(16 * 1024))
+            state = payload.get("data") or {}
+            return (payload.get("code") == 200 and not payload.get("error")
+                    and state.get("status") == "ok" and state.get("models_initialized") is True)
     except Exception:
         return False
 

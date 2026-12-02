@@ -21,7 +21,7 @@ audio.addEventListener('play',()=>approvalAudio.pause());$('play').addEventListe
 // Local-only sequential neural chain. Original master and each stage remain independent.
 const chainLocal=location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='8765';
 const chainPanel=document.createElement('section');chainPanel.id='tripleChain';
-chainPanel.innerHTML='<h2>TRIPLE ENGINE · NIKO → ACE-STEP 1.5 → ACE-STEP.CPP</h2><label><input id="chainEnabled" type="checkbox" disabled> Enchaîner automatiquement les deux moteurs IA après le master WAV24 NIKO</label><p id="chainStatus" role="status" aria-live="polite">Chaîne expérimentale. Les deux moteurs ACE-Step nécessitent une installation locale ; ils ne sont pas exécutés sur le site public.</p><div id="chainPlayers" class="controls"></div><audio id="chainPreview" controls preload="metadata" style="width:100%" hidden></audio><div class="row"><button id="chainAccept" type="button" class="primary" disabled>VALIDER ET GÉNÉRER</button><button id="chainRetry" type="button" disabled>REFAIRE LA PRÉÉCOUTE</button><button id="chainEdit" type="button" disabled>MODIFIER LE PROMPT</button><button id="chainStop" type="button" disabled>ANNULER</button></div><p>Chaque IA reçoit le WAV intégral produit par le moteur précédent, jamais un prompt seul. Le moteur 3 ne démarre qu’après le résultat intégral validé du moteur 2. Les exports originaux restent accessibles.</p>';
+chainPanel.innerHTML='<h2>TRIPLE ENGINE · NIKO → ACE-STEP 1.5 → ACE-STEP.CPP</h2><label><input id="chainEnabled" type="checkbox" disabled> Enchaîner automatiquement les deux moteurs IA après le master WAV24 NIKO</label><button id="chainCheck" type="button" hidden>VÉRIFIER LES MOTEURS LOCAUX</button><p id="chainStatus" role="status" aria-live="polite">Chaîne expérimentale. Les deux moteurs ACE-Step nécessitent une installation locale ; ils ne sont pas exécutés sur le site public.</p><div id="chainPlayers" class="controls"></div><audio id="chainPreview" controls preload="metadata" style="width:100%" hidden></audio><div class="row"><button id="chainAccept" type="button" class="primary" disabled>VALIDER ET GÉNÉRER</button><button id="chainRetry" type="button" disabled>REFAIRE LA PRÉÉCOUTE</button><button id="chainEdit" type="button" disabled>MODIFIER LE PROMPT</button><button id="chainStop" type="button" disabled>ANNULER</button></div><p>Chaque IA reçoit le WAV intégral produit par le moteur précédent, jamais un prompt seul. Le moteur 3 ne démarre qu’après le résultat intégral validé du moteur 2. Les exports originaux restent accessibles.</p>';
 $('neuralConfig').after(chainPanel);
 const chainStatus=$('chainStatus'),chainPreview=$('chainPreview'),chainEnabled=$('chainEnabled');
 let chainReady=false,chainController=null,chainEpoch=0,chainSource=null,chainApproval=null,chainStage=2,chainPreviewURL=null,chainLineage='',chainMeta=null,chainOutputURLs=[];
@@ -86,7 +86,22 @@ async function chainRequest(audition){
  finally{if(epoch===chainEpoch){chainController=null;setBusy(false);chainRefresh();if(next)chainRequest(true);}}
 }
 function chainStart(blob,meta){if(!chainReady||!chainEnabled.checked)return;chainReset();chainSource=blob;chainMeta={...meta};chainRequest(true);}
-if(chainLocal)fetch('/api/neural/health',{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('Bridge indisponible');const h=await r.json();chainReady=!!(h.ready&&h.engine2&&h.engine3);chainEnabled.checked=chainReady;chainRefresh();chainStatus.textContent=chainReady?'Chaîne locale prête : génère un WAV 24 NIKO.':'Les deux moteurs IA doivent être démarrés sur la machine locale.';}).catch(()=>{chainStatus.textContent='Bridge indisponible. Le moteur NIKO reste autonome.';});
+const chainCheck=$('chainCheck');
+async function chainCheckLocal(){
+ if(!chainLocal||busy||chainCheck.disabled)return;
+ chainCheck.disabled=true;
+ try{
+  const r=await fetch('/api/neural/health',{cache:'no-store',signal:AbortSignal.timeout(6000)});
+  if(!r.ok)throw Error('Bridge indisponible');
+  const h=await r.json(),wasReady=chainReady;
+  chainReady=!!(h.ready&&h.engine2&&h.engine3);
+  if(!wasReady||!chainReady)chainEnabled.checked=chainReady;
+  chainStatus.textContent=chainReady?'Chaîne locale prête : génère un WAV 24 NIKO.':
+    !h.engine2?'Moteur 2 non prêt : démarre ACE-Step 1.5 et attends le chargement du modèle.':'Moteur 3 non prêt : vérifie l’installation ACE-Step.cpp.';
+ }catch{chainReady=false;chainEnabled.checked=false;chainStatus.textContent='Pont local indisponible. Le moteur NIKO reste autonome.';}
+ finally{chainCheck.disabled=false;chainRefresh();}
+}
+if(chainLocal){chainCheck.hidden=false;chainCheck.onclick=chainCheckLocal;chainCheckLocal();}
 
 function setBusy(value){busy=value;for(const id of ['stemSelect','stemRender','proCandidates','proRender','proTimeline','proAudition','interpretAudition','interpretation','autoWav','autoWav24','autoMidi','autoMp3','autoNew','autoStyle','autoBpm','autoLength','autoSeed','autoMode','masterReset','masterProfile','soundBank','lowReset',...lowKeys.map(k=>'low_'+k),'mixReset','mixAnalyse','mixClear',...mixKeys.map(k=>'mix_'+k),'universe','fusionReset','fusionStyle','fusionBlend','prodKey','prodScale','prodRhythm','prodTimbre','prodForm',...keys.map(k=>'master'+k)])$(id).disabled=value;$('autoCancel').disabled=!value;for(const b of $('proPreviews').querySelectorAll('button'))b.disabled=value;for(const b of document.querySelectorAll('#labAdvanced input,#labAdvanced select,#labAdvanced button,#labLoad,#labPreview'))b.disabled=value;refreshApproval();chainRefresh();}
 function timeline(p){latestPlan=p;const grid=$('autoTimeline');grid.replaceChildren();for(const section of p.sections){const item=document.createElement('div');item.style.flexGrow=section.end-section.start;item.style.flexBasis='0';item.style.minWidth='85px';const title=document.createElement('b');title.textContent=section.name;const desc=document.createElement('small');desc.textContent=(section.end-section.start)+' mes.';item.append(title,desc);grid.append(item)}$('autoInfo').textContent=p.bars+' mesures · '+p.bpm+' BPM · '+Math.floor(Math.round(p.seconds)/60)+':'+String(Math.round(p.seconds)%60).padStart(2,'0')+' environ · Seed '+p.seed+(p.fusion?' · Fusion '+p.fusion+' '+Math.round(p.mix*100)+'%':'')}
