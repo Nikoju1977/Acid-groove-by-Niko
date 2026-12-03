@@ -96,6 +96,13 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Mouvement organique (%)<input id="morphMotion" type="range" min="0" max="100" value="85"></label>
 <label>Mélange morphing (%)<input id="morphMix" type="range" min="0" max="100" value="30"></label>
 </div></fieldset>
+<fieldset><legend>SINGULARITY · Spectral &amp; Freeze</legend>
+<label>Traitement spectral<select id="spectralMode"><option value="off">Désactivé</option><option value="Spectral">Spectral FFT</option><option value="Spectral Freeze">Gel spectral</option><option value="Granular Freeze">Gel granulaire</option><option value="Hybrid Freeze">Gel hybride</option></select></label>
+<div class="grid">
+<label>Brillance spectrale (%)<input id="spectralBrightness" type="range" min="0" max="100" value="60"></label>
+<label>Durée du gel (s)<input id="spectralHold" type="number" min="1" max="8" value="2" step="1"></label>
+<label>Mélange spectral (%)<input id="spectralMix" type="range" min="0" max="100" value="30"></label>
+</div></fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
