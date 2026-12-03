@@ -1,0 +1,9 @@
+SELECT DISTINCT ?artist ?artistLabel ?genreLabel WHERE {
+  VALUES ?genre { wd:Q851213 wd:Q170611 wd:Q20502 wd:Q172395 wd:Q171270 wd:Q182059 wd:Q1198604 }
+  ?artist wdt:P136 ?genre; wikibase:sitelinks ?count .
+  FILTER(?count >= 8)
+  VALUES ?type { wd:Q5 wd:Q215380 wd:Q2088357 wd:Q5741069 }
+  ?artist wdt:P31 ?type .
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,fr". }
+}
+LIMIT 250

@@ -8,7 +8,7 @@
 2. Choisis la durée et le format, puis écoute l’extrait avant de valider la génération.
 3. Écoute le résultat ou télécharge le WAV (16 ou 24 bits) ou le MP3 stéréo 320 kb/s. Les fichiers contiennent uniquement le crédit artiste `Niko Studio Design`.
 
-Le catalogue local compte 216 styles et 28 banques, dont les machines 303/606/808/909 adaptées au style. Les cinq inspirations initiales sont des interprétations musicales, pas des copies, des enregistrements ni une base Beatport. Aucun artiste n’est crédité sur le fichier exporté à la place du studio.
+Le catalogue local compte 216 styles et 28 banques, dont les machines 303/606/808/909 adaptées au style. Les cinq inspirations initiales sont des interprétations musicales. Les noms techno et house de l’index [Wikidata CC0](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/Copyright) suggèrent seulement un réglage de genre, pas un profil individuel. L’extrait n’est pas exhaustif ; [requête source](docs/artist-index.rq). Aucun enregistrement ni catalogue Beatport n’est utilisé. Aucun artiste n’est crédité sur le fichier exporté à la place du studio.
 
 ## Installation et tests
 

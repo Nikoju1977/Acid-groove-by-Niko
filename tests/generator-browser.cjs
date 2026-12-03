@@ -24,6 +24,10 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert.equal(await page.locator('#neuralConfig,#postMaster,#tripleChain,#synths,#studioMixer').count(),0);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
 
+    await page.locator('#artistSearch').fill('armand van helden');
+    await page.locator('#inspiration').selectOption({label:'Armand Van Helden · House'});
+    assert.match(await page.locator('#inspirationNote').textContent(),/Profil de genre suggéré : House/);
+    assert.equal(await page.locator('#autoStyle').inputValue(),'Deep Organic House');
     await page.locator('#artistSearch').fill('trick');
     assert.match(await page.locator('#artistMatches').textContent(),/1 inspiration/);
     await page.locator('#inspiration').selectOption('genetrick');

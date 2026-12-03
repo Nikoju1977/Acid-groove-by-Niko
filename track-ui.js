@@ -10,20 +10,33 @@ const artistSearch = $('artistSearch');
 settings.push(inspiration, artistSearch);
 const artistLabels = [...inspiration.options].filter(o=>o.value).map(o=>[o.value,o.textContent]);
 const fold = text => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+const catalogue = new Map((globalThis.NikoArtistIndex || []).map(([id,name,genres])=>[id,{name,genres}]));
+const familyLabel = {techno:'Techno', house:'House', dnb:'Drum & Bass', ambient:'Ambient',
+  hardstyle:'Hardstyle', ebm:'EBM', afro:'Afro house', psy:'Psytrance', electro:'Electro house'};
+const nameOf = key => catalogue.get(key)?.name || artistLabels.find(([id])=>id===key)?.[1]?.split(' · ')[0] || '';
+const artistLabel = key => {
+  const match = catalogue.get(key);
+  return match ? match.name + ' · ' + match.genres.map(g=>familyLabel[g] || g).join(' / ') : artistLabels.find(([id])=>id===key)?.[1];
+};
 artistSearch.oninput = () => {
   const prior = inspiration.value;
   const query = fold(artistSearch.value);
-  const hits = artistLabels.filter(([,label]) => fold(label.split(' · ')[0]).includes(query));
-  const options = [new Option('Style libre',''), ...hits.map(([id,label])=>new Option(label,id))];
-  if (prior && !hits.some(([id])=>id===prior)) {
-    const current = artistLabels.find(([id])=>id===prior);
-    if (current) options.push(new Option(current[1],current[0]));
+  const hits = artistLabels.filter(([,label]) => fold(label.split(' · ')[0]).includes(query)).map(([id])=>id);
+  if (query) {
+    const featured = new Set(artistLabels.map(([id])=>fold(nameOf(id)).replace(/[^a-z0-9]/g,'')));
+    for (const [key,record] of catalogue) {
+      const normalized = fold(record.name);
+      if (!featured.has(normalized.replace(/[^a-z0-9]/g,'')) && normalized.includes(query)) hits.push(key);
+    }
   }
-  inspiration.replaceChildren(...options);
+  const visible = hits.slice(0,30);
+  if (prior && !visible.includes(prior)) visible.push(prior);
+  inspiration.replaceChildren(new Option('Style libre',''), ...visible.map(key=>new Option(artistLabel(key),key)));
   inspiration.value = prior;
   $('artistMatches').hidden = !query;
   $('artistMatches').textContent = hits.length
-    ? hits.length + (hits.length === 1 ? ' inspiration trouvée.' : ' inspirations trouvées.')
+    ? hits.length + (hits.length === 1 ? ' inspiration trouvée.' : ' inspirations trouvées.') +
+      (hits.length>30 ? ' Affine ta recherche pour voir d’autres noms.' : '')
     : 'Aucun profil pour ce nom. Tu peux toujours choisir un style libre.';
 };
 const directions = {
@@ -42,6 +55,20 @@ const directions = {
   keinemusik: {style:'Deep Organic House',bpm:120,bank:'Tribal Organic',rhythm:'Tribal',timbre:'Soft',
     scale:'Pentatonic',form:'Cinematic',interpretation:'Emotional',energy:68,emotion:87,variations:73,
     note:'Percussions souples, mélodie ample et progression par paliers.'}
+};
+// Database matches suggest a genre recipe; they are not custom profiles or training data.
+const familyDirections = {
+  techno: {style:'Hard Techno',bank:'Warehouse Rumble',form:'Hypnotic',timbre:'Saw'},
+  house: {style:'Deep Organic House',bank:'Deep Warm',form:'Club',scale:'Dorian'},
+};
+const currentDirection = () => {
+  const preset = directions[inspiration.value];
+  if (preset) return preset;
+  const artist = catalogue.get(inspiration.value);
+  if (!artist) return null;
+  const genre = artist.genres[0];
+  const recipe = familyDirections[genre];
+  return recipe ? {...recipe,note:'Profil de genre suggéré : ' + familyLabel[genre] + ' (source : Wikidata). Pas un profil sonore individuel.'} : null;
 };
 const freeNote = $('inspirationNote').textContent;
 const tempos = new Map();
@@ -140,10 +167,10 @@ function changed() {
 }
 
 inspiration.onchange = () => {
-  const d = directions[inspiration.value];
+  const d = currentDirection();
   if (d) {
     style.value = d.style;
-    bpm.value = d.bpm;
+    bpm.value = d.bpm ?? tempos.get(d.style);
     bank.value = d.bank;
   }
   $('inspirationNote').textContent = d?.note || freeNote;
@@ -164,7 +191,7 @@ $('preview').onclick = () => {
   if (!loaded || job || !bpm.reportValidity() || !seed.reportValidity()) return;
   if (!bpm.value || !seed.value) { status.textContent = 'Indique un BPM et une seed.'; return; }
   clearAudio();
-  const { note, bank: defaultBank, ...direction } = directions[inspiration.value] || {};
+  const { note, bank: defaultBank, ...direction } = currentDirection() || {};
   const opts = {energy:85, complexity:80, emotion:70, analog:90, variations:75,
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
     soundBank:bank.value, masterpiece:true, master:'Club'};
