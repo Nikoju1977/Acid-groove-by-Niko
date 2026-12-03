@@ -1,150 +1,236 @@
 'use strict';
-(()=>{const $=id=>document.getElementById(id);let worker=null,busy=false,resultURL=null,resultName='',latestPlan=null,job=null,previewURLs=[],mixCorrection=null,mixFingerprint=null;const panel=$('autoTrack'),status=$('autoStatus'),progress=$('autoProgress'),audio=$('autoAudio'),style=$('autoStyle'),bpm=$('autoBpm'),seed=$('autoSeed'),length=$('autoLength');
-const lowDefaults={"kickPitch":50,"kickTail":50,"kickDrive":50,"kickPunch":50,"bassTone":50,"bassDecay":50,"bassDrive":50,"bassSub":50,"duckDepth":60,"motion":50};const lowKeys=Object.keys(lowDefaults);const mixKeys=['kick','drums','bass','acid','lead','pads','fx'];const keys=['Energy','Complexity','Emotion','Analog','Variations'],defaults=[85,80,70,90,75];const designKeys=['kickBody','kickClick','kickSweep','drumTone','drumDecay','leadTone','padTone','fxTone','motion'];const labOptions=()=>({acidPatch:$('labLinkAcid')?.value==='A'?{...synth[0],steps:undefined}:$('labLinkAcid')?.value==='B'?{...synth[1],steps:undefined}:null,soundDesign:$('labEnable')?.checked?Object.fromEntries(designKeys.map(k=>[k,+$('design_'+k).value])):null});const rawOpts=()=>({...labOptions(),style:style.value,bpm:+bpm.value,seconds:+length.value,seed:+seed.value,interpretation:$('interpretation').value,soundBank:$('soundBank').value,lowEnd:Object.fromEntries(lowKeys.map(k=>[k,+$('low_'+k).value])),mix:Object.fromEntries(mixKeys.map(k=>[k,+$('mix_'+k).value])),fusion:$('fusionStyle').value,blend:+$('fusionBlend').value,key:$('prodKey').value,scale:$('prodScale').value,rhythm:$('prodRhythm').value,timbre:$('prodTimbre').value,form:$('prodForm').value,masterpiece:$('autoMode').value==='masterpiece',master:$('masterProfile').value,...Object.fromEntries(keys.map(k=>[k.toLowerCase(),+$('master'+k).value]))});
-const fingerprint=o=>JSON.stringify({...o,mixCorrection:undefined});const opts=()=>{const o=rawOpts();return {...o,mixCorrection:mixFingerprint===fingerprint(o)?mixCorrection:null}};function clearMix(){mixCorrection=null;mixFingerprint=null;$('mixReport').textContent='Correction automatique désactivée.'}function newSeed(){const a=new Uint32Array(1);crypto.getRandomValues(a);seed.value=a[0]||1}
-let approval=null,approvalURL=null,approvalRequest=null,lastApprovalRequest=null;
-const approvalPanel=document.createElement('section');approvalPanel.id='approvalPanel';approvalPanel.innerHTML='<h2>PRÉÉCOUTE AVANT GÉNÉRATION · VALIDATION ARTISTIQUE</h2><p>Écoute un extrait réel de 12 secondes de l’arrangement avant chaque nouveau rendu audio intégral. Le mastering adaptatif complet est effectué après ta validation.</p><p id="approvalStatus" role="status" aria-live="polite">Choisis un export WAV, MP3 ou stem pour préparer la préécoute.</p><audio id="approvalAudio" controls preload="metadata" style="width:100%" hidden></audio><div class="row"><button id="approvalAccept" class="primary" type="button" disabled>VALIDER ET GÉNÉRER</button><button id="approvalReject" type="button" disabled>MODIFIER LES RÉGLAGES</button><button id="approvalRetry" type="button" disabled>REFAIRE LA PRÉÉCOUTE</button><button id="approvalNew" type="button" disabled>NOUVELLE VARIATION</button></div>';
-$('autoWav').closest('.row').after(approvalPanel);
-const approvalAudio=$('approvalAudio'),approvalStatus=$('approvalStatus');
-const approvalKey=o=>{const {format,stem,candidates,...rest}=o;return JSON.stringify(rest);};
-function refreshApproval(){if(!$('approvalAccept'))return;$('approvalAccept').disabled=busy||!approval?.listened;$('approvalReject').disabled=busy||!approval;$('approvalRetry').disabled=busy||!lastApprovalRequest;$('approvalNew').disabled=busy||!lastApprovalRequest;}
-function clearApproval(){approval=null;approvalRequest=null;approvalAudio.pause();approvalAudio.removeAttribute('src');approvalAudio.load();approvalAudio.hidden=true;if(approvalURL)URL.revokeObjectURL(approvalURL);approvalURL=null;refreshApproval();}
-function invalidateApproval(){if(approval&&approval.key!==approvalKey(opts())){approval.listened=false;approvalStatus.textContent='Réglages modifiés : refais la préécoute avant de générer.';refreshApproval();}}
-document.addEventListener('input',invalidateApproval);document.addEventListener('change',invalidateApproval);
-approvalAudio.onended=()=>{if(!approval)return;if(approval.key!==approvalKey(opts())){invalidateApproval();return;}approval.listened=true;approvalStatus.textContent='Écoute terminée. Valide ou modifie les réglages.';refreshApproval();};
-approvalAudio.onplay=()=>{stop();audio.pause();for(const a of $('proPreviews').querySelectorAll('audio'))a.pause();$('labAudio')?.pause();};
-$('approvalAccept').onclick=()=>{if(busy||!approval?.listened)return;if(approval.key!==approvalKey(opts())){invalidateApproval();return;}const r=approval.request;start(r.format,false,r.stem,true);};
-$('approvalReject').onclick=()=>{clearApproval();approvalStatus.textContent='Préécoute refusée. Change les sons, la seed ou les réglages puis refais la préécoute.';};
-$('approvalRetry').onclick=()=>{if(!busy&&lastApprovalRequest){const r=lastApprovalRequest;start(r.format,r.optimize,r.stem);}};
-$('approvalNew').onclick=()=>{if(!busy&&lastApprovalRequest){const r=lastApprovalRequest;newSeed();start(r.format,r.optimize,r.stem);}};
-audio.addEventListener('play',()=>approvalAudio.pause());$('play').addEventListener('click',()=>approvalAudio.pause());
-// Local-only sequential neural chain. Original master and each stage remain independent.
-const chainLocal=location.protocol==='http:'&&['127.0.0.1','localhost'].includes(location.hostname)&&location.port==='8765';
-const chainPanel=document.createElement('section');chainPanel.id='tripleChain';
-chainPanel.innerHTML='<h2>TRIPLE ENGINE · NIKO → ACE-STEP 1.5 → ACE-STEP.CPP</h2><label><input id="chainEnabled" type="checkbox" disabled> Enchaîner automatiquement les deux moteurs IA après le master WAV24 NIKO</label><button id="chainCheck" type="button" hidden>VÉRIFIER LES MOTEURS LOCAUX</button><p id="chainStatus" role="status" aria-live="polite">Chaîne expérimentale. Les deux moteurs ACE-Step nécessitent une installation locale ; ils ne sont pas exécutés sur le site public.</p><div id="chainPlayers" class="controls"></div><audio id="chainPreview" controls preload="metadata" style="width:100%" hidden></audio><div class="row"><button id="chainAccept" type="button" class="primary" disabled>VALIDER ET GÉNÉRER</button><button id="chainRetry" type="button" disabled>REFAIRE LA PRÉÉCOUTE</button><button id="chainEdit" type="button" disabled>MODIFIER LE PROMPT</button><button id="chainStop" type="button" disabled>ANNULER</button></div><p>Chaque IA reçoit le WAV intégral produit par le moteur précédent, jamais un prompt seul. Le moteur 3 ne démarre qu’après le résultat intégral validé du moteur 2. Les exports originaux restent accessibles.</p>';
-$('neuralConfig').after(chainPanel);
-const chainStatus=$('chainStatus'),chainPreview=$('chainPreview'),chainEnabled=$('chainEnabled');
-let chainReady=false,chainController=null,chainEpoch=0,chainSource=null,chainApproval=null,chainStage=2,chainPreviewURL=null,chainLineage='',chainMeta=null,chainOutputURLs=[];
-const chainPromptId=()=>chainStage===2?'acePrompt':'cppPrompt';
-const chainPrompt=()=>($(chainPromptId()).value||'').trim().slice(0,1600).replace(/[\uD800-\uDFFF]/g,' ');
-function chainRefresh(){chainEnabled.disabled=!chainReady||!!chainController;$('chainAccept').disabled=busy||!chainApproval?.listened||!chainEnabled.checked||chainPrompt()!==chainApproval?.prompt;$('chainRetry').disabled=busy||!chainReady||!chainEnabled.checked||!chainSource;$('chainEdit').disabled=busy||!chainSource;$('chainStop').disabled=!chainController;}
-function chainClearPreview(){chainApproval=null;chainPreview.pause();chainPreview.removeAttribute('src');chainPreview.load();chainPreview.hidden=true;if(chainPreviewURL)URL.revokeObjectURL(chainPreviewURL);chainPreviewURL=null;}
-function chainReset(){chainEpoch++;chainController?.abort();chainController=null;chainClearPreview();chainSource=null;chainLineage='';chainStage=2;chainMeta=null;for(const url of chainOutputURLs)URL.revokeObjectURL(url);chainOutputURLs=[];$('chainPlayers').replaceChildren();chainRefresh();}
-function chainCancel(){chainEpoch++;chainController?.abort();chainController=null;chainClearPreview();setBusy(false);chainStatus.textContent='Attente annulée. Le calcul local peut encore terminer. Les fichiers précédents restent disponibles.';chainRefresh();}
-function chainPauseOthers(except){audio.pause();approvalAudio.pause();for(const a of chainPanel.querySelectorAll('audio'))if(a!==except)a.pause();}
-chainPreview.onplay=()=>chainPauseOthers(chainPreview);
-chainPreview.onended=()=>{if(chainApproval&&chainApproval.prompt===chainPrompt()){chainApproval.listened=true;chainStatus.textContent='Moteur '+chainStage+' : préécoute terminée. Valide ou modifie le prompt.';chainRefresh();}};
-for(const id of ['acePrompt','cppPrompt'])$(id).addEventListener('input',()=>{if(chainApproval&&chainApproval.prompt!==chainPrompt()){chainApproval.listened=false;chainStatus.textContent='Prompt modifié : nouvelle préécoute nécessaire.';chainRefresh();}});
-const chainPresets={
- acePrompt:[
-  ['Deep Dub','Preserve the instrumental arrangement and pulse. Add warm dub chords, a rounded bass and restrained tape echoes. Leave space around the kick.'],
-  ['Warehouse Raw','Keep the tempo, sections and lead motif. Recast the drums as dry warehouse techno with a gritty acid texture and a strong central kick.'],
-  ['Tribal Organic','Keep the original arrangement and motif. Add layered hand-percussion-like patterns and warm tactile textures; preserve the instrumental focus.']
- ],
- cppPrompt:[
-  ['Deep Dub','Preserve the exact tempo, key and phrase structure. Tighten the mono sub, soften brittle highs and leave the dub echoes behind the foreground.'],
-  ['Warehouse Raw','Preserve the kick pattern and transitions from this input. Clarify transients and separate kick from rumble without making the mix brittle.'],
-  ['Tribal Organic','Preserve the layered groove and timing. Clarify percussion attacks, retain the room texture and keep low bass centred.']
- ]
+
+const $ = id => document.getElementById(id);
+const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
+const seed = $('autoSeed'), bank = $('soundBank'), format = $('exportFormat');
+const preview = $('previewAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
+const settings = [style, length, bpm, seed, bank, format, $('newSeed')];
+const inspiration = $('inspiration');
+const artistSearch = $('artistSearch');
+settings.push(inspiration, artistSearch);
+const artistLabels = [...inspiration.options].filter(o=>o.value).map(o=>[o.value,o.textContent]);
+const fold = text => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+const catalogue = new Map((globalThis.NikoArtistIndex || []).map(([id,name,genres])=>[id,{name,genres}]));
+const familyLabel = {techno:'Techno', house:'House', dnb:'Drum & Bass', ambient:'Ambient',
+  hardstyle:'Hardstyle', ebm:'EBM', afro:'Afro house', psy:'Psytrance', electro:'Electro house'};
+const nameOf = key => catalogue.get(key)?.name || artistLabels.find(([id])=>id===key)?.[1]?.split(' · ')[0] || '';
+const artistLabel = key => {
+  const match = catalogue.get(key);
+  return match ? match.name + ' · ' + match.genres.map(g=>familyLabel[g] || g).join(' / ') : artistLabels.find(([id])=>id===key)?.[1];
 };
-for(const [id,presets] of Object.entries(chainPresets)){
- const field=$(id),label=document.createElement('label'),select=document.createElement('select'),apply=document.createElement('button');
- label.textContent='Banque de prompts · moteur '+(id==='acePrompt'?2:3)+' ';
- select.id=id+'Bank';select.append(new Option('Choisir un profil',''));presets.forEach(([name],i)=>select.append(new Option(name,String(i))));
- apply.type='button';apply.id=id+'Apply';apply.disabled=true;apply.textContent='Appliquer au prompt';
- select.onchange=()=>{apply.disabled=select.value==='';};
- apply.onclick=()=>{if(select.value==='')return;field.value=presets[+select.value][1];field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();};
- label.append(select);field.closest('label').after(label,apply);
-}
-chainEnabled.onchange=chainRefresh;
-$('chainStop').onclick=chainCancel;
-$('chainRetry').onclick=()=>chainRequest(true);
-$('chainEdit').onclick=()=>{chainClearPreview();chainStatus.textContent='Modifie le prompt du moteur '+chainStage+' puis relance la préécoute.';$(chainPromptId()).focus();chainRefresh();};
-$('chainAccept').onclick=()=>{if(chainApproval?.listened&&chainApproval.prompt===chainPrompt())chainRequest(false);};
-function chainAddOutput(stage,blob){const url=URL.createObjectURL(blob),wrap=document.createElement('div'),label=document.createElement('p'),player=document.createElement('audio'),btn=document.createElement('button');chainOutputURLs.push(url);label.textContent='MASTER MOTEUR '+stage+(stage===2?' · ACE-Step 1.5':' · ACE-Step.cpp FINAL');player.controls=true;player.preload='metadata';player.src=url;player.style.width='100%';player.onplay=()=>chainPauseOthers(player);btn.type='button';btn.textContent='EXPORTER MOTEUR '+stage+' WAV24';btn.onclick=()=>{const a=document.createElement('a');a.href=url;a.download='acid-groove-engine-'+stage+'-'+chainMeta.seed+'.wav';a.click();};wrap.append(label,player,btn);$('chainPlayers').append(wrap);}
-async function chainRequest(audition){
- if(busy||!chainReady||!chainEnabled.checked||!chainSource)return;
- const stage=chainStage,prompt=chainPrompt(),ticket=chainApproval?.ticket;
- if(!prompt){chainStatus.textContent='Un prompt est requis.';return;}
- if(!audition&&(!chainApproval?.listened||chainApproval.prompt!==prompt||!ticket))return;
- chainClearPreview();const epoch=++chainEpoch;chainController=new AbortController();setBusy(true);chainRefresh();
- chainStatus.textContent='Moteur '+stage+' · '+(audition?'préécoute de 12 secondes':'génération intégrale approuvée')+'…';
- chainPanel.scrollIntoView({block:'nearest'});
- let next=false;
- try{
-  const headers={'Content-Type':'audio/wav','X-Niko-Local':'1','X-Niko-Stage':String(stage),'X-Niko-Bpm':String(chainMeta.bpm),'X-Niko-Prompt':encodeURIComponent(prompt),'X-Niko-Style':String(chainMeta.style).replace(/[^ -~]/g,'').slice(0,100)};
-  if(stage===3)headers['X-Niko-Lineage']=chainLineage;
-  if(!audition)headers['X-Niko-Approval']=ticket;
-  const r=await fetch(audition?'/api/neural/preview':'/api/neural/process',{method:'POST',headers,body:chainSource,signal:chainController.signal,cache:'no-store'});
-  if(!r.ok||r.headers.get('Content-Type')!=='audio/wav'||r.headers.get('X-Niko-Stage')!==String(stage))throw Error('Bridge HTTP '+r.status);
-  const qc=JSON.parse(r.headers.get('X-Niko-QC')||'null'),blob=await r.blob();if(epoch!==chainEpoch)return;
-  if(!qc?.candidate||blob.size<44)throw Error('Contrôle qualité absent');
-  if(audition){if(prompt!==chainPrompt()){chainStatus.textContent='Prompt modifié pendant le calcul : relance la préécoute.';return;}const approvalTicket=r.headers.get('X-Niko-Approval');if(!approvalTicket)throw Error('Ticket manquant');chainPreviewURL=URL.createObjectURL(blob);chainPreview.src=chainPreviewURL;chainPreview.hidden=false;chainApproval={ticket:approvalTicket,prompt,listened:false};chainStatus.textContent='Moteur '+stage+' : écoute le résultat du prompt avant de continuer.';}
-  else if(stage===2){chainLineage=r.headers.get('X-Niko-Lineage');if(!chainLineage)throw Error('Traçabilité moteur 2 manquante');chainAddOutput(2,blob);chainSource=blob;chainStage=3;next=true;chainStatus.textContent='Master 2 conservé. Préparation automatique du moteur 3 sur ce WAV.';}
-  else{chainAddOutput(3,blob);chainSource=null;chainStatus.textContent='Chaîne terminée : les trois masters sont disponibles. Qualité artistique à confirmer à l’écoute.';}
- }catch(e){if(epoch===chainEpoch)chainStatus.textContent='Moteur '+stage+' interrompu : '+e.message+'. Les masters précédents sont conservés. Réessaie la préécoute.';}
- finally{if(epoch===chainEpoch){chainController=null;setBusy(false);chainRefresh();if(next)chainRequest(true);}}
-}
-function chainStart(blob,meta){if(!chainReady||!chainEnabled.checked)return;chainReset();chainSource=blob;chainMeta={...meta};chainRequest(true);}
-const chainCheck=$('chainCheck');
-async function chainCheckLocal(){
- if(!chainLocal||busy||chainCheck.disabled)return;
- chainCheck.disabled=true;
- try{
-  const r=await fetch('/api/neural/health',{cache:'no-store',signal:AbortSignal.timeout(6000)});
-  if(!r.ok)throw Error('Bridge indisponible');
-  const h=await r.json(),wasReady=chainReady;
-  chainReady=!!(h.ready&&h.engine2&&h.engine3);
-  if(!wasReady||!chainReady)chainEnabled.checked=chainReady;
-  chainStatus.textContent=chainReady?'Chaîne locale prête : génère un WAV 24 NIKO.':
-    !h.engine2?'Moteur 2 non prêt : démarre ACE-Step 1.5 et attends le chargement du modèle.':'Moteur 3 non prêt : vérifie l’installation ACE-Step.cpp.';
- }catch{chainReady=false;chainEnabled.checked=false;chainStatus.textContent='Pont local indisponible. Le moteur NIKO reste autonome.';}
- finally{chainCheck.disabled=false;chainRefresh();}
-}
-if(chainLocal){chainCheck.hidden=false;chainCheck.onclick=chainCheckLocal;chainCheckLocal();}
+artistSearch.oninput = () => {
+  const prior = inspiration.value;
+  const query = fold(artistSearch.value);
+  const hits = artistLabels.filter(([,label]) => fold(label.split(' · ')[0]).includes(query)).map(([id])=>id);
+  if (query) {
+    const featured = new Set(artistLabels.map(([id])=>fold(nameOf(id)).replace(/[^a-z0-9]/g,'')));
+    for (const [key,record] of catalogue) {
+      const normalized = fold(record.name);
+      if (!featured.has(normalized.replace(/[^a-z0-9]/g,'')) && normalized.includes(query)) hits.push(key);
+    }
+  }
+  const visible = hits.slice(0,30);
+  if (prior && !visible.includes(prior)) visible.push(prior);
+  inspiration.replaceChildren(new Option('Style libre',''), ...visible.map(key=>new Option(artistLabel(key),key)));
+  inspiration.value = prior;
+  $('artistMatches').hidden = !query;
+  $('artistMatches').textContent = hits.length
+    ? hits.length + (hits.length === 1 ? ' inspiration trouvée.' : ' inspirations trouvées.') +
+      (hits.length>30 ? ' Affine ta recherche pour voir d’autres noms.' : '')
+    : 'Aucun profil pour ce nom. Tu peux toujours choisir un style libre.';
+};
+const directions = {
+  genetrick: {style:'Progressive Psy',bpm:138,bank:'Psy Precision',rhythm:'Rolling',timbre:'Pulse',
+    scale:'Phrygian',form:'Hypnotic',interpretation:'Hypnotic',energy:78,emotion:64,variations:71,
+    note:'Basse roulante, pulsation continue et transitions progressives.'},
+  gesaffelstein: {style:'Dark Industrial EBM',bpm:124,bank:'EBM Machine',rhythm:'Syncopated',timbre:'Metal',
+    scale:'Minor',form:'Hypnotic',interpretation:'Hypnotic',energy:78,emotion:40,variations:46,
+    note:'Impact sec, synthés métalliques et motifs courts répétés.'},
+  justice: {style:'French House',bpm:124,bank:'Vintage',rhythm:'Four',timbre:'Fold',
+    scale:'Dorian',form:'Festival',interpretation:'Peak Time',energy:95,emotion:68,variations:80,
+    note:'Accords saturés, accents de batterie et relances franches.'},
+  'black-coffee': {style:'Organic Afro House',bpm:120,bank:'Afro Organic',rhythm:'Tribal',timbre:'Soft',
+    scale:'Dorian',form:'Hypnotic',interpretation:'Signature',energy:65,emotion:72,variations:55,
+    note:'Percussions organiques, groove syncopé et grave rond.'},
+  keinemusik: {style:'Deep Organic House',bpm:120,bank:'Tribal Organic',rhythm:'Tribal',timbre:'Soft',
+    scale:'Pentatonic',form:'Cinematic',interpretation:'Emotional',energy:68,emotion:87,variations:73,
+    note:'Percussions souples, mélodie ample et progression par paliers.'}
+};
+// Database matches suggest a genre recipe; they are not custom profiles or training data.
+const familyDirections = {
+  techno: {style:'Hard Techno',bank:'Warehouse Rumble',form:'Hypnotic',timbre:'Saw'},
+  house: {style:'Deep Organic House',bank:'Deep Warm',form:'Club',scale:'Dorian'},
+};
+const currentDirection = () => {
+  const preset = directions[inspiration.value];
+  if (preset) return preset;
+  const artist = catalogue.get(inspiration.value);
+  if (!artist) return null;
+  const genre = artist.genres[0];
+  const recipe = familyDirections[genre];
+  return recipe ? {...recipe,note:'Profil de genre suggéré : ' + familyLabel[genre] + ' (source : Wikidata). Pas un profil sonore individuel.'} : null;
+};
+const freeNote = $('inspirationNote').textContent;
+const tempos = new Map();
+let engine, job = null, loaded = false, approval = null, fileName = '';
 
-function setBusy(value){busy=value;for(const id of ['stemSelect','stemRender','proCandidates','proRender','proTimeline','proAudition','interpretAudition','interpretation','autoWav','autoWav24','autoMidi','autoMp3','autoNew','autoStyle','autoBpm','autoLength','autoSeed','autoMode','masterReset','masterProfile','soundBank','lowReset',...lowKeys.map(k=>'low_'+k),'mixReset','mixAnalyse','mixClear',...mixKeys.map(k=>'mix_'+k),'universe','fusionReset','fusionStyle','fusionBlend','prodKey','prodScale','prodRhythm','prodTimbre','prodForm',...keys.map(k=>'master'+k)])$(id).disabled=value;$('autoCancel').disabled=!value;for(const b of $('proPreviews').querySelectorAll('button'))b.disabled=value;for(const b of document.querySelectorAll('#labAdvanced input,#labAdvanced select,#labAdvanced button,#labLoad,#labPreview'))b.disabled=value;refreshApproval();chainRefresh();}
-function timeline(p){latestPlan=p;const grid=$('autoTimeline');grid.replaceChildren();for(const section of p.sections){const item=document.createElement('div');item.style.flexGrow=section.end-section.start;item.style.flexBasis='0';item.style.minWidth='85px';const title=document.createElement('b');title.textContent=section.name;const desc=document.createElement('small');desc.textContent=(section.end-section.start)+' mes.';item.append(title,desc);grid.append(item)}$('autoInfo').textContent=p.bars+' mesures · '+p.bpm+' BPM · '+Math.floor(Math.round(p.seconds)/60)+':'+String(Math.round(p.seconds)%60).padStart(2,'0')+' environ · Seed '+p.seed+(p.fusion?' · Fusion '+p.fusion+' '+Math.round(p.mix*100)+'%':'')}
-function plan(){if(worker&&!busy&&style.value)worker.postMessage({type:'plan',opts:opts()})}
-function clearPreviews(){for(const url of previewURLs)URL.revokeObjectURL(url);previewURLs=[];$('proPreviews').replaceChildren()}function attach(){worker=new Worker('./track-worker.js');worker.onmessage=e=>{const m=e.data;if(m.type==='styles'){let old=style.value,fusionOld=$('fusionStyle').value;style.replaceChildren();$('fusionStyle').replaceChildren(new Option('Aucune',''));for(const s of m.styles){const o=document.createElement('option');o.value=s.name;o.textContent=s.name;o.dataset.bpm=s.bpm;style.append(o);$('fusionStyle').append(o.cloneNode(true))}$('fusionStyle').value=fusionOld;style.value=old||'Acidcore';if(!old)bpm.value=style.selectedOptions[0].dataset.bpm;plan()}else if(m.type==='plan'){timeline(m.plan)}else if(m.type==='approvalPreview'){if(!approvalRequest)return;const request=approvalRequest;approvalRequest=null;if(Number(m.seed)!==Number(job.seed)){seed.value=m.seed;job.seed=m.seed;job.mixCorrection=null;clearMix();}const key=approvalKey(job);approvalURL=URL.createObjectURL(m.blob);approvalAudio.src=approvalURL;approvalAudio.hidden=false;approval={request,key,listened:false};progress.value=100;status.textContent='Préécoute prête · génération intégrale suspendue.';approvalStatus.textContent='Écoute '+m.seconds.toFixed(1)+' s · extrait '+m.section+' · seed '+m.seed+(Number.isFinite(m.score)?' · score heuristique '+m.score.toFixed(1):'')+'. Le bouton de validation s’active après l’écoute.';setBusy(false);approvalPanel.scrollIntoView({block:'nearest'});}else if(m.type==='candidate'){status.textContent='Analyse candidat '+m.index+'/'+m.total;progress.value=0;$('proReport').textContent='Candidat '+m.index+' / '+m.total+' · score composite '+m.candidate.score.toFixed(1)}else if(m.type==='selection'){seed.value=m.best.seed;job.seed=m.best.seed;clearMix();$('proReport').textContent='Seed retenue '+m.best.seed+' · '+m.best.score.toFixed(1)+'/100 (audio + thème + arrangement heuristiques) · '+m.results.length+' candidats. Scores : '+m.results.map(c=>c.seed+': '+c.score.toFixed(1)+(Number.isFinite(c.arrangementScore)?' (structure '+c.arrangementScore.toFixed(1)+')':'')).join(' / ');status.textContent='Candidat retenu, rendu intégral…'}else if(m.type==='interpretPreview'){const p=document.createElement('div'),label=document.createElement('p'),player=document.createElement('audio'),choose=document.createElement('button'),url=URL.createObjectURL(m.blob);previewURLs.push(url);label.textContent=m.interpretation+' · même composition, seed '+m.seed;player.controls=true;player.preload='metadata';player.src=url;player.onplay=()=>{audio.pause();for(const a of $('proPreviews').querySelectorAll('audio'))if(a!==player)a.pause()};choose.textContent='RETENIR '+m.interpretation;choose.disabled=busy;choose.onclick=()=>{if(busy)return;$('interpretation').value=m.interpretation;seed.value=m.seed;status.textContent='Interprétation retenue : '+m.interpretation+' · génère le master avec les mêmes réglages.';plan()};p.append(label,player,choose);$('proPreviews').append(p)}else if(m.type==='auditionPreview'){const p=document.createElement('div'),label=document.createElement('p'),player=document.createElement('audio'),choose=document.createElement('button'),url=URL.createObjectURL(m.blob);previewURLs.push(url);label.textContent='Candidat '+m.rank+' · Seed '+m.candidate.seed+' · Score '+m.candidate.score.toFixed(1)+' · Structure '+m.candidate.arrangementScore.toFixed(1);player.controls=true;player.preload='metadata';player.src=url;player.onplay=()=>{audio.pause();for(const x of $('proPreviews').querySelectorAll('audio'))if(x!==player)x.pause()};choose.textContent='RETENIR CETTE COMPOSITION';choose.disabled=busy;choose.onclick=()=>{if(busy)return;seed.value=m.candidate.seed;status.textContent='Seed retenue : '+seed.value+' · génère le master avec les mêmes réglages.';plan()};p.append(label,player,choose);$('proPreviews').append(p)}else if(m.type==='auditionDone'){setBusy(false);progress.value=100;status.textContent=m.count+' préécoutes prêtes. Choisis une composition puis génère le master.';plan()}else if(m.type==='mixReport'){mixCorrection=m.report.correction;mixFingerprint=fingerprint(rawOpts());$('mixReport').textContent='Correction active pour ces réglages · '+m.report.rows.map(x=>x.name+' '+x.gainDb.toFixed(1)+' dB / graves '+x.lowDb.toFixed(1)+' dB').join(' · ')+' · indice chevauchement kick/basse '+m.report.conflict.toFixed(2);$('autoQuality').textContent='Analyse des sept bus terminée.';progress.value=100;status.textContent='Mix analysé. Lance WAV 24, MP3 ou stems pour appliquer les corrections.';setBusy(false)}else if(m.type==='progress'){progress.value=m.value;status.textContent=(m.phase||'Composition et rendu')+' : '+m.value+' %'}else if(m.type==='quality'){const q=m.quality;$('autoQuality').textContent='Crête '+q.samplePeakDbfs.toFixed(1)+' dBFS · RMS '+q.rmsDbfs.toFixed(1)+' dBFS · dynamique crête/RMS '+q.crestDb.toFixed(1)+' dB · mono '+q.monoLossDb.toFixed(1)+' dB · écrêtage '+q.clippedFrames+' · '+(q.bitDepth?q.bitDepth+' bits':'PCM avant MP3')+(Number.isFinite(q.lufsEstimate)?' · '+q.lufsEstimate.toFixed(1)+' LUFS estimés':'')+(Number.isFinite(q.targetLufs)?' · cible '+q.targetLufs+' LUFS · gain '+q.adaptiveGainDb.toFixed(1)+' dB · limiteur '+q.limiterReductionDb.toFixed(1)+' dB':'')+(Number.isFinite(q.interSampleEstimateDbfs)?' · crêtes interpolées '+q.interSampleEstimateDbfs.toFixed(1)+' dBFS':'')}else if(m.type==='done'){if(resultURL)URL.revokeObjectURL(resultURL);resultURL=URL.createObjectURL(m.blob);resultName=(job.masterpiece?'masterpiece-':'acid-groove-')+job.style.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+job.seed+(job.format==='timeline'?'-extrait-drop':'')+(job.stem?'-'+job.stem:'')+'.'+m.format;if(m.format==='mid'){audio.removeAttribute('src');audio.load();$('autoQuality').textContent='MIDI multipiste : notes et rythmes, aucun rendu audio.'}else audio.src=resultURL;$('autoDownload').disabled=false;progress.value=100;status.textContent='Morceau prêt · '+(m.blob.size/1048576).toFixed(1)+' Mo · '+m.format.toUpperCase();setBusy(false);if(job.format==='wav24'&&!job.stem&&m.format==='wav')chainStart(m.blob,job)}else if(m.type==='error'){if(approvalRequest){clearApproval();approvalStatus.textContent='Préécoute échouée. Réessaie après modification.';}status.textContent='Erreur : '+m.message+(job?.format==='mp3'?' — vérifier la connexion Internet ou choisir WAV.':'');setBusy(false)}};worker.onerror=e=>{if(approvalRequest){clearApproval();approvalStatus.textContent='Préécoute indisponible.';}status.textContent='Moteur indisponible : '+e.message;setBusy(false)};worker.postMessage({type:'styles'})}
-function start(format,optimize=false,stem=null,approved=false){if(busy||!worker||!style.value)return;if(!Number.isFinite(+bpm.value)||+bpm.value<90||+bpm.value>300){status.textContent='BPM entre 90 et 300 requis.';return}if(!Number.isInteger(+seed.value)||+seed.value<1||+seed.value>4294967295){status.textContent='Seed entier entre 1 et 4294967295 requis.';return}stop();audio.pause();for(const a of $('proPreviews').querySelectorAll('audio'))a.pause();$('labAudio')?.pause();clearApproval();if(format==='audition'||format==='interpret')clearPreviews();if(optimize||stem||format==='timeline'||format==='mixanalyse'){$('autoMode').value='masterpiece';$('masterControls').hidden=false;}job={...opts(),format,stem,candidates:+$('proCandidates').value};if(['wav','wav24','mp3'].includes(format)&&!approved){approvalRequest={format,optimize,stem};lastApprovalRequest={...approvalRequest};setBusy(true);progress.value=0;approvalStatus.textContent='Préparation de la préécoute, aucun rendu intégral lancé.';status.textContent='Calcul de l’extrait préalable…';approvalPanel.scrollIntoView({block:'nearest'});worker.postMessage({type:'approvalPreview',opts:job,optimize});return;}if(approved)approvalStatus.textContent='Préécoute validée. Rendu intégral en cours.';$('proReport').textContent=optimize?'Préparation de la sélection musicale et technique…':'Export direct de la seed actuelle.';setBusy(true);progress.value=0;$('autoQuality').textContent='Analyse technique en cours…';status.textContent='Initialisation du moteur '+format.toUpperCase()+'…';worker.postMessage({type:'render',opts:job,format,optimize})}
-for(const k of lowKeys){$('low_'+k).oninput=()=>{$('low_'+k+'_out').value=$('low_'+k).value+'%'}}function resetLow(){for(const k of lowKeys){$('low_'+k).value=lowDefaults[k];$('low_'+k+'_out').value=lowDefaults[k]+'%'}}$('lowReset').onclick=resetLow;for(const k of mixKeys){$('mix_'+k).oninput=()=>{$('mix_'+k+'_out').value=$('mix_'+k).value+' dB'}}function resetMix(){for(const k of mixKeys){$('mix_'+k).value=0;$('mix_'+k+'_out').value='0 dB'}}$('mixReset').onclick=()=>{resetMix();clearMix()};$('mixAnalyse').onclick=()=>start('mixanalyse');$('mixClear').onclick=clearMix;for(const k of keys){$('master'+k).oninput=()=>{$('master'+k+'Out').value=$('master'+k).value+'%';plan()}}$('autoMode').onchange=()=>{$('masterControls').hidden=$('autoMode').value!=='masterpiece';plan()};$('masterProfile').onchange=plan;$('masterReset').onclick=()=>{$('autoMode').value='masterpiece';$('masterControls').hidden=false;style.value='Acidcore';bpm.value=175;length.value=420;keys.forEach((k,i)=>{$('master'+k).value=defaults[i];$('master'+k+'Out').value=defaults[i]+'%'});$('masterProfile').value='Club';$('soundBank').value='Studio';resetMix();resetLow();pure();plan()};function syncTempo(){let a=+style.selectedOptions[0].dataset.bpm,b=+$('fusionStyle').selectedOptions[0]?.dataset.bpm,m=+$('fusionBlend').value/100;bpm.value=Math.round(Number.isFinite(b)&&$('fusionStyle').value!==style.value?a*(1-m)+b*m:a);plan()}style.onchange=syncTempo;$('fusionStyle').onchange=syncTempo;$('fusionBlend').oninput=()=>{$('fusionOut').value=$('fusionBlend').value+'%';syncTempo()};for(const id of ['prodKey','prodScale','prodRhythm','prodTimbre','prodForm'])$(id).onchange=plan;function pure(){for(const id of ['fusionStyle','prodKey','prodScale','prodRhythm','prodTimbre'])$(id).value='';$('prodForm').value='Club';$('fusionBlend').value=50;$('fusionOut').value='50%'}$('fusionReset').onclick=()=>{pure();syncTempo()};$('universe').onclick=()=>{if(style.options.length<2)return;newSeed();const a=new Uint32Array(10);crypto.getRandomValues(a);style.selectedIndex=a[0]%style.options.length;const other=(style.selectedIndex+1+a[1]%(style.options.length-1))%style.options.length;$('fusionStyle').value=style.options[other].value;$('fusionBlend').value=25+a[2]%51;$('fusionOut').value=$('fusionBlend').value+'%';for(const [i,id] of ['prodKey','prodScale','prodRhythm','prodTimbre','prodForm'].entries()){const e=$(id);e.selectedIndex=id==='prodForm'?a[i+3]%e.options.length:1+a[i+3]%(e.options.length-1)}syncTempo()};for(const input of [bpm,seed,length])input.onchange=plan;$('autoNew').onclick=()=>{newSeed();plan()};$('stemRender').onclick=()=>start('wav24',false,$('stemSelect').value);$('interpretAudition').onclick=()=>start('interpret');$('proAudition').onclick=()=>start('audition',true);$('proTimeline').onclick=()=>start('timeline');$('proRender').onclick=()=>start('wav24',true);$('autoWav').onclick=()=>start('wav');$('autoWav24').onclick=()=>start('wav24');$('autoMidi').onclick=()=>start('mid');$('autoMp3').onclick=()=>start('mp3');$('autoCancel').onclick=()=>{if(!busy)return;if(chainController){chainCancel();return;}worker.terminate();clearApproval();setBusy(false);approvalStatus.textContent='Rendu annulé. Relance une préécoute.';status.textContent='Rendu annulé.';progress.value=0;attach()};$('autoDownload').onclick=()=>{if(!resultURL)return;let a=document.createElement('a');a.href=resultURL;a.download=resultName;a.click()};$('play').addEventListener('click',()=>audio.pause());newSeed();setBusy(false);try{attach()}catch(e){status.textContent='Ouvre cette application via un serveur HTTPS : '+e.message;setBusy(true);$('autoCancel').disabled=true}
-
-/* V0.25 additive sound design lab: original DSP and sequencing remain untouched. */
-function installSoundLab(){
- const lab=document.createElement('section');lab.id='soundDesignLab';
- lab.innerHTML='<h2>SOUND DESIGN LAB · NIKO SIGNATURE</h2><p>Crée tes patches, écoute les instruments isolés et réutilise les réglages Kick/Bass dans Masterpiece. Active le lien Acid pour transmettre un patch manuel au synthé automatique sans changer ses notes.</p><div class="row"><button id="labLow" type="button">ÉDITER KICK / BASS</button><button id="labAcid" type="button">ÉDITER ACID A / B</button></div><div class="controls"><label>Instrument<select id="labVoice"><option value="kick">Kick Masterpiece</option><option value="bass">Bass Masterpiece</option><option value="acid">Acid Masterpiece</option><option value="drums">Drums Masterpiece</option><option value="lead">Lead Masterpiece</option><option value="pads">Pads Masterpiece</option><option value="fx">FX Masterpiece</option><option value="manualA">Acid A manuel</option><option value="manualB">Acid B manuel</option></select></label><label>Nom du patch<input id="labName" maxlength="64" value="Niko Signature" style="min-width:0;background:#15323c;color:inherit;padding:10px;border:1px solid #65745c;border-radius:8px"></label><label>Bibliothèque<select id="labPatches"><option value="">Choisir un patch</option></select></label></div><div class="row"><button id="labPreview" class="primary" type="button">PRÉÉCOUTE ISOLÉE</button><button id="labCancel" type="button" disabled>STOP</button><button id="labSave" type="button">SAUVER PATCH</button><button id="labLoad" type="button">CHARGER PATCH</button><button id="labDelete" type="button">SUPPRIMER PATCH</button><button id="labExport" type="button" disabled>EXPORT WAV 24</button></div><p id="labStatus" role="status" aria-live="polite">Prêt. Les patches restent sur cet appareil.</p><audio id="labAudio" controls preload="metadata" style="width:100%"></audio><canvas id="labSpectrum" width="640" height="100" aria-label="Spectre mesuré de la préécoute" style="width:100%;height:auto;background:#09161a;border-radius:8px"></canvas><canvas id="labWave" width="640" height="100" aria-label="Forme d’onde réelle de la préécoute" style="width:100%;height:auto;background:#09161a;border-radius:8px"></canvas>';
- const advanced=document.createElement('details');advanced.id='labAdvanced';advanced.innerHTML='<summary>DESIGN AVANCÉ · COUCHES / FILTRES / MODULATION</summary><p>Active le moteur de design pour modifier les couches et textures du générateur. Désactivé : rendu historique inchangé.</p><div class="row"><label><input id="labEnable" type="checkbox"> Activer le design avancé</label><label>Patch Acid automatique<select id="labLinkAcid"><option value="">Original</option><option value="A">Acid A</option><option value="B">Acid B</option></select></label><button id="labRandom" type="button">MUTATION SONORE</button><button id="labNeutral" type="button">RESET</button><button id="labHybrid" type="button">HYBRIDER AVEC PATCH</button><label>Mélange <input id="labBlend" type="range" min="0" max="100" value="50"></label></div><div class="controls" id="labDesignControls"></div><p>La liaison Acid utilise le timbre et l’enveloppe du patch, mais conserve les notes de Masterpiece.</p>';
- const labels=['Corps kick','Click kick','Pitch sweep kick','Couleur drums','Longueur drums','Filtre lead','Filtre pads','Filtre FX','Modulation lead'];for(const [i,k] of designKeys.entries()){const l=document.createElement('label');l.textContent=labels[i];const out=document.createElement('output'),input=document.createElement('input');out.id='design_'+k+'_out';out.value='50%';input.id='design_'+k;input.type='range';input.min=0;input.max=100;input.value=50;input.oninput=()=>{out.value=input.value+'%';};l.append(out,input);advanced.querySelector('#labDesignControls').append(l);}lab.append(advanced);
- $('synths').before(lab);const msg=$('labStatus'),player=$('labAudio'),sel=$('labPatches'),storage='acid-groove-sound-lab-v1';
- let patches=[],previewWorker=null,token=0,url=null,previewName='',pending=false;
- const bounded=(x,min,max,fallback)=>typeof x==='number'&&Number.isFinite(x)?Math.max(min,Math.min(max,x)):fallback;
- const acidPatch=v=>({wave:v.wave==='square'?'square':'sawtooth',...Object.fromEntries(params.map(([k,n,min,max,def])=>[k,bounded(v[k],min,max,def)]))});
- function capture(){return {design:Object.fromEntries(designKeys.map(k=>[k,+$('design_'+k).value])),enabled:$('labEnable').checked,link:$('labLinkAcid').value,name:$('labName').value.trim().slice(0,64),lowEnd:Object.fromEntries(lowKeys.map(k=>[k,+$('low_'+k).value])),acid:synth.map(acidPatch),bank:$('soundBank').value,timbre:$('prodTimbre').value};}
- function refresh(){sel.replaceChildren(new Option('Choisir un patch',''));patches.forEach((p,i)=>sel.append(new Option(p.name,String(i))));}
- try{const x=JSON.parse(localStorage.getItem(storage)||'[]');if(Array.isArray(x))patches=x.filter(p=>p&&typeof p.name==='string'&&p.lowEnd&&typeof p.lowEnd==='object'&&Array.isArray(p.acid)&&p.acid.length===2&&p.acid.every(v=>v&&typeof v==='object')).slice(0,100);}catch(e){msg.textContent='Bibliothèque locale indisponible : '+e.message;}refresh();
- function persist(next){try{localStorage.setItem(storage,JSON.stringify(next));patches=next;refresh();return true;}catch(e){msg.textContent='Sauvegarde impossible : '+e.message;return false;}}
- $('labSave').onclick=()=>{const p=capture();if(!p.name){msg.textContent='Donne un nom au patch.';return;}const i=patches.findIndex(x=>x.name===p.name),next=patches.slice();if(i>=0)next[i]=p;else{if(next.length>=100){msg.textContent='Bibliothèque pleine (100 patches).';return;}next.push(p);}if(persist(next)){sel.value=String(i>=0?i:next.length-1);msg.textContent='Patch sauvegardé : '+p.name;}};
- const chosen=()=>sel.value===''?null:patches[Number(sel.value)];
- $('labLoad').onclick=()=>{if(busy||running||pending){msg.textContent='Arrête les rendus et la lecture avant de charger.';return;}const p=chosen();if(!p)return;for(const k of lowKeys){const el=$('low_'+k);el.value=bounded(p.lowEnd[k],0,100,lowDefaults[k]);el.oninput();}p.acid.forEach((v,i)=>Object.assign(synth[i],acidPatch(v)));for(const [id,value] of [['soundBank',p.bank],['prodTimbre',p.timbre]]){const el=$(id);if(Array.from(el.options).some(o=>o.value===value))el.value=value;}for(const k of designKeys){const el=$('design_'+k);el.value=bounded(p.design?.[k],0,100,50);el.oninput();}$('labEnable').checked=p.enabled===true;$('labLinkAcid').value=['A','B'].includes(p.link)?p.link:'';draw();clearMix();plan();$('labName').value=p.name;msg.textContent='Patch chargé : '+p.name+' · motifs et arrangement inchangés.';};
- $('labDelete').onclick=()=>{const p=chosen();if(!p||!confirm('Supprimer le patch '+p.name+' ?'))return;if(persist(patches.filter(x=>x!==p)))msg.textContent='Patch supprimé.';};
- $('labHybrid').onclick=()=>{if(busy||running||pending){msg.textContent='Arrête les rendus et la lecture avant la fusion.';return;}const p=chosen();if(!p){msg.textContent='Sélectionne un patch dans la bibliothèque.';return;}const m=+$('labBlend').value/100,blend=(a,b)=>Math.round(a+(b-a)*m);for(const k of lowKeys){const el=$('low_'+k);el.value=blend(+el.value,bounded(p.lowEnd[k],0,100,lowDefaults[k]));el.oninput();}for(const k of designKeys){const el=$('design_'+k);el.value=blend(+el.value,bounded(p.design?.[k],0,100,50));el.oninput();}for(let i=0;i<2;i++){const a=synth[i],b=acidPatch(p.acid[i]);for(const [k] of params)a[k]=blend(a[k],b[k]);if(m>=.5)a.wave=b.wave;}if(m>0)$('labEnable').checked=$('labEnable').checked||p.enabled===true;if(m>=.5){$('labLinkAcid').value=['A','B'].includes(p.link)?p.link:'';for(const [id,value] of [['soundBank',p.bank],['prodTimbre',p.timbre]]){const el=$(id);if(Array.from(el.options).some(o=>o.value===value))el.value=value;}}draw();clearMix();plan();msg.textContent='Hybridation '+Math.round(m*100)+'% avec '+p.name+' · sauvegarde le nouveau patch sous un autre nom.';};
- $('labRandom').onclick=()=>{if(busy)return;$('labEnable').checked=true;const a=new Uint32Array(designKeys.length);crypto.getRandomValues(a);designKeys.forEach((k,i)=>{const el=$('design_'+k);el.value=20+a[i]%61;el.oninput();});clearMix();msg.textContent='Mutation appliquée. Écoute puis sauvegarde.';};
- $('labNeutral').onclick=()=>{for(const k of designKeys){const el=$('design_'+k);el.value=50;el.oninput();}$('labEnable').checked=false;$('labLinkAcid').value='';clearMix();msg.textContent='Design historique restauré.';};
- $('labLow').onclick=()=>{$('lowEndDesigner').open=true;$('lowEndDesigner').scrollIntoView({block:'start'});};
- $('labAcid').onclick=()=>$('synths').scrollIntoView({block:'start'});
- function setPending(v){pending=v;$('labPreview').disabled=v||busy;$('labCancel').disabled=!v&&!url;}
- function cancel(){token++;if(previewWorker){previewWorker.terminate();previewWorker=null;}player.pause();setPending(false);}
- $('labCancel').onclick=()=>{cancel();msg.textContent='Préécoute arrêtée.';};
- function waveFromWav(blob,tag){blob.arrayBuffer().then(buf=>{if(tag!==token)return;const d=new DataView(buf),c=$('labWave'),g=c.getContext('2d');if(!g||d.byteLength<44)return;const channels=d.getUint16(22,true),bits=d.getUint16(34,true),bytes=bits/8,frames=Math.floor((d.byteLength-44)/(channels*bytes));if(!frames||bits!==24)return;g.clearRect(0,0,c.width,c.height);g.strokeStyle='#41646b';g.beginPath();g.moveTo(0,50);g.lineTo(c.width,50);g.stroke();g.strokeStyle='#80e4d9';g.beginPath();for(let x=0;x<c.width;x++){let peak=0;const start=Math.floor(x*frames/c.width),end=Math.max(start+1,Math.floor((x+1)*frames/c.width));for(let i=start;i<end;i++){for(let k=0;k<channels;k++){const p=44+(i*channels+k)*3;let s=d.getUint8(p)|d.getUint8(p+1)<<8|d.getUint8(p+2)<<16;if(s&0x800000)s-=0x1000000;peak=Math.max(peak,Math.abs(s/8388608));}}g.moveTo(x,50-peak*48);g.lineTo(x,50+peak*48);}g.stroke();drawSpectrum(d,channels,frames);}).catch(()=>{});}
- function drawSpectrum(d,channels,frames){const c=$('labSpectrum'),g=c.getContext('2d');if(!g||frames<2048)return;const N=2048,sr=d.getUint32(24,true),read=i=>{const p=44+i*channels*3;let x=d.getUint8(p)|d.getUint8(p+1)<<8|d.getUint8(p+2)<<16;if(x&0x800000)x-=0x1000000;return x/8388608;};let start=0,peak=-1;for(let p=0;p+N<=frames;p+=Math.max(N,Math.floor(frames/48))){let en=0;for(let j=0;j<N;j+=8)en+=read(p+j)**2;if(en>peak){peak=en;start=p;}}const x=Array.from({length:N},(_,i)=>read(start+i)*(.5-.5*Math.cos(2*Math.PI*i/(N-1))));g.clearRect(0,0,c.width,c.height);g.fillStyle='#80e4d9';for(let b=0;b<80;b++){const hz=30*(Math.min(18000,sr*.45)/30)**(b/79),k=Math.max(1,Math.round(hz*N/sr));let re=0,im=0;for(let i=0;i<N;i++){const t=2*Math.PI*k*i/N;re+=x[i]*Math.cos(t);im-=x[i]*Math.sin(t);}const db=20*Math.log10(Math.max(1e-8,4*Math.hypot(re,im)/N)),h=Math.max(0,Math.min(85,(db+80)/80*85));g.fillRect(b*8,90-h,6,h);}g.fillStyle='#adbec7';g.font='10px sans-serif';g.fillText('30 Hz → '+Math.round(Math.min(18000,sr*.45)/1000)+' kHz · fenêtre forte, estimation',8,99);}
- function wav24mono(buffer){const n=buffer.length,a=new ArrayBuffer(44+n*3+(n%2)),v=new DataView(a),str=(p,s)=>{for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i));};str(0,'RIFF');v.setUint32(4,a.byteLength-8,true);str(8,'WAVE');str(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,buffer.sampleRate,true);v.setUint32(28,buffer.sampleRate*3,true);v.setUint16(32,3,true);v.setUint16(34,24,true);str(36,'data');v.setUint32(40,n*3,true);const d=buffer.getChannelData(0);for(let i=0;i<n;i++){const s=Math.round(Math.max(-1,Math.min(1,d[i]))*8388607),p=44+i*3;v.setUint8(p,s&255);v.setUint8(p+1,(s>>8)&255);v.setUint8(p+2,(s>>16)&255);}return new Blob([a],{type:'audio/wav'});}
- function finish(blob,tag){if(tag!==token)return;if(previewWorker){previewWorker.terminate();previewWorker=null;}if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);player.src=url;$('labExport').disabled=false;setPending(false);waveFromWav(blob,tag);msg.textContent='Préécoute prête · appuie sur lecture. WAV 24 bits / 44,1 kHz.';}
- function fail(e,tag){if(tag!==token)return;if(previewWorker){previewWorker.terminate();previewWorker=null;}setPending(false);msg.textContent='Préécoute impossible : '+e;}
- $('labPreview').onclick=async()=>{if(busy||pending){msg.textContent='Un rendu est déjà en cours.';return;}cancel();stop();audio.pause();for(const a of $('proPreviews').querySelectorAll('audio'))a.pause();const tag=++token,voice=$('labVoice').value;if(url){player.removeAttribute('src');player.load();URL.revokeObjectURL(url);url=null;}$('labExport').disabled=true;previewName=voice;setPending(true);msg.textContent='Calcul de la préécoute…';try{if(voice==='manualA'||voice==='manualB'){const v=JSON.parse(JSON.stringify(synth[voice==='manualA'?0:1])),seconds=480/+$('tempo').value,c=new OfflineAudioContext(1,Math.ceil((seconds+.6)*44100),44100),g=graph(c);for(let t=0,i=0;t<seconds-1e-6&&i<32;i++){const dt=duration(i);acid(g,v,i%16,t,dt);t+=dt;}finish(wav24mono(await c.startRendering()),tag);}else{const o={...opts(),seconds:12,masterpiece:true,stem:voice,mixCorrection:null};previewWorker=new Worker('./track-worker.js');previewWorker.onmessage=e=>{const m=e.data;if(m.type==='done')finish(m.blob,tag);else if(m.type==='error')fail(m.message,tag);else if(m.type==='progress'&&tag===token)msg.textContent='Préécoute : '+m.value+' %';};previewWorker.onerror=e=>fail(e.message,tag);previewWorker.postMessage({type:'render',opts:o,format:'wav24',optimize:false});}}catch(e){fail(e.message,tag);}};
- $('labExport').onclick=()=>{if(!url)return;const a=document.createElement('a');a.href=url;a.download='niko-lab-'+previewName+'.wav';a.click();};
- player.onplay=()=>{stop();audio.pause();for(const a of $('proPreviews').querySelectorAll('audio'))a.pause();};audio.addEventListener('play',()=>player.pause());$('play').addEventListener('click',()=>player.pause());
- window.addEventListener('pagehide',()=>{cancel();if(url)URL.revokeObjectURL(url);},{once:true});
+function clearPlayer(player) {
+  const url = player.getAttribute('src');
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  player.hidden = true;
+  if (url) URL.revokeObjectURL(url);
 }
-installSoundLab();
-})();
+
+function clearAudio() {
+  approval = null;
+  clearPlayer(preview);
+  clearPlayer(result);
+  $('approve').disabled = true;
+  $('downloadRow').hidden = true;
+}
+
+function refresh() {
+  $('preview').disabled = !loaded || !!job;
+  $('approve').disabled = !approval?.listened || !!job;
+  $('cancel').hidden = !job;
+  progress.hidden = !job;
+  settings.forEach(control => { control.disabled = !!job || !loaded; });
+}
+
+function connect() {
+  loaded = false;
+  refresh();
+  try { engine = new Worker('./track-worker.js'); }
+  catch { status.textContent = 'Le générateur ne peut pas démarrer. Recharge la page.'; return; }
+  const worker = engine;
+  worker.onmessage = ({ data: message }) => {
+    if (worker !== engine) return;
+    if (message.type === 'styles') {
+      const current = style.value;
+      style.replaceChildren();
+      for (const {name, bpm: tempo} of message.styles) {
+        tempos.set(name, tempo);
+        style.add(new Option(name, name));
+      }
+      style.value = tempos.has(current) ? current : 'Acidcore';
+      loaded = true;
+      status.textContent = 'Choisis tes réglages puis appuie sur Préécouter.';
+      refresh();
+    }
+    if (!job) return;
+    if (message.type === 'progress') {
+      progress.value = message.value;
+      status.textContent = (message.phase || 'Génération') + ' · ' + message.value + ' %';
+    }
+    if (message.type === 'approvalPreview' && job.type === 'preview') {
+      approval = { opts: job.opts, format: job.format, listened: false };
+      preview.src = URL.createObjectURL(message.blob);
+      preview.hidden = false;
+      job = null;
+      status.textContent = 'Écoute cet extrait jusqu’à la fin pour valider la génération.';
+      refresh();
+    }
+    if (message.type === 'done' && job.type === 'render') {
+      result.src = URL.createObjectURL(message.blob);
+      const slug = job.opts.style.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      fileName = 'niko-' + slug + '-' + job.opts.seed + '.' + message.format;
+      result.hidden = false;
+      $('downloadRow').hidden = false;
+      job = null;
+      status.textContent = 'Ton morceau est prêt.';
+      refresh();
+    }
+    if (message.type === 'error') {
+      const mp3 = job.format === 'mp3';
+      job = null;
+      status.textContent = 'Rendu impossible : ' + message.message + (mp3 ? ' Vérifie la connexion ou choisis WAV.' : '');
+      refresh();
+    }
+  };
+  worker.onerror = event => {
+    if (worker !== engine) return;
+    event.preventDefault();
+    job = null;
+    loaded = false;
+    status.textContent = 'Le générateur s’est arrêté. Recharge la page pour réessayer.';
+    refresh();
+  };
+  worker.postMessage({type:'styles'});
+}
+
+function changed() {
+  if (job || !loaded) return;
+  clearAudio();
+  status.textContent = 'Réglages mis à jour. Lance une nouvelle préécoute.';
+}
+
+inspiration.onchange = () => {
+  const d = currentDirection();
+  if (d) {
+    style.value = d.style;
+    bpm.value = d.bpm ?? tempos.get(d.style);
+    bank.value = d.bank;
+  }
+  $('inspirationNote').textContent = d?.note || freeNote;
+  changed();
+};
+style.onchange = () => {
+  bpm.value = tempos.get(style.value);
+  inspiration.value = '';
+  $('inspirationNote').textContent = freeNote;
+  changed();
+};
+for (const control of [length, bpm, seed, bank, format]) control.addEventListener('input', changed);
+$('newSeed').onclick = () => {
+  seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+  changed();
+};
+$('preview').onclick = () => {
+  if (!loaded || job || !bpm.reportValidity() || !seed.reportValidity()) return;
+  if (!bpm.value || !seed.value) { status.textContent = 'Indique un BPM et une seed.'; return; }
+  clearAudio();
+  const { note, bank: defaultBank, ...direction } = currentDirection() || {};
+  const opts = {energy:85, complexity:80, emotion:70, analog:90, variations:75,
+    form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
+    soundBank:bank.value, masterpiece:true, master:'Club'};
+  job = {type:'preview', opts, format:format.value};
+  progress.value = 0;
+  refresh();
+  engine.postMessage({type:'approvalPreview', opts});
+};
+preview.onended = () => {
+  if (!approval || job) return;
+  approval.listened = true;
+  status.textContent = 'Extrait écouté. Génère le fichier ou change les réglages.';
+  refresh();
+};
+$('approve').onclick = () => {
+  if (job || !approval?.listened) return;
+  preview.pause();
+  job = {type:'render', opts:approval.opts, format:approval.format};
+  approval = null;
+  progress.value = 0;
+  refresh();
+  engine.postMessage({type:'render',opts:job.opts,format:job.format,publicExport:true});
+};
+$('cancel').onclick = () => {
+  if (!job) return;
+  engine.terminate();
+  job = null;
+  clearAudio();
+  connect();
+};
+$('download').onclick = () => {
+  if (result.hidden) return;
+  const link = document.createElement('a');
+  link.href = result.src;
+  link.download = fileName;
+  link.click();
+};
+preview.onplay = () => result.pause();
+result.onplay = () => preview.pause();
+
+connect();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

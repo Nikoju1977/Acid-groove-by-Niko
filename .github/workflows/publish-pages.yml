@@ -24,12 +24,10 @@ jobs:
           node --check track-ui.js
           node --check track-worker.js
           node --check machine-dsp.js
-          node --check post-master.js
-          node --check post-master-worklet.js
           node --check sw.js
           test -s index.html
           mkdir -p public
-          cp index.html track-ui.js track-worker.js machine-dsp.js post-master.js post-master-worklet.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
+          cp index.html artist-index.js track-ui.js track-worker.js machine-dsp.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
