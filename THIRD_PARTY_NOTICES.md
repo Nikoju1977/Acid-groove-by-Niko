@@ -30,3 +30,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Signalsmith Stretch — pitch-preserving tempo alignment
+- Copyright (c) 2022 Geraint Luff / Signalsmith Audio Ltd.
+- Unmodified vendored WebAssembly/JS module from [upstream release](https://github.com/Signalsmith-Audio/signalsmith-stretch/blob/88061fd4eda56a2353c5d65c74aa3f4ccf76f9da/web/release/SignalsmithStretch.mjs), Git blob `7d5cae72e77a84143ed91ba12fc91b806dc4d9d1`.
+- The original [MIT notice](sampler/vendor/SignalsmithStretch.LICENSE.txt) accompanies the module. The adapter does not use a remote audio service.
+- Signalsmith Stretch’s upstream CMake declares [Signalsmith Linear 0.6.6](https://github.com/Signalsmith-Audio/linear/tree/0.6.6) for its transforms. Its [MIT notice](sampler/vendor/SignalsmithLinear.LICENSE.txt) is included separately.

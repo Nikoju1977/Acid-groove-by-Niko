@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check track-ui.js && node --check track-worker.js && node --check sw.js
-      - run: node --test tests/audio-quality.cjs tests/pad16-core.test.cjs tests/pad16-rec.test.cjs
+      - run: node --test tests/audio-quality.cjs tests/pad16-core.test.cjs tests/pad16-rec.test.cjs tests/pad16-kits.test.cjs
       - name: Browser smoke
         run: |
           npm install --prefix /tmp/acid-smoke --no-save playwright@1.51.1
@@ -26,3 +26,6 @@ jobs:
           echo "15d285e2587b3bdbfd18a68de6ce07cc074f7480a82c3815da2dc1c348ec6df4  /tmp/acid-smoke/lame.min.js" | sha256sum --check
           NIKO_LAME_TEST_ASSET=/tmp/acid-smoke/lame.min.js NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/generator-browser.cjs
           NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/pad16-browser.cjs
+          NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/pad16-choke-browser.cjs
+          NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/pad16-kits-browser.cjs
+          NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/pad16-bpm-browser.cjs
