@@ -83,3 +83,20 @@ Versilian Studios LLC / VCSL contributors: https://versilian-studios.com/vcsl/ ;
 | `anvil` | Phazite | `pack/Foley/Anvil.flac` | `c84c73ab8a843513dcd57dcf75008747d8be4676f262e8f9abc1771463400d61` |
 | `metal-hit` | Phazite | `pack/Foley/Metal Hit.flac` | `f750d64a8f200e61795bb4ef7280f5a77f3861c6fde764f6b37817867941eabd` |
 | `metal-latch` | Phazite | `pack/Foley/Metal Latch.flac` | `5718264c05c9028c779e5ba2e2bc0f92e5bb6ddd6588f0fe0d4a92bbc6d5101b` |
+
+## Pitched studio instruments — Versilian Community Sample Library
+Piano, marimba and vibraphone performed notes from [VCSL (CC0 1.0)](https://versilian-studios.com/vcsl/). [Pinned source tree](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e). Resampled to mono 24 kHz PCM16 with length bounded to 0.93 seconds, onset alignment, level normalization and fades. The app maps chromatic notes to the nearest recording and resamples to pitch. Files are provided as playable instrument tones, not music loops.
+
+| Bank | MIDI note | VCSL path | Source Git blob |
+| --- | ---: | --- | --- |
+| piano | 60 | `Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C4_v3_rr1_Player.wav` | `a8a644c488609ba0dbccc1eef9c1548c97fba4a3` |
+| piano | 72 | `Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C5_v3_rr1_Player.wav` | `b2c2002492e4bf9e2d58f6107a38b4ee1905b902` |
+| piano | 84 | `Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C6_v3_rr1_Player.wav` | `8faa2f2bc7b21702b6863db9843eff015969fc6c` |
+| marimba | 60 | `Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_med_01.wav` | `85c657dd0a8f58808efad5e9184d5b9124285512` |
+| marimba | 67 | `Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G4_med_01.wav` | `be84c27de4fea671b78c82591aa6d6f98c06619e` |
+| marimba | 77 | `Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_F5_med_01.wav` | `215d4dfb83636c70a5997ac65cb3acf201c53dc5` |
+| marimba | 84 | `Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C6_med_01.wav` | `f5c95434f42f07fecdbd4f3e3a6a737d81cdd45a` |
+| vibes | 59 | `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_B3_v2_rr1_Main.wav` | `c2050a8979ad5673be81c0466833014736254977` |
+| vibes | 65 | `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F4_v2_rr1_Main.wav` | `ec0b4f8a15407cf79e943c7e895a0292947e7de1` |
+| vibes | 72 | `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v2_rr1_Main.wav` | `7896c7155ca938445cf59e16c779c4504e911630` |
+| vibes | 76 | `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E5_v2_rr1_Main.wav` | `db7d41afbd1212d374ff9ae1050dae58fced279c` |

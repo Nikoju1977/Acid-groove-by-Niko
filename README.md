@@ -42,3 +42,7 @@ Le rack d’effets post-master, le laboratoire, le séquenceur et les moteurs ne
 ### Niko Techno Essentials
 
 Dans **Réglages du morceau → Banque sonore**, choisir **Niko Techno · Hypnotique**, **Acid** ou **Hard**. Les trois banques utilisent 24 one-shots CC0 (kicks, charleys, claps, caisses claires et percussions), sans compte ni logiciel externe. Les kicks associent une attaque échantillonnée et le corps synthétique du générateur ; la basse acid ou le rumble reste piloté par le style du morceau. Le kit Hypnotique ménage un grave plus long, Acid garde un retour de basse plus rapide et moins de rumble, Hard laisse davantage de place à l’attaque du kick. Préécoute et export restent locaux. [Provenance des sons](THIRD_PARTY_NOTICES.md#niko-techno-essentials-audio).
+
+### Banques d’instruments mélodiques
+
+Dans **Réglages du morceau → Instruments mélodiques**, les profils Warehouse, Acid et Psy façonnent la basse et le synthé sans changer la banque de batterie. Piano à queue, marimba et vibraphone jouent les accords du morceau avec des notes réellement enregistrées par VCSL (CC0), transposées dans la tonalité choisie. La palette d’origine reste disponible. Aucun logiciel externe ni boucle préfabriquée.

@@ -370,3 +370,49 @@ test('Techno kit sidechain gives attacks room without suppressing the acidic ret
  assert(hypo.tail>.97 && acid.tail>.97 && hard.tail>.97,JSON.stringify({hypo,acid,hard}));
  assert.deepEqual(trace('Hard',0),{minimum:1,returnGain:1,tail:1});
 });
+
+test('melodic instrument banks play pitched notes without changing the drum stems',()=>{
+ context.atob=atob;
+ for(const id of ['piano','marimba','vibes']){
+  const name='instrument-'+id+'.js';
+  vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context,{filename:name});
+  context.bankId=id;
+  const pitches=JSON.parse(evaluate(`JSON.stringify((()=>{
+   const sr=24000,results=[];
+   for(const hz of [261.625565,391.995436]){
+    const voice=studioVoices(bankId,sr);
+    voice.attack(Array(4).fill(hz),.8);
+    const signal=Float32Array.from({length:6000},()=>voice.run());
+    const period=sr/hz;
+    let score=-1,best=0;
+    for(let k=Math.floor(period*.94);k<=Math.ceil(period*1.06);k++){
+     let cross=0,x2=0,y2=0;
+     for(let i=600;i<5000;i++){const x=signal[i],y=signal[i+k];cross+=x*y;x2+=x*x;y2+=y*y;}
+     const q=cross/Math.sqrt(x2*y2);
+     if(q>score){score=q;best=k;}
+    }
+    results.push({expected:hz,actual:sr/best,score});
+   }
+   return results;})())`));
+  for(const p of pitches){
+   assert(p.score>.6,id);
+   assert(Math.abs(1200*Math.log2(p.actual/p.expected))<36,JSON.stringify({id,p}));
+  }
+ }
+ const results=new Set();
+ const render=(instrumentBank,stem)=>{
+  context.opts={...opts,style:'Hypnotic Techno',masterpiece:true,seed:319,instrumentBank,stem,exactDuration:true,seconds:10};
+  return evaluate(`(()=>{const e=makeEngine(opts,8000),end=56000;let hash=0,peak=0;for(let f=0;f<end;f+=4096){const [l]=e.block(Math.min(4096,end-f),true);for(const x of l){hash=(Math.imul(hash,31)+Math.round(x*1e7))|0;peak=Math.max(peak,Math.abs(x));}}return JSON.stringify({hash,peak});})()`);
+ };
+ const baseline={pads:render('original','pads'),bass:render('original','bass')};
+ for(const id of ['original','piano','marimba','vibes','warehouse','acid','psy']){
+  const stem=['piano','marimba','vibes'].includes(id)?'pads':['warehouse','acid','psy'].includes(id)?'bass':'pads';
+  const base=baseline[stem], actual=id==='original'?base:render(id,stem);
+  if(id!=='original')assert.notEqual(actual,base,id);
+  results.add(actual);
+  assert(JSON.parse(actual).peak>1e-4);
+ }
+ assert.equal(results.size,7);
+ const drums=render('original','drums');
+ for(const id of ['piano','acid'])assert.equal(render(id,'drums'),drums,id);
+});
