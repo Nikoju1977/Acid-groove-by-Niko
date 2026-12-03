@@ -36,7 +36,12 @@ jobs:
           test -s index.html
           mkdir -p public
           cp index.html artist-index.js audio-patch.js locale.js locale-data.js track-ui.js track-worker.js machine-dsp.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
+          for asset in recorded-{conga,shaker,snare,clave}.js; do
+            node --check "$asset"
+            cp "$asset" public/
+          done
           cp -R sampler public/sampler
+          node -e "const fs=require('node:fs'); const source=fs.readFileSync('sw.js','utf8'); const list=source.match(/ASSETS=\\[([^\\]]+)\\]/); if(!list) throw Error('Service worker asset list not found'); for(const name of JSON.parse('['+list[1].replaceAll(String.fromCharCode(39),String.fromCharCode(34))+']')) if(!fs.existsSync('public/'+name)) throw Error('Missing published offline asset: '+name);"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
