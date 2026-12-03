@@ -23,7 +23,12 @@ const base=process.env.NIKO_BASE||'http://127.0.0.1:8765/';
   await p.getByText('Groove envoyé à ACID GROOVE : 2 mesure(s) à 175 BPM.',{exact:true}).waitFor();
   await p.locator('#patchVisitGroove').click();
   await p.locator('#patchLoad:not([disabled])').waitFor();
+  await p.evaluate(()=>{
+    const api=window.NikoAudioPatch, original=api.readLoop;
+    api.readLoop=async r=>{await new Promise(ok=>setTimeout(ok,600));return original(r);};
+  });
   await p.locator('#patchLoad').click();
+  assert(await p.locator('#preview').isDisabled(),'no dry preview while the local groove is loading');
   await p.locator('#patchRemove').waitFor();await p.locator('#autoLength').selectOption('10');await p.locator('#exportFormat').selectOption('wav');
   const render=async()=>{
     await p.locator('#preview').click();await p.locator('#previewAudio').waitFor();

@@ -76,6 +76,9 @@ let engine, job = null, loaded = false, approval = null, fileName = '';
 const patchStore=globalThis.NikoAudioPatch;
 let offeredGroove, groovePatch, offeredPreview, patchBusy=false;
 function refreshPatch(){
+  // Do not approve a stale dry preview while a local patch is being read.
+  $('preview').disabled=!loaded||!!job||patchBusy;
+  $('approve').disabled=!approval?.listened||!!job||patchBusy;
   $('patchPanel').hidden=!offeredGroove&&!groovePatch;
   $('patchLoad').hidden=!!groovePatch||!offeredGroove;
   $('patchLoad').disabled=!loaded||!!job||patchBusy;
@@ -252,7 +255,7 @@ $('newSeed').onclick = () => {
   changed();
 };
 $('preview').onclick = () => {
-  if (!loaded || job || !bpm.reportValidity() || !seed.reportValidity()) return;
+  if (!loaded || job || patchBusy || !bpm.reportValidity() || !seed.reportValidity()) return;
   if (!bpm.value || !seed.value) { status.textContent = 'Indique un BPM et une seed.'; return; }
   if(groovePatch&&+bpm.value!==groovePatch.bpm){
     status.textContent='Avec ce groove, règle le tempo à '+groovePatch.bpm+' BPM ou retire-le du mix.';return;
@@ -275,7 +278,7 @@ preview.onended = () => {
   refresh();
 };
 $('approve').onclick = () => {
-  if (job || !approval?.listened) return;
+  if (job || patchBusy || !approval?.listened) return;
   preview.pause();
   job = {type:'render', opts:approval.opts, format:approval.format};
   approval = null;
