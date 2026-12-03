@@ -88,6 +88,14 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Mélange granulaire (%)<input id="grainMix" type="range" min="0" max="100" value="35"></label>
 </div>
 <p class="hint">Grains superposés issus d’une source harmonique synthétique, avec enveloppes de Hann et transposition par octave. Le mode historique reste disponible.</p></fieldset>
+<fieldset><legend>SINGULARITY · Morph</legend>
+<label>Activer le morphing sonore<select id="morphEnabled"><option value="off">Non</option><option value="on">Oui</option></select></label>
+<div class="grid">
+<label>Richesse harmonique (%)<input id="morphRichness" type="range" min="0" max="100" value="85"></label>
+<label>Résonance modale (%)<input id="morphMaterial" type="range" min="0" max="100" value="50"></label>
+<label>Mouvement organique (%)<input id="morphMotion" type="range" min="0" max="100" value="85"></label>
+<label>Mélange morphing (%)<input id="morphMix" type="range" min="0" max="100" value="30"></label>
+</div></fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
