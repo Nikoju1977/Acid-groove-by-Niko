@@ -104,3 +104,4 @@ jobs:
             } finally {await browser.close();}
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
+          NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/post-master-browser.cjs
