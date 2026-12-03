@@ -62,3 +62,42 @@ test('three new drum banks are distinct, deterministic and preserve the original
   for(let j=0;j<i;j++)assert.notDeepEqual(pcm,samples[j]);
  });
 });
+
+test('techno kick is short, deterministic and responsive at 44.1 kHz',()=>{
+ const m=evaluate(`(()=>{const mk=(seed,tail,click)=>technoKick(44100,145,
+ {hz:49,tail,drive:1.75,click,sweep:1,body:1},seed);
+ const a=mk(19,.25,1),b=mk(19,.25,1),c=mk(19,.20,.2);
+ let peak=0,first=0,last=0;
+ for(let i=0;i<a.length;i++){peak=Math.max(peak,Math.abs(a[i]));if(i<2205)first+=a[i]**2;if(i>a.length-2205)last+=a[i]**2;}
+ return {identical:a.every((x,i)=>x===b[i]),finite:a.every(Number.isFinite),n:a.length,span:c.length,
+ changed:a.some((x,i)=>i<c.length&&x!==c[i]),peak,first,last};
+ })()`);
+ assert(m.identical&&m.finite&&m.changed);
+ assert.equal(m.n,11025);assert.equal(m.span,8820);assert(m.peak>.4&&m.peak<1);
+ assert(m.last/m.first<.035);
+});
+
+test('techno phrase adds a reply without adding downbeat bass or disturbing the offbeats',()=>{
+ const m=evaluate(`(()=>{const steps=Array.from({length:16},(_,i)=>i);
+ const seq=(bar,variation,drop)=>steps.filter(s=>technoBassStep(s,bar,variation,drop)).join(',');
+ const percs=bar=>steps.filter(s=>technoPercStep(s,bar,.8)).join(',');
+ return {normal:seq(6,.8,true),fill:seq(7,.8,true),quiet:seq(7,.2,true),break:seq(7,.8,false),a:percs(0),b:percs(2)};
+ })()`);
+ assert.equal(m.normal,'2,6,10,14');
+ assert.equal(m.fill,'2,6,7,10,14,15');
+ assert.equal(m.quiet,m.normal);assert.equal(m.break,m.normal);
+ assert.notEqual(m.a,m.b);
+});
+
+test('Circuit 909 bank selects the deterministic AfterBirth-derived voice and changes PCM',()=>{
+ const r=evaluate(`(()=>{const kit=KITS.techno||KITS.acid, control=lowSettings({});
+ const bank=(name,c=control)=>drumBank(44100,199,'techno',kit,name,145,36,c).kick[0];
+ const a=bank('Circuit 909 (MIT)'), b=bank('Circuit 909 (MIT)'), base=bank('Studio');
+ const short=bank('Circuit 909 (MIT)',lowSettings({kickTail:0}));
+ return {n:a.length,max:Math.max(...a.map(Math.abs)),finite:a.every(Number.isFinite),
+ deterministic:a.every((x,i)=>x===b[i]),changed:a.some((x,i)=>i<base.length&&x!==base[i]),shorter:short.length<a.length};
+ })()`);
+ assert(r.finite&&r.deterministic&&r.changed&&r.shorter);
+ assert(r.n<44100*.42&&r.max>.4&&r.max<1);
+ assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('value="Circuit 909 (MIT)"'));
+});
