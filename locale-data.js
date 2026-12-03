@@ -383,4 +383,13 @@ WAV PCM 16/24/32 bits mono ou stéréo requis.|16/24/32-bit mono or stereo PCM W
 Durée WAV hors limite.|WAV duration outside limit.|Duración WAV fuera del límite.|WAV-Dauer außerhalb des Limits.
 WAV silencieux.|Silent WAV.|WAV silencioso.|Stille WAV-Datei.
 Fichier WAV trop volumineux.|WAV file too large.|Archivo WAV demasiado grande.|WAV-Datei zu groß.
+SINGULARITY · Physical Waveguide|SINGULARITY · Physical Waveguide|SINGULARITY · Guía de ondas|SINGULARITY · Wellenleiter
+Modèle physique|Physical model|Modelo físico|Physikalisches Modell
+Corde pincée|Plucked string|Cuerda pulsada|Gezupfte Saite
+Métal résonant|Resonant metal|Metal resonante|Resonierendes Metall
+Tube acoustique|Acoustic tube|Tubo acústico|Akustisches Rohr
+Brillance du matériau (%)|Material brightness (%)|Brillo del material (%)|Materialhelligkeit (%)
+Vibration organique (%)|Organic vibration (%)|Vibración orgánica (%)|Organische Schwingung (%)
+Persistance (%)|Sustain (%)|Persistencia (%)|Nachklang (%)
+Mélange physique (%)|Physical mix (%)|Mezcla física (%)|Physikalischer Mix (%)
 `;
