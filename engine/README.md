@@ -11,3 +11,27 @@ API contract: https://ace-step.github.io/ACE-Step-1.5/en/API ; CPP implementatio
 **Banques de style.** Deep Dub, Warehouse Raw et Tribal Organic ajoutent des textures de batterie synthétiques au moteur NIKO, sans changer l'arrangement ni la banque Studio par défaut. Les moteurs 2 et 3 ont chacun leurs propres exemples de prompts modifiables. Appliquer un profil à un moteur ne change pas l'autre. Après changement du prompt utilisé, une nouvelle préécoute est nécessaire. Le pont local utilise Python 3.12+ pour relire les WAV PCM extensibles produits par FFmpeg.
 
 Use the optional `--model acestep-v15-turbo-Q8_0.gguf` to select an installed GGUF file explicitly. The bridge sends the exact filename, including its extension, to the current ACE-Step.cpp registry. Use **Vérifier les moteurs locaux** after starting the API: an HTTP 200 from ACE-Step 1.5 alone is not enough; the model must report that it has finished loading. Nothing is sent to a public audio service.
+
+
+## SINGULARITY Acoustic Reference Lab (v1)
+
+Both neural stages now use two-pass FFmpeg loudnorm, followed by a fresh measurement of the actual exported PCM file. Rejected outputs are not returned; the previous accepted master remains available. The lab records integrated loudness, true peak, LRA, duration, format and SHA-256 provenance, without pretending to assess musical taste. In the bridge the Club profile is used; other profiles are available from the CLI.
+
+| Profile | Integrated target | True-peak target | Acceptance tolerance | Acceptance ceiling |
+|---|---:|---:|---:|---:|
+| Club | -12 LUFS | -1.5 dBTP | ±1 LU | -1 dBTP |
+| Stream | -14 LUFS | -1.5 dBTP | ±1 LU | -1 dBTP |
+| Dynamic | -18 LUFS | -2 dBTP | ±1 LU | -1.5 dBTP |
+| Broadcast | -23 LUFS | -1.5 dBTP | ±0.5 LU | -1 dBTP |
+
+The first three are NIKO house targets, not platform mandates. Broadcast is inspired by EBU R128; no independent compliance certification is claimed. LRA loss greater than 3 LU is a warning, not proof of artistic degradation. LRA is not equivalent to peak-to-RMS crest factor. Stereo, 48 kHz, PCM24 output is mandatory; duration must be preserved within the documented tolerance.
+
+```sh
+python -m engine.acoustic_lab original.wav --profile club
+python -m engine.acoustic_lab original.wav --profile club --out master.wav > report.json
+python -m unittest discover -s tests -p test_acoustic_lab.py -v
+```
+
+Requirements: Python 3.12+, FFmpeg and ffprobe on PATH. No additional Python package or network service. The export path must not already exist. The report concerns the supplied signal and does not guarantee audible superiority, lack of phase problems, musical key preservation, or model availability. Neural inference and listening comparisons remain mandatory before claiming professional artistic results.
+
+References: ITU-R BS.1770 (https://www.itu.int/rec/R-REC-BS.1770), EBU R128 (https://tech.ebu.ch/publications/r128), EBU Tech 3341 and 3342, FFmpeg loudnorm (https://ffmpeg.org/ffmpeg-filters.html#loudnorm).
