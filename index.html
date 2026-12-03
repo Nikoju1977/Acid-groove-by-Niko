@@ -120,6 +120,14 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Transposition (demi-tons)<input id="samplePitch" type="number" min="-12" max="12" value="0" step="1"></label>
 <label>Mélange du sample (%)<input id="sampleMix" type="range" min="0" max="100" value="35"></label>
 </div><p class="hint">Les grains utilisent la densité, la durée et la dispersion du moteur granulaire. Les fichiers restent dans le navigateur.</p></fieldset>
+<fieldset><legend>SINGULARITY · Physical Waveguide</legend>
+<label>Modèle physique<select id="waveModel"><option value="off">Désactivé</option><option value="String">Corde pincée</option><option value="Metal">Métal résonant</option><option value="Tube">Tube acoustique</option></select></label>
+<div class="grid">
+<label>Brillance du matériau (%)<input id="waveMaterial" type="range" min="0" max="100" value="55"></label>
+<label>Vibration organique (%)<input id="waveMotion" type="range" min="0" max="100" value="55"></label>
+<label>Persistance (%)<input id="waveDecay" type="range" min="0" max="100" value="60"></label>
+<label>Mélange physique (%)<input id="waveMix" type="range" min="0" max="100" value="30"></label>
+</div></fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
