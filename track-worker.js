@@ -780,7 +780,7 @@ function singularityOversample(factor=2){
  const sum=down.reduce((s,v)=>s+v,0);for(let i=0;i<highTaps;i++)down[i]/=sum;
  const base=new Float64Array(taps*2),hi=new Float64Array(highTaps*2);
  let bp=0,hp=0;
- return {latency:2*radius,run(x){
+ return {latency:2*radius,headroom:1/Math.max(1,down.reduce((s,v)=>s+Math.abs(v),0)),run(x){
   base[bp]=base[bp+taps]=Number.isFinite(x)?x:0;
   let output=0;
   for(let p=0;p<factor;p++){
@@ -866,7 +866,7 @@ if(loop){
   a+=(loop.pcm[2*i]+(loop.pcm[2*k]-loop.pcm[2*i])*t)*amount;
   b+=(loop.pcm[2*i+1]+(loop.pcm[2*k+1]-loop.pcm[2*i+1])*t)*amount;}
 }
-if(stem){const idx=MIX_CHANNELS.indexOf(stem),x=idx<0?a:buses[idx].l,y=idx<0?b:buses[idx].r;l=x*.5*fade;r=y*.5*fade;}else if(mp){dcL+=(a-dcL)*hp;dcR+=(b-dcR)*hp;a-=dcL;b-=dcR;lpL+=(a-lpL)*lp;lpR+=(b-lpR)*lp;a=lpL;b=lpR;let peak=Math.max(Math.abs(a),Math.abs(b)),rate=peak>envMaster?Math.min(1,250/sr):Math.min(1,12/sr);envMaster+=(peak-envMaster)*rate;let target=envMaster>master.threshold?Math.pow(master.threshold/envMaster,1-1/master.ratio):1;masterGain+=(target-masterGain)*Math.min(1,(target<masterGain?180:15)/sr);const al=a*master.gain*masterGain/master.ceiling,br=b*master.gain*masterGain/master.ceiling;l=(osL?osL.run(al):Math.tanh(al))*master.ceiling*fade;r=(osR?osR.run(br):Math.tanh(br))*master.ceiling*fade}else{l=Math.tanh(a*1.25)*.90*fade;r=Math.tanh(b*1.25)*.90*fade;}L[j]=float?clamp(l,-1,1):Math.round(clamp(l,-1,1)*32767);R[j]=float?clamp(r,-1,1):Math.round(clamp(r,-1,1)*32767)}return [L,R]}
+if(stem){const idx=MIX_CHANNELS.indexOf(stem),x=idx<0?a:buses[idx].l,y=idx<0?b:buses[idx].r;l=x*.5*fade;r=y*.5*fade;}else if(mp){dcL+=(a-dcL)*hp;dcR+=(b-dcR)*hp;a-=dcL;b-=dcR;lpL+=(a-lpL)*lp;lpR+=(b-lpR)*lp;a=lpL;b=lpR;let peak=Math.max(Math.abs(a),Math.abs(b)),rate=peak>envMaster?Math.min(1,250/sr):Math.min(1,12/sr);envMaster+=(peak-envMaster)*rate;let target=envMaster>master.threshold?Math.pow(master.threshold/envMaster,1-1/master.ratio):1;masterGain+=(target-masterGain)*Math.min(1,(target<masterGain?180:15)/sr);const al=a*master.gain*masterGain/master.ceiling,br=b*master.gain*masterGain/master.ceiling;l=(osL?osL.run(al)*osL.headroom:Math.tanh(al))*master.ceiling*fade;r=(osR?osR.run(br)*osR.headroom:Math.tanh(br))*master.ceiling*fade}else{l=Math.tanh(a*1.25)*.90*fade;r=Math.tanh(b*1.25)*.90*fade;}L[j]=float?clamp(l,-1,1):Math.round(clamp(l,-1,1)*32767);R[j]=float?clamp(r,-1,1):Math.round(clamp(r,-1,1)*32767)}return [L,R]}
 return {q,total,block,theme:composition.theme,fam,identity,machineProfile,collectMidi(){if(!midiEvents)throw Error('MIDI capture disabled');while(step+1<q.bars*16){frame=Math.ceil(next);trigger()}return midiEvents}}}
 function header(n,sr,bits=16){const align=bits/8*2;const b=new ArrayBuffer(44),v=new DataView(b);const s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};s(0,'RIFF');v.setUint32(4,36+n*align,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*align,true);v.setUint16(32,align,true);v.setUint16(34,bits,true);s(36,'data');v.setUint32(40,n*align,true);return b}
 
