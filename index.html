@@ -78,6 +78,16 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Seed<input id="autoSeed" type="number" min="1" max="4294967295" step="1" value="1"></label>
 </div>
 <div class="row"><button id="newSeed" type="button">Nouvelle variation</button></div>
+<fieldset><legend>SINGULARITY · Granular</legend>
+<label><span>Activer la synthèse granulaire</span><select id="grainEnabled"><option value="off">Non</option><option value="on">Oui</option></select></label>
+<div class="grid">
+<label>Tessiture<select id="grainRegister"><option value="Deep">Profonde</option><option value="Wide" selected>Étendue</option><option value="Air">Aérienne</option></select></label>
+<label>Densité (grains/s)<input id="grainDensity" type="number" min="4" max="36" value="16" step="1"></label>
+<label>Durée des grains (ms)<input id="grainMs" type="number" min="30" max="180" value="90" step="1"></label>
+<label>Dispersion stéréo (%)<input id="grainSpread" type="range" min="0" max="100" value="65"></label>
+<label>Mélange granulaire (%)<input id="grainMix" type="range" min="0" max="100" value="35"></label>
+</div>
+<p class="hint">Grains superposés issus d’une source harmonique synthétique, avec enveloppes de Hann et transposition par octave. Le mode historique reste disponible.</p></fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
