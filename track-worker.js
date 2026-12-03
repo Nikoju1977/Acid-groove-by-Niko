@@ -762,7 +762,7 @@ function singularityClarity(sr,controls={}){
    for(let i=0;i<4;i++){a+=pL[i]*gains[i];b+=pR[i]*gains[i];c+=rL[i]*gains[i];d+=rR[i]*gains[i];}
    const mid=(a+b+c+d)*.5,side=(a-b+c-d)*.5;midEnergy+=slow*(mid*mid-midEnergy);sideEnergy+=slow*(side*side-sideEnergy);
    const monoGuard=clamp(Math.sqrt((midEnergy+.000001)/(sideEnergy+.000001))*1.15,.25,1);
-   const desired=Math.min(1+depth*.2,monoGuard)*(1-protect*transient*.18);stereoGain+=fast*(desired-stereoGain);this.sideGain=stereoGain;
+   const desired=(1-depth*(1-monoGuard))*(1-protect*transient*.18);stereoGain+=fast*(desired-stereoGain);this.sideGain=stereoGain;
    const pm=(a+b)*.5,ps=(a-b)*.5*stereoGain,rm=(c+d)*.5,rs=(c-d)*.5*stereoGain;
    const duck=1-protect*transient*.25;
    this.padL=pm+ps;this.padR=pm-ps;this.fxL=(rm+rs)*duck;this.fxR=(rm-rs)*duck;
