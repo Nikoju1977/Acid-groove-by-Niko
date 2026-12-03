@@ -230,3 +230,16 @@ test('bounded WAV import decodes signed PCM24 and rejects oversize or truncated 
  const result=evaluate(`(()=>{const b=new ArrayBuffer(50),v=new DataView(b);for(const [p,s] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i));v.setUint32(4,42,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,24000,true);v.setUint16(32,3,true);v.setUint16(34,24,true);v.setUint32(40,6,true);v.setUint8(46,128);v.setUint8(49,64);const a=readSingularityWav(b,1);let rejects=0;for(const [buf,max] of [[b,0],[b.slice(0,49),1]])try{readSingularityWav(buf,max)}catch{rejects++}return {left:a.left[0],right:a.right[1],rejects};})()`);
  assert.equal(result.left,-1);assert.equal(result.right,.5);assert.equal(result.rejects,2);
 });
+
+test('waveguide models create distinct deterministic damped responses',()=>{
+ const calc=(model,decay)=>{context.waveArgs={model,decay};return evaluate(`(()=>{const w=singularityWaveguide(12000,42,{...waveArgs,material:85,motion:0,mix:80});w.trigger(440,.8);let early=0,late=0,peak=0,side=0,hash=0;for(let i=0;i<24000;i++){w.run(1);if(!Number.isFinite(w.left)||!Number.isFinite(w.right))throw Error('invalid waveguide');const e=w.left*w.left+w.right*w.right;if(i<6000)early+=e;if(i>18000)late+=e;peak=Math.max(peak,Math.abs(w.left),Math.abs(w.right));side+=Math.abs(w.left-w.right);hash=(Math.imul(hash,31)+Math.round(w.left*1e7))|0;}return {early,late,peak,side,hash};})()`);};
+ const a=calc('String',60);assert(a.early>0&&a.late<a.early&&a.peak<=.5&&a.side>0);assert.deepEqual(a,calc('String',60));assert.notEqual(a.hash,calc('Metal',60).hash);assert.notEqual(a.hash,calc('Tube',60).hash);assert.notEqual(a.hash,calc('String',10).hash);
+});
+test('waveguide modifies lead signal while preserving isolated kick and bass',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,waveguide)=>{context.waveOpts={...base,stem,waveguide};return evaluate(`(()=>{const e=makeEngine(waveOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,model:'String',material:85,decay:60,motion:55,mix:80};
+ assert.equal(calc('lead',undefined),calc('lead',{enabled:false}));
+ assert.notEqual(calc('lead',undefined),calc('lead',enabled));
+ for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
+});
