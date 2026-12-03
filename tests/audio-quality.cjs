@@ -208,3 +208,25 @@ test('acoustic convolution changes FX stem without modifying kick or bass',()=>{
  assert.notEqual(calc('fx',undefined),calc('fx',enabled));
  for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
 });
+
+test('imported PCM assets resample and reject invalid size or NaN',()=>{
+ const info=evaluate(`(()=>{const a={rate:16000,left:Float32Array.from({length:16000},(_,i)=>.3*Math.sin(tau*440*i/16000)),right:new Float32Array(16000)};const b=singularityAsset(a,8000,2);return {n:b.left.length,energy:b.left.reduce((x,v)=>x+v*v,0),right:b.right.some(Boolean)};})()`);
+ assert.equal(info.n,8000);assert(info.energy>0);assert.equal(info.right,false);
+ assert.throws(()=>evaluate('singularityAsset({rate:8000,left:new Float32Array(16001),right:new Float32Array(16001)},8000,2)'));
+ assert.throws(()=>evaluate('singularityAsset({rate:8000,left:new Float32Array([NaN]),right:new Float32Array([0])},8000,2)'));
+});
+test('sample grains preserve source identity and generate reproducible stereo PCM',()=>{
+ const calc=(freq,pitch)=>{context.sampleArgs={freq,pitch};return evaluate(`(()=>{const n=8000,a={rate:8000,left:Float32Array.from({length:n},(_,i)=>.5*Math.sin(tau*sampleArgs.freq*i/8000)),right:Float32Array.from({length:n},(_,i)=>.4*Math.cos(tau*sampleArgs.freq*i/8000))};const g=singularitySampleGrains(8000,42,{asset:a,pitch:sampleArgs.pitch,mix:80,density:24,ms:120,spread:80});let energy=0,side=0,hash=0;for(let i=0;i<16000;i++){g.run(.15);if(!Number.isFinite(g.left)||!Number.isFinite(g.right))throw Error('invalid grain');energy+=g.left*g.left+g.right*g.right;side+=Math.abs(g.left-g.right);hash=(Math.imul(hash,31)+Math.round(g.left*1e7))|0;}return {energy,side,hash};})()`);};
+ const a=calc(440,0);assert(a.energy>0&&a.side>0);assert.deepEqual(a,calc(440,0));assert.notEqual(a.hash,calc(660,0).hash);assert.notEqual(a.hash,calc(440,12).hash);
+});
+test('imported convolution uses real left/right impulse positions',()=>{
+ const a=evaluate(`(()=>{const asset={rate:8000,left:new Float32Array(800),right:new Float32Array(800)};asset.left[20]=1;asset.right[400]=1;const c=singularityConvolver(8000,42,{room:'Imported',asset,width:100,damping:0,predelay:0,mix:100});let firstL=-1,firstR=-1;for(let i=0;i<2400;i++){c.run(i===0?.5:0);if(firstL<0&&Math.abs(c.left)>1e-6)firstL=i;if(firstR<0&&Math.abs(c.right)>1e-6)firstR=i;}return {firstL,firstR};})()`);
+ assert.equal(a.firstL,532);assert.equal(a.firstR,912);
+});
+test('bounded WAV import decodes signed PCM24 and rejects oversize or truncated input',()=>{
+ const ui=fs.readFileSync(path.join(root,'track-ui.js'),'utf8');
+ const code=ui.slice(ui.indexOf('function readSingularityWav('),ui.indexOf('for(const [id,max]'));
+ vm.runInContext(code,context);
+ const result=evaluate(`(()=>{const b=new ArrayBuffer(50),v=new DataView(b);for(const [p,s] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i));v.setUint32(4,42,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,24000,true);v.setUint16(32,3,true);v.setUint16(34,24,true);v.setUint32(40,6,true);v.setUint8(46,128);v.setUint8(49,64);const a=readSingularityWav(b,1);let rejects=0;for(const [buf,max] of [[b,0],[b.slice(0,49),1]])try{readSingularityWav(buf,max)}catch{rejects++}return {left:a.left[0],right:a.right[1],rejects};})()`);
+ assert.equal(result.left,-1);assert.equal(result.right,.5);assert.equal(result.rejects,2);
+});
