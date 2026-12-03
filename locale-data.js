@@ -360,4 +360,12 @@ Gel hybride|Hybrid freeze|Congelación híbrida|Hybrid-Freeze
 Brillance spectrale (%)|Spectral brightness (%)|Brillo espectral (%)|Spektrale Helligkeit (%)
 Durée du gel (s)|Freeze duration (s)|Duración de congelación (s)|Freeze-Dauer (s)
 Mélange spectral (%)|Spectral mix (%)|Mezcla espectral (%)|Spektral-Mix (%)
+SINGULARITY · Acoustic Space|SINGULARITY · Acoustic Space|SINGULARITY · Espacio acústico|SINGULARITY · Akustikraum
+Espace convolutionnel|Convolution space|Espacio de convolución|Faltungsraum
+Cathédrale|Cathedral|Catedral|Kathedrale
+Taille de la salle (%)|Room size (%)|Tamaño de sala (%)|Raumgröße (%)
+Amortissement (%)|Damping (%)|Amortiguación (%)|Dämpfung (%)
+Largeur acoustique (%)|Acoustic width (%)|Anchura acústica (%)|Akustische Breite (%)
+Pré-délai (ms)|Pre-delay (ms)|Retardo previo (ms)|Vorverzögerung (ms)
+Mélange convolution (%)|Convolution mix (%)|Mezcla de convolución (%)|Faltungsmischung (%)
 `;
