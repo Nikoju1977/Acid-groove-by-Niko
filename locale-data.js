@@ -419,4 +419,16 @@ Protection des transitoires (%)|Transient protection (%)|Protección de transito
 SINGULARITY · Ultra Fidelity|SINGULARITY · Ultra Fidelity|SINGULARITY · Ultra Fidelidad|SINGULARITY · Ultra Fidelity
 Suréchantillonnage du master|Master oversampling|Sobremuestreo del máster|Master-Oversampling
 Réduction de l’aliasing de la saturation finale. Le mode 4× augmente le temps de calcul.|Reduces aliasing from final saturation. The 4× mode increases processing time.|Reduce el aliasing de la saturación final. El modo 4× aumenta el tiempo de cálculo.|Reduziert Aliasing der finalen Sättigung. Der 4×-Modus erhöht die Rechenzeit.
+SINGULARITY · Elite Sound Genetics|SINGULARITY · Elite Sound Genetics|SINGULARITY · Genética sonora Elite|SINGULARITY · Elite-Klanggenetik
+Évolution des instruments|Instrument evolution|Evolución de instrumentos|Instrumentenentwicklung
+12 candidats|12 candidates|12 candidatos|12 Kandidaten
+24 candidats|24 candidates|24 candidatos|24 Kandidaten
+48 candidats|48 candidates|48 candidatos|48 Kandidaten
+Caractère sonore|Sound character|Carácter sonoro|Klangcharakter
+Enveloppe sonore|Sound envelope|Envolvente sonora|Klanghüllkurve
+Percussive|Percussive|Percusiva|Perkussiv
+Évolutive|Evolving|Evolutiva|Entwickelnd
+Persistante|Sustained|Sostenida|Anhaltend
+Mélange Elite (%)|Elite mix (%)|Mezcla Elite (%)|Elite-Mix (%)
+Recherche locale reproductible sur des signaux courts. La sélection technique ne remplace pas l’écoute.|Reproducible local search on short signals. Technical selection does not replace listening.|Búsqueda local reproducible con señales cortas. La selección técnica no sustituye la escucha.|Reproduzierbare lokale Suche mit kurzen Signalen. Technische Auswahl ersetzt kein Hören.
 `;
