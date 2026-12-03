@@ -14,7 +14,7 @@ import threading
 import wave
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote
-from engine import ace15_adapter
+from engine import ace15_adapter, acoustic_lab
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 180 * 1024 * 1024
@@ -102,19 +102,20 @@ def valid_lineage(token, digest):
     return bool(record and record[0]>=time.monotonic() and record[1]==digest)
 
 def normalize(source, destination, ffmpeg):
-    subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-y", "-i", str(source),
-                    "-af", "loudnorm=I=-12:TP=-1.5:LRA=9", "-ar", "48000",
-                    "-ac", "2", "-c:a", "pcm_s24le", str(destination)],
-                   check=True, timeout=600)
+    report = acoustic_lab.master(source, destination, profile="club", ffmpeg=ffmpeg)
+    if not report["passed"]:
+        raise ValueError("Acoustic acceptance failed: " + "; ".join(report["reasons"]))
+    return report
 
 def process_stage2(source, folder, args, caption, bpm):
     original=wav_info(source)
     raw=folder/"ace15.wav"
     ace15_adapter.cover(source,raw,caption,bpm,original["seconds"])
     final=folder/"final.wav"
-    normalize(raw,final,args.ffmpeg)
+    acoustic = normalize(raw,final,args.ffmpeg)
     result=wav_info(final)
     validate_pair(original,result)
+    result.update({k: acoustic['candidate'][k] for k in ('lufs_i', 'true_peak_dbtp', 'lra_lu')})
     return final, original, result
 
 def resolve_cpp_model(name, folder):
@@ -147,12 +148,10 @@ def process(source, folder, args, caption, bpm):
         raise ValueError("Expected exactly one ACE-Step WAV")
     final = folder / "final.wav"
     # Conservative final pass: loudness normalization and true-peak target.
-    subprocess.run([args.ffmpeg, "-nostdin", "-v", "error", "-y", "-i", str(candidates[0]),
-                    "-af", "loudnorm=I=-12:TP=-1.5:LRA=9", "-ar", "48000",
-                    "-ac", "2", "-c:a", "pcm_s24le", str(final)],
-                   check=True, timeout=600)
+    acoustic = normalize(candidates[0], final, args.ffmpeg)
     result = wav_info(final)
     validate_pair(original, result)
+    result.update({k: acoustic['candidate'][k] for k in ('lufs_i', 'true_peak_dbtp', 'lra_lu')})
     return final, original, result
 
 class Handler(SimpleHTTPRequestHandler):
