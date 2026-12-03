@@ -162,3 +162,17 @@ test('Granular rendering is opt-in, changes lead PCM and preserves kick PCM',()=
  const a=calc('lead',enabled);assert(a.peak>0&&a.peak<=1);assert.notEqual(a.hash,calc('lead',undefined).hash);
  assert.deepEqual(calc('kick',undefined),calc('kick',enabled));
 });
+
+test('Singularity additive-modal morph is seeded, bounded and timbre-dependent',()=>{
+ const calc=(material,richness)=>{context.morphArgs={material,richness};return evaluate(`(()=>{const m=singularityMorph(12000,42,{...morphArgs,motion:85,mix:80});let energy=0,side=0,peak=0,hash=0;for(let i=0;i<24000;i++){m.run(i<12000?440:660,(i%3000)<1800?.15:0);if(!Number.isFinite(m.left)||!Number.isFinite(m.right))throw Error('nonfinite morph');energy+=m.left*m.left+m.right*m.right;side+=Math.abs(m.left-m.right);peak=Math.max(peak,Math.abs(m.left),Math.abs(m.right));hash=(Math.imul(hash,31)+Math.round(m.left*1e7))|0;}return {energy,side,peak,hash};})()`);};
+ const a=calc(0,20),b=calc(0,90),c=calc(100,90);
+ assert.deepEqual(a,calc(0,20));assert(a.energy>0&&c.energy>0&&c.side>0&&c.peak<1);assert.notEqual(a.hash,b.hash);assert.notEqual(b.hash,c.hash);
+});
+test('hybrid morph changes melodic PCM without changing kick stem',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,morph)=>{context.morphOpts={...base,stem,morph};return evaluate(`(()=>{const e=makeEngine(morphOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,richness:85,material:65,motion:85,mix:80};
+ assert.equal(calc('lead',undefined),calc('lead',{enabled:false}));
+ assert.notEqual(calc('lead',undefined),calc('lead',enabled));
+ assert.equal(calc('kick',undefined),calc('kick',enabled));
+});
