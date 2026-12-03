@@ -351,4 +351,13 @@ Richesse harmonique (%)|Harmonic richness (%)|Riqueza armónica (%)|Obertonreich
 Résonance modale (%)|Modal resonance (%)|Resonancia modal (%)|Modalresonanz (%)
 Mouvement organique (%)|Organic movement (%)|Movimiento orgánico (%)|Organische Bewegung (%)
 Mélange morphing (%)|Morph mix (%)|Mezcla morphing (%)|Morph-Mix (%)
+SINGULARITY · Spectral & Freeze|SINGULARITY · Spectral & Freeze|SINGULARITY · Spectral & Freeze|SINGULARITY · Spektral & Freeze
+Traitement spectral|Spectral processing|Procesamiento espectral|Spektralverarbeitung
+Spectral FFT|Spectral FFT|FFT espectral|Spektral-FFT
+Gel spectral|Spectral freeze|Congelación espectral|Spektrales Freeze
+Gel granulaire|Granular freeze|Congelación granular|Granulares Freeze
+Gel hybride|Hybrid freeze|Congelación híbrida|Hybrid-Freeze
+Brillance spectrale (%)|Spectral brightness (%)|Brillo espectral (%)|Spektrale Helligkeit (%)
+Durée du gel (s)|Freeze duration (s)|Duración de congelación (s)|Freeze-Dauer (s)
+Mélange spectral (%)|Spectral mix (%)|Mezcla espectral (%)|Spektral-Mix (%)
 `;
