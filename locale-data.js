@@ -334,4 +334,15 @@ Encodage MP3|Encoding MP3|Codificando MP3|MP3 wird codiert
 Préécoute avant validation|Preparing the approval preview|Preparando la preescucha para validar|Freigabevorschau wird vorbereitet
 Préécoute timeline originale|Preparing original timeline preview|Preparando la preescucha original|Vorschau der Original-Timeline wird vorbereitet
 Analyse spectrale des 7 bus|Analyzing the spectrum of all 7 buses|Analizando el espectro de los 7 buses|Spektralanalyse der 7 Busse
+SINGULARITY · Granular|SINGULARITY · Granular|SINGULARITY · Granular|SINGULARITY · Granular
+Activer la synthèse granulaire|Enable granular synthesis|Activar síntesis granular|Granularsynthese aktivieren
+Tessiture|Register|Tesitura|Tonumfang
+Profonde|Deep|Profunda|Tief
+Étendue|Wide|Amplia|Breit
+Aérienne|Airy|Aérea|Luftig
+Densité (grains/s)|Density (grains/s)|Densidad (granos/s)|Dichte (Grains/s)
+Durée des grains (ms)|Grain duration (ms)|Duración de grano (ms)|Grain-Dauer (ms)
+Dispersion stéréo (%)|Stereo spread (%)|Dispersión estéreo (%)|Stereobreite (%)
+Mélange granulaire (%)|Granular mix (%)|Mezcla granular (%)|Granular-Mix (%)
+Grains superposés issus d’une source harmonique synthétique, avec enveloppes de Hann et transposition par octave. Le mode historique reste disponible.|Overlapping grains from a synthetic harmonic source with Hann envelopes and octave transposition. The legacy mode remains available.|Granos superpuestos de una fuente armónica sintética con ventanas Hann y transposición por octavas. El modo anterior sigue disponible.|Überlappende Grains aus einer synthetischen harmonischen Quelle mit Hann-Fenstern und Oktavtransposition. Der bisherige Modus bleibt verfügbar.
 `;
