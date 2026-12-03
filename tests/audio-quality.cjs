@@ -268,3 +268,42 @@ test('oversampling is optional and keeps isolated stems unchanged',()=>{
  const calc=(stem,factor)=>{context.fidelityOpts={...base,stem,fidelity:{factor}};return evaluate(`(()=>{const e=makeEngine(fidelityOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j])||Math.abs(l[j])>1||Math.abs(r[j])>1)throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return {hash,total:e.total};})()`);};
  const a=calc(null,1),b=calc(null,2);assert.equal(a.total,b.total);assert.notEqual(a.hash,b.hash);assert.deepEqual(calc('kick',1),calc('kick',4));assert.deepEqual(calc('bass',1),calc('bass',4));
 });
+
+test('recorded percussion routes by style, changes the audible drum stem, and leaves kicks unchanged',()=>{
+ context.atob=atob;
+ for(const id of ['conga','shaker','snare','clave']){
+  const name='recorded-'+id+'.js';vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context,{filename:name});
+ }
+ const data=context.NikoRecordedDrumData;
+ for(const id of ['conga','shaker','snare','clave']){
+  context.id=id;
+  const hits=evaluate('Array.from({length:2},(_,v)=>recordedHit([id,.25],44100,v))');
+  assert(hits.every(x=>x.length>2000&&x.every(Number.isFinite)&&x.some(s=>Math.abs(s)>.03)),id);
+  assert.notDeepEqual(hits[0],hits[1],id);
+ }
+ for(const [style,expected] of [
+  ['Afro House',{hat:'shaker',perc:'conga'}],['Tribal Techno',{hat:'shaker',perc:'clave'}],
+  ['Atmospheric Jungle',{hat:'shaker',snare:'snare'}],['UK Garage',{snare:'snare',perc:'clave'}],
+  ['Psytrance',null],['Hard Techno',null]
+ ]){
+  context.style=style;
+  const kit=evaluate('JSON.stringify(recordedKit(style)&&Object.fromEntries(Object.entries(recordedKit(style)).map(([k,v])=>[k,v[0]])))');
+  assert.deepEqual(JSON.parse(kit),expected,style);
+  context.opts={...opts,style,bpm:undefined,soundBank:'Machines par style',masterpiece:true};
+  const pcm=()=>{
+   const q=evaluate('plan(opts)');
+   context.opts={...context.opts,bpm:q.bpm};
+   return evaluate("(()=>{const a=makeEngine({...opts,stem:'drums'},12000),b=makeEngine({...opts,stem:'kick'},12000);return [a.block(48000,true)[0],b.block(48000,true)[0]]})()");
+  };
+  const enabled=pcm();
+  try{
+   context.NikoRecordedDrumData=null;
+   const modeled=pcm();
+   assert.deepEqual(enabled[1],modeled[1],style+' kick');
+   if(expected){
+    const rms=Math.sqrt(enabled[0].reduce((s,x,i)=>s+(x-modeled[0][i])**2,0)/enabled[0].length);
+    assert(rms>.001,style+' audible difference RMS '+rms);
+   }else assert.deepEqual(enabled[0],modeled[0],style+' unaffected');
+  }finally{context.NikoRecordedDrumData=data;}
+ }
+});

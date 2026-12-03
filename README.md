@@ -1,5 +1,11 @@
 # ACID GROOVE by NIKO
 
+## Prises acoustiques par style
+
+En **Machines par style**, Afro House / Organic House associent congas et shaker enregistrés, Tribal House / Tribal Techno ajoutent claves et shaker, Jungle / Breakbeat / Big Beat / Liquid DnB utilisent une caisse claire et un shaker enregistrés, et UK Garage / Garage House associent caisse claire et claves. Deux prises par instrument, lues à partir de PCM local. La grosse caisse et la basse restent synthétisées et les banques manuelles restent intactes. Il ne s'agit pas de breaks issus de morceaux commerciaux. Sans les fichiers de prises, le générateur reprend la percussion modélisée. Sources CC0 et transformations dans [les crédits](THIRD_PARTY_NOTICES.md).
+
+
+
 **Générateur de musique électronique et export WAV/MP3.** Les morceaux sont composés et synthétisés dans le navigateur, sans compte ni serveur de génération.
 
 [Ouvrir ACID GROOVE](https://nikoju1977.github.io/Acid-groove-by-Niko/) · [Contrôles GitHub](https://github.com/Nikoju1977/Acid-groove-by-Niko/actions)

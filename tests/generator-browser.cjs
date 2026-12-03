@@ -78,6 +78,9 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
       assert(file.subarray(44, 44 + file.readUInt32LE(40)).some(x=>x!==0));
       assert.match(file.subarray(44 + file.readUInt32LE(40)).toString('ascii'), /INFOIART....Niko Studio Design/);
     }
+    await page.locator('#autoStyle').selectOption('Afro House');
+    await page.locator('#soundBank').selectOption('Machines par style');
+    await page.getByText('Prises studio : shaker et congas.',{exact:true}).waitFor();
     await page.locator('#exportFormat').selectOption('wav24');
     await start();
     assert(await page.locator('#previewAudio').evaluate(audio=>audio.paused && audio.currentTime===0));

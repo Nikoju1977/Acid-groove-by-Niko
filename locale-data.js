@@ -159,6 +159,10 @@ Génération|Rendering|Generación|Rendering
 Analyse du mix|Analyzing the mix|Analizando la mezcla|Mix wird analysiert
 Choisis tes réglages puis appuie sur Préécouter.|Choose your settings, then press Preview.|Elige los ajustes y pulsa Preescuchar.|Wähle deine Einstellungen und drücke dann Vorhören.
 Réglages mis à jour. Lance une nouvelle préécoute.|Settings updated. Start a new preview.|Ajustes actualizados. Inicia otra preescucha.|Einstellungen aktualisiert. Starte eine neue Vorschau.
+Prises studio : shaker et congas.|Studio recordings: shaker and congas.|Tomas de estudio: shaker y congas.|Studioaufnahmen: Shaker und Congas.
+Prises studio : shaker et claves.|Studio recordings: shaker and claves.|Tomas de estudio: shaker y claves.|Studioaufnahmen: Shaker und Claves.
+Prises studio : shaker et caisse claire.|Studio recordings: shaker and snare.|Tomas de estudio: shaker y caja.|Studioaufnahmen: Shaker und Snare.
+Prises studio : caisse claire et claves.|Studio recordings: snare and claves.|Tomas de estudio: caja y claves.|Studioaufnahmen: Snare und Claves.
 Valider et générer sans attendre|Approve and render now|Aprobar y generar sin esperar|Bestätigen und jetzt rendern
 Extrait prêt. Écoute-le ou valide sans attendre.|Preview ready. Play it or approve and render now.|Muestra lista. Escúchala o aprueba y genera sin esperar.|Vorschau bereit. Anhören oder bestätigen und jetzt rendern.
 Compare A et B. En B, écoute l’extrait ou valide sans attendre.|Compare A and B. In B, listen or approve and render now.|Compara A y B. En B, escucha o aprueba y genera sin esperar.|Vergleiche A und B. Höre B an oder bestätige und rendere jetzt.
