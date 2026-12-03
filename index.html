@@ -78,6 +78,67 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Seed<input id="autoSeed" type="number" min="1" max="4294967295" step="1" value="1"></label>
 </div>
 <div class="row"><button id="newSeed" type="button">Nouvelle variation</button></div>
+<fieldset><legend>SINGULARITY · Granular</legend>
+<label><span>Activer la synthèse granulaire</span><select id="grainEnabled"><option value="off">Non</option><option value="on">Oui</option></select></label>
+<div class="grid">
+<label>Tessiture<select id="grainRegister"><option value="Deep">Profonde</option><option value="Wide" selected>Étendue</option><option value="Air">Aérienne</option></select></label>
+<label>Densité (grains/s)<input id="grainDensity" type="number" min="4" max="36" value="16" step="1"></label>
+<label>Durée des grains (ms)<input id="grainMs" type="number" min="30" max="180" value="90" step="1"></label>
+<label>Dispersion stéréo (%)<input id="grainSpread" type="range" min="0" max="100" value="65"></label>
+<label>Mélange granulaire (%)<input id="grainMix" type="range" min="0" max="100" value="35"></label>
+</div>
+<p class="hint">Grains superposés issus d’une source harmonique synthétique, avec enveloppes de Hann et transposition par octave. Le mode historique reste disponible.</p></fieldset>
+<fieldset><legend>SINGULARITY · Morph</legend>
+<label>Activer le morphing sonore<select id="morphEnabled"><option value="off">Non</option><option value="on">Oui</option></select></label>
+<div class="grid">
+<label>Richesse harmonique (%)<input id="morphRichness" type="range" min="0" max="100" value="85"></label>
+<label>Résonance modale (%)<input id="morphMaterial" type="range" min="0" max="100" value="50"></label>
+<label>Mouvement organique (%)<input id="morphMotion" type="range" min="0" max="100" value="85"></label>
+<label>Mélange morphing (%)<input id="morphMix" type="range" min="0" max="100" value="30"></label>
+</div></fieldset>
+<fieldset><legend>SINGULARITY · Spectral &amp; Freeze</legend>
+<label>Traitement spectral<select id="spectralMode"><option value="off">Désactivé</option><option value="Spectral">Spectral FFT</option><option value="Spectral Freeze">Gel spectral</option><option value="Granular Freeze">Gel granulaire</option><option value="Hybrid Freeze">Gel hybride</option></select></label>
+<div class="grid">
+<label>Brillance spectrale (%)<input id="spectralBrightness" type="range" min="0" max="100" value="60"></label>
+<label>Durée du gel (s)<input id="spectralHold" type="number" min="1" max="8" value="2" step="1"></label>
+<label>Mélange spectral (%)<input id="spectralMix" type="range" min="0" max="100" value="30"></label>
+</div></fieldset>
+<fieldset><legend>SINGULARITY · Acoustic Space</legend>
+<label>Espace convolutionnel<select id="convRoom"><option value="off">Désactivé</option><option value="Studio">Studio</option><option value="Warehouse">Warehouse</option><option value="Hall">Hall</option><option value="Cathedral">Cathédrale</option><option value="Imported">Réponse impulsionnelle personnelle</option></select></label>
+<div class="grid">
+<label>Taille de la salle (%)<input id="convSize" type="range" min="0" max="100" value="60"></label>
+<label>Amortissement (%)<input id="convDamping" type="range" min="0" max="100" value="60"></label>
+<label>Largeur acoustique (%)<input id="convWidth" type="range" min="0" max="100" value="70"></label>
+<label>Pré-délai (ms)<input id="convDelay" type="number" min="0" max="80" step="1" value="20"></label>
+<label>Mélange convolution (%)<input id="convMix" type="range" min="0" max="100" value="30"></label>
+</div><label>Importer une réponse WAV (2 s max.)<input type="file" id="convAsset" accept=".wav,audio/wav"></label><p class="hint" id="convAssetStatus" role="status"></p></fieldset>
+<fieldset><legend>SINGULARITY · Sample Grains</legend>
+<label>Importer un sample WAV (10 s max.)<input type="file" id="sampleAsset" accept=".wav,audio/wav"></label>
+<p class="hint" id="sampleAssetStatus" role="status"></p>
+<label>Granulation du sample<select id="sampleEnabled"><option value="off">Désactivé</option><option value="on">Activé</option></select></label>
+<div class="grid">
+<label>Transposition (demi-tons)<input id="samplePitch" type="number" min="-12" max="12" value="0" step="1"></label>
+<label>Mélange du sample (%)<input id="sampleMix" type="range" min="0" max="100" value="35"></label>
+</div><p class="hint">Les grains utilisent la densité, la durée et la dispersion du moteur granulaire. Les fichiers restent dans le navigateur.</p></fieldset>
+<fieldset><legend>SINGULARITY · Physical Waveguide</legend>
+<label>Modèle physique<select id="waveModel"><option value="off">Désactivé</option><option value="String">Corde pincée</option><option value="Metal">Métal résonant</option><option value="Tube">Tube acoustique</option></select></label>
+<div class="grid">
+<label>Brillance du matériau (%)<input id="waveMaterial" type="range" min="0" max="100" value="55"></label>
+<label>Vibration organique (%)<input id="waveMotion" type="range" min="0" max="100" value="55"></label>
+<label>Persistance (%)<input id="waveDecay" type="range" min="0" max="100" value="60"></label>
+<label>Mélange physique (%)<input id="waveMix" type="range" min="0" max="100" value="30"></label>
+</div></fieldset>
+<fieldset><legend>SINGULARITY · Perceptual Clarity</legend>
+<label>Clarté perceptive<select id="clarityEnabled"><option value="off">Désactivé</option><option value="on">Activé</option></select></label>
+<div class="grid">
+<label>Séparation fréquentielle (%)<input id="claritySeparation" type="range" min="0" max="100" value="65"></label>
+<label>Profondeur stéréo (%)<input id="clarityDepth" type="range" min="0" max="100" value="55"></label>
+<label>Protection des transitoires (%)<input id="clarityTransients" type="range" min="0" max="100" value="80"></label>
+</div></fieldset>
+<fieldset><legend>SINGULARITY · Ultra Fidelity</legend>
+<label>Suréchantillonnage du master<select id="fidelityFactor"><option value="1">Standard</option><option value="2">Studio 2×</option><option value="4">Ultra 4×</option></select></label>
+<p class="hint">Réduction de l’aliasing de la saturation finale. Le mode 4× augmente le temps de calcul.</p>
+</fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>

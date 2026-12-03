@@ -148,3 +148,123 @@ test('export public : plafond de 600 s et durée exacte même à BPM impair',()=
   }
  }
 });
+
+test('Singularity grain pool is deterministic, stereo, bounded and non-silent',()=>{
+ const calc=(register,seed)=>{context.grainArgs={register,seed};return evaluate(`(()=>{const g=singularityGranular(12000,grainArgs.seed,{register:grainArgs.register,density:30,ms:150,spread:90,mix:80});let energy=0,side=0,peak=0,hash=0;for(let i=0;i<24000;i++){g.run(440,.15);if(!Number.isFinite(g.left)||!Number.isFinite(g.right))throw Error('nonfinite grain');energy+=g.left*g.left+g.right*g.right;side+=Math.abs(g.left-g.right);peak=Math.max(peak,Math.abs(g.left),Math.abs(g.right));hash=(Math.imul(hash,31)+Math.round(g.left*1e7))|0;}return {energy,side,peak,hash};})()`);};
+ const a=calc('Wide',42),b=calc('Wide',42),c=calc('Air',42),d=calc('Deep',42);
+ assert.deepEqual(a,b);assert(a.energy>0&&a.side>0&&a.peak<1);assert.notEqual(a.hash,c.hash);assert.notEqual(a.hash,d.hash);assert.notEqual(a.hash,calc('Wide',43).hash);
+});
+test('Granular rendering is opt-in, changes lead PCM and preserves kick PCM',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,granular)=>{context.grainOpts={...base,stem,granular};return evaluate(`(()=>{const e=makeEngine(grainOpts,8000);let hash=0,peak=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');peak=Math.max(peak,Math.abs(l[j]),Math.abs(r[j]));hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return {hash,peak};})()`);};
+ const enabled={enabled:true,register:'Wide',density:24,ms:120,spread:90,mix:80};
+ assert.deepEqual(calc('lead',undefined),calc('lead',{enabled:false}));
+ const a=calc('lead',enabled);assert(a.peak>0&&a.peak<=1);assert.notEqual(a.hash,calc('lead',undefined).hash);
+ assert.deepEqual(calc('kick',undefined),calc('kick',enabled));
+});
+
+test('Singularity additive-modal morph is seeded, bounded and timbre-dependent',()=>{
+ const calc=(material,richness)=>{context.morphArgs={material,richness};return evaluate(`(()=>{const m=singularityMorph(12000,42,{...morphArgs,motion:85,mix:80});let energy=0,side=0,peak=0,hash=0;for(let i=0;i<24000;i++){m.run(i<12000?440:660,(i%3000)<1800?.15:0);if(!Number.isFinite(m.left)||!Number.isFinite(m.right))throw Error('nonfinite morph');energy+=m.left*m.left+m.right*m.right;side+=Math.abs(m.left-m.right);peak=Math.max(peak,Math.abs(m.left),Math.abs(m.right));hash=(Math.imul(hash,31)+Math.round(m.left*1e7))|0;}return {energy,side,peak,hash};})()`);};
+ const a=calc(0,20),b=calc(0,90),c=calc(100,90);
+ assert.deepEqual(a,calc(0,20));assert(a.energy>0&&c.energy>0&&c.side>0&&c.peak<1);assert.notEqual(a.hash,b.hash);assert.notEqual(b.hash,c.hash);
+});
+test('hybrid morph changes melodic PCM without changing kick stem',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,morph)=>{context.morphOpts={...base,stem,morph};return evaluate(`(()=>{const e=makeEngine(morphOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,richness:85,material:65,motion:85,mix:80};
+ assert.equal(calc('lead',undefined),calc('lead',{enabled:false}));
+ assert.notEqual(calc('lead',undefined),calc('lead',enabled));
+ assert.equal(calc('kick',undefined),calc('kick',enabled));
+});
+
+test('Singularity FFT round trip reconstructs real and complex signals',()=>{
+ const err=evaluate(`(()=>{const n=1024,a=Float64Array.from({length:n},(_,i)=>Math.sin(i*.27)+.2*Math.cos(i*.73)),b=Float64Array.from({length:n},(_,i)=>.1*Math.sin(i*.16)),x=a.slice(),y=b.slice();singularityFFT(a,b);singularityFFT(a,b,true);let e=0;for(let i=0;i<n;i++)e=Math.max(e,Math.abs(a[i]-x[i]),Math.abs(b[i]-y[i]));return e;})()`);
+ assert(err<1e-10);
+});
+test('Spectral and granular freeze produce finite deterministic tails from captured PCM',()=>{
+ const calc=mode=>{context.freezeMode=mode;return evaluate(`(()=>{const f=singularityFreeze(8000,42,{mode:freezeMode,hold:2,mix:80,brightness:70});let tail=0,peak=0,hash=0,side=0;for(let i=0;i<16000;i++){f.run(i<4000?.12*Math.sin(tau*440*i/8000):0);if(!Number.isFinite(f.left)||!Number.isFinite(f.right))throw Error('invalid freeze PCM');peak=Math.max(peak,Math.abs(f.left),Math.abs(f.right));if(i>6000)tail+=f.left*f.left+f.right*f.right;side+=Math.abs(f.left-f.right);hash=(Math.imul(hash,31)+Math.round(f.left*1e7))|0;}return {tail,peak,hash,side};})()`);};
+ const live=calc('Spectral');assert(live.peak>0&&live.tail<1e-8);
+ for(const mode of ['Spectral Freeze','Granular Freeze','Hybrid Freeze']){const a=calc(mode);assert(a.tail>1e-5&&a.peak<=.5);assert.deepEqual(a,calc(mode));assert.notEqual(a.hash,live.hash);}
+ assert(calc('Granular Freeze').side>0);
+});
+test('Spectral hybrid mode changes lead PCM but not isolated kick',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,spectral)=>{context.freezeOpts={...base,stem,spectral};return evaluate(`(()=>{const e=makeEngine(freezeOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,mode:'Hybrid Freeze',hold:2,mix:80,brightness:75};
+ assert.equal(calc('lead',undefined),calc('lead',{enabled:false}));
+ assert.notEqual(calc('lead',undefined),calc('lead',enabled));
+ assert.equal(calc('kick',undefined),calc('kick',enabled));
+});
+
+test('partitioned convolution impulse produces deterministic delayed stereo tail',()=>{
+ const calc=(room,width)=>{context.convArgs={room,width};return evaluate(`(()=>{const v=singularityConvolver(8000,42,{...convArgs,size:60,damping:60,predelay:20,mix:80});let early=0,tail=0,side=0,peak=0,hash=0;for(let i=0;i<24000;i++){v.run(i===0?.5:0);if(!Number.isFinite(v.left)||!Number.isFinite(v.right))throw Error('nonfinite convolution');if(i<512)early+=Math.abs(v.left)+Math.abs(v.right);if(i>1200)tail+=v.left*v.left+v.right*v.right;side+=Math.abs(v.left-v.right);peak=Math.max(peak,Math.abs(v.left),Math.abs(v.right));hash=(Math.imul(hash,31)+Math.round(v.left*1e7))|0;}return {early,tail,side,peak,hash};})()`);};
+ const a=calc('Warehouse',70);assert.equal(a.early,0);assert(a.tail>0&&a.side>0&&a.peak<=.6);assert.deepEqual(a,calc('Warehouse',70));assert.notEqual(a.hash,calc('Hall',70).hash);assert.equal(calc('Warehouse',0).side,0);
+});
+test('acoustic convolution changes FX stem without modifying kick or bass',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,convolution)=>{context.convOpts={...base,stem,convolution};return evaluate(`(()=>{const e=makeEngine(convOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,room:'Studio',size:50,mix:80,width:80};
+ assert.equal(calc('fx',undefined),calc('fx',{enabled:false}));
+ assert.notEqual(calc('fx',undefined),calc('fx',enabled));
+ for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
+});
+
+test('imported PCM assets resample and reject invalid size or NaN',()=>{
+ const info=evaluate(`(()=>{const a={rate:16000,left:Float32Array.from({length:16000},(_,i)=>.3*Math.sin(tau*440*i/16000)),right:new Float32Array(16000)};const b=singularityAsset(a,8000,2);return {n:b.left.length,energy:b.left.reduce((x,v)=>x+v*v,0),right:b.right.some(Boolean)};})()`);
+ assert.equal(info.n,8000);assert(info.energy>0);assert.equal(info.right,false);
+ assert.throws(()=>evaluate('singularityAsset({rate:8000,left:new Float32Array(16001),right:new Float32Array(16001)},8000,2)'));
+ assert.throws(()=>evaluate('singularityAsset({rate:8000,left:new Float32Array([NaN]),right:new Float32Array([0])},8000,2)'));
+});
+test('sample grains preserve source identity and generate reproducible stereo PCM',()=>{
+ const calc=(freq,pitch)=>{context.sampleArgs={freq,pitch};return evaluate(`(()=>{const n=8000,a={rate:8000,left:Float32Array.from({length:n},(_,i)=>.5*Math.sin(tau*sampleArgs.freq*i/8000)),right:Float32Array.from({length:n},(_,i)=>.4*Math.cos(tau*sampleArgs.freq*i/8000))};const g=singularitySampleGrains(8000,42,{asset:a,pitch:sampleArgs.pitch,mix:80,density:24,ms:120,spread:80});let energy=0,side=0,hash=0;for(let i=0;i<16000;i++){g.run(.15);if(!Number.isFinite(g.left)||!Number.isFinite(g.right))throw Error('invalid grain');energy+=g.left*g.left+g.right*g.right;side+=Math.abs(g.left-g.right);hash=(Math.imul(hash,31)+Math.round(g.left*1e7))|0;}return {energy,side,hash};})()`);};
+ const a=calc(440,0);assert(a.energy>0&&a.side>0);assert.deepEqual(a,calc(440,0));assert.notEqual(a.hash,calc(660,0).hash);assert.notEqual(a.hash,calc(440,12).hash);
+});
+test('imported convolution uses real left/right impulse positions',()=>{
+ const a=evaluate(`(()=>{const asset={rate:8000,left:new Float32Array(800),right:new Float32Array(800)};asset.left[20]=1;asset.right[400]=1;const c=singularityConvolver(8000,42,{room:'Imported',asset,width:100,damping:0,predelay:0,mix:100});let firstL=-1,firstR=-1;for(let i=0;i<2400;i++){c.run(i===0?.5:0);if(firstL<0&&Math.abs(c.left)>1e-6)firstL=i;if(firstR<0&&Math.abs(c.right)>1e-6)firstR=i;}return {firstL,firstR};})()`);
+ assert.equal(a.firstL,532);assert.equal(a.firstR,912);
+});
+test('bounded WAV import decodes signed PCM24 and rejects oversize or truncated input',()=>{
+ const ui=fs.readFileSync(path.join(root,'track-ui.js'),'utf8');
+ const code=ui.slice(ui.indexOf('function readSingularityWav('),ui.indexOf('for(const [id,max]'));
+ vm.runInContext(code,context);
+ const result=evaluate(`(()=>{const b=new ArrayBuffer(50),v=new DataView(b);for(const [p,s] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])for(let i=0;i<s.length;i++)v.setUint8(p+i,s.charCodeAt(i));v.setUint32(4,42,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,24000,true);v.setUint16(32,3,true);v.setUint16(34,24,true);v.setUint32(40,6,true);v.setUint8(46,128);v.setUint8(49,64);const a=readSingularityWav(b,1);let rejects=0;for(const [buf,max] of [[b,0],[b.slice(0,49),1]])try{readSingularityWav(buf,max)}catch{rejects++}return {left:a.left[0],right:a.right[1],rejects};})()`);
+ assert.equal(result.left,-1);assert.equal(result.right,.5);assert.equal(result.rejects,2);
+});
+
+test('waveguide models create distinct deterministic damped responses',()=>{
+ const calc=(model,decay)=>{context.waveArgs={model,decay};return evaluate(`(()=>{const w=singularityWaveguide(12000,42,{...waveArgs,material:85,motion:0,mix:80});w.trigger(440,.8);let early=0,late=0,peak=0,side=0,hash=0;for(let i=0;i<24000;i++){w.run(1);if(!Number.isFinite(w.left)||!Number.isFinite(w.right))throw Error('invalid waveguide');const e=w.left*w.left+w.right*w.right;if(i<6000)early+=e;if(i>18000)late+=e;peak=Math.max(peak,Math.abs(w.left),Math.abs(w.right));side+=Math.abs(w.left-w.right);hash=(Math.imul(hash,31)+Math.round(w.left*1e7))|0;}return {early,late,peak,side,hash};})()`);};
+ const a=calc('String',60);assert(a.early>0&&a.late<a.early&&a.peak<=.5&&a.side>0);assert.deepEqual(a,calc('String',60));assert.notEqual(a.hash,calc('Metal',60).hash);assert.notEqual(a.hash,calc('Tube',60).hash);assert.notEqual(a.hash,calc('String',10).hash);
+});
+test('waveguide modifies lead signal while preserving isolated kick and bass',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,waveguide)=>{context.waveOpts={...base,stem,waveguide};return evaluate(`(()=>{const e=makeEngine(waveOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,model:'String',material:85,decay:60,motion:55,mix:80};
+ assert.equal(calc('lead',undefined),calc('lead',{enabled:false}));
+ assert.notEqual(calc('lead',undefined),calc('lead',enabled));
+ for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
+});
+
+test('perceptual clarity reduces coincident background energy and controls anti-phase ambience',()=>{
+ const calc=(foreground,opposed)=>{context.clarityArgs={foreground,opposed};return evaluate(`(()=>{const c=singularityClarity(12000,{separation:100,depth:100,transients:80});let energy=0,side=0,gain=1;for(let i=0;i<24000;i++){const t=Math.sin(tau*440*i/12000),x=.12*t,f=clarityArgs.foreground?.35*t:0;c.run(f,f,0,0,0,x,clarityArgs.opposed?-x:x,0,0);if(![c.padL,c.padR,c.fxL,c.fxR].every(Number.isFinite))throw Error('invalid clarity PCM');if(i>12000){energy+=c.padL*c.padL+c.padR*c.padR;side+=Math.abs(c.padL-c.padR);}gain=Math.min(gain,c.minGain);}return {energy,side,gain};})()`);};
+ const a=calc(false,false),b=calc(true,false),s=calc(false,true);
+ assert(b.energy<a.energy&&b.gain<1&&b.gain>=.63);assert(s.energy<a.energy*.5&&s.side>0);
+ assert.deepEqual(b,calc(true,false));
+});
+test('clarity changes pads but not isolated kick, bass or lead',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,clarity)=>{context.clarityOpts={...base,stem,clarity};return evaluate(`(()=>{const e=makeEngine(clarityOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,separation:100,depth:80,transients:90};
+ assert.equal(calc('pads',undefined),calc('pads',{enabled:false}));
+ assert.notEqual(calc('pads',undefined),calc('pads',enabled));
+ for(const stem of ['kick','bass','lead'])assert.equal(calc(stem,undefined),calc(stem,enabled));
+});
+
+test('oversampled saturation reduces 18 kHz alias from a 10 kHz sine at 48 kHz',()=>{
+ const calc=factor=>{context.osFactorTest=factor;return evaluate(`(()=>{const o=osFactorTest>1?singularityOversample(osFactorTest):null;let ar=0,ai=0,fr=0,fi=0,peak=0;for(let i=0;i<9600;i++){const x=2*Math.sin(tau*10000*i/48000),y=o?o.run(x):Math.tanh(x);if(!Number.isFinite(y))throw Error('invalid oversampling PCM');if(i>=4800){ar+=y*Math.cos(tau*18000*i/48000);ai+=y*Math.sin(tau*18000*i/48000);fr+=y*Math.cos(tau*10000*i/48000);fi+=y*Math.sin(tau*10000*i/48000);peak=Math.max(peak,Math.abs(y)*(o?o.headroom:1));}}return {alias:Math.hypot(ar,ai)/2400,fund:Math.hypot(fr,fi)/2400,peak};})()`);};
+ const a=calc(1);for(const factor of [2,4]){const b=calc(factor);assert(b.alias<a.alias*.25);assert(Math.abs(b.fund-a.fund)<.05);assert(b.peak<=1);assert.deepEqual(b,calc(factor));}
+});
+test('oversampling is optional and keeps isolated stems unchanged',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,factor)=>{context.fidelityOpts={...base,stem,fidelity:{factor}};return evaluate(`(()=>{const e=makeEngine(fidelityOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j])||Math.abs(l[j])>1||Math.abs(r[j])>1)throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return {hash,total:e.total};})()`);};
+ const a=calc(null,1),b=calc(null,2);assert.equal(a.total,b.total);assert.notEqual(a.hash,b.hash);assert.deepEqual(calc('kick',1),calc('kick',4));assert.deepEqual(calc('bass',1),calc('bass',4));
+});

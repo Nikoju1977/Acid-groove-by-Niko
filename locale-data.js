@@ -334,4 +334,70 @@ Encodage MP3|Encoding MP3|Codificando MP3|MP3 wird codiert
 Préécoute avant validation|Preparing the approval preview|Preparando la preescucha para validar|Freigabevorschau wird vorbereitet
 Préécoute timeline originale|Preparing original timeline preview|Preparando la preescucha original|Vorschau der Original-Timeline wird vorbereitet
 Analyse spectrale des 7 bus|Analyzing the spectrum of all 7 buses|Analizando el espectro de los 7 buses|Spektralanalyse der 7 Busse
+SINGULARITY · Granular|SINGULARITY · Granular|SINGULARITY · Granular|SINGULARITY · Granular
+Activer la synthèse granulaire|Enable granular synthesis|Activar síntesis granular|Granularsynthese aktivieren
+Tessiture|Register|Tesitura|Tonumfang
+Profonde|Deep|Profunda|Tief
+Étendue|Wide|Amplia|Breit
+Aérienne|Airy|Aérea|Luftig
+Densité (grains/s)|Density (grains/s)|Densidad (granos/s)|Dichte (Grains/s)
+Durée des grains (ms)|Grain duration (ms)|Duración de grano (ms)|Grain-Dauer (ms)
+Dispersion stéréo (%)|Stereo spread (%)|Dispersión estéreo (%)|Stereobreite (%)
+Mélange granulaire (%)|Granular mix (%)|Mezcla granular (%)|Granular-Mix (%)
+Grains superposés issus d’une source harmonique synthétique, avec enveloppes de Hann et transposition par octave. Le mode historique reste disponible.|Overlapping grains from a synthetic harmonic source with Hann envelopes and octave transposition. The legacy mode remains available.|Granos superpuestos de una fuente armónica sintética con ventanas Hann y transposición por octavas. El modo anterior sigue disponible.|Überlappende Grains aus einer synthetischen harmonischen Quelle mit Hann-Fenstern und Oktavtransposition. Der bisherige Modus bleibt verfügbar.
+SINGULARITY · Morph|SINGULARITY · Morph|SINGULARITY · Morph|SINGULARITY · Morph
+Activer le morphing sonore|Enable timbre morphing|Activar morphing sonoro|Klangmorphing aktivieren
+Richesse harmonique (%)|Harmonic richness (%)|Riqueza armónica (%)|Obertonreichtum (%)
+Résonance modale (%)|Modal resonance (%)|Resonancia modal (%)|Modalresonanz (%)
+Mouvement organique (%)|Organic movement (%)|Movimiento orgánico (%)|Organische Bewegung (%)
+Mélange morphing (%)|Morph mix (%)|Mezcla morphing (%)|Morph-Mix (%)
+SINGULARITY · Spectral & Freeze|SINGULARITY · Spectral & Freeze|SINGULARITY · Spectral & Freeze|SINGULARITY · Spektral & Freeze
+Traitement spectral|Spectral processing|Procesamiento espectral|Spektralverarbeitung
+Spectral FFT|Spectral FFT|FFT espectral|Spektral-FFT
+Gel spectral|Spectral freeze|Congelación espectral|Spektrales Freeze
+Gel granulaire|Granular freeze|Congelación granular|Granulares Freeze
+Gel hybride|Hybrid freeze|Congelación híbrida|Hybrid-Freeze
+Brillance spectrale (%)|Spectral brightness (%)|Brillo espectral (%)|Spektrale Helligkeit (%)
+Durée du gel (s)|Freeze duration (s)|Duración de congelación (s)|Freeze-Dauer (s)
+Mélange spectral (%)|Spectral mix (%)|Mezcla espectral (%)|Spektral-Mix (%)
+SINGULARITY · Acoustic Space|SINGULARITY · Acoustic Space|SINGULARITY · Espacio acústico|SINGULARITY · Akustikraum
+Espace convolutionnel|Convolution space|Espacio de convolución|Faltungsraum
+Cathédrale|Cathedral|Catedral|Kathedrale
+Taille de la salle (%)|Room size (%)|Tamaño de sala (%)|Raumgröße (%)
+Amortissement (%)|Damping (%)|Amortiguación (%)|Dämpfung (%)
+Largeur acoustique (%)|Acoustic width (%)|Anchura acústica (%)|Akustische Breite (%)
+Pré-délai (ms)|Pre-delay (ms)|Retardo previo (ms)|Vorverzögerung (ms)
+Mélange convolution (%)|Convolution mix (%)|Mezcla de convolución (%)|Faltungsmischung (%)
+Réponse impulsionnelle personnelle|Personal impulse response|Respuesta impulsional personal|Eigene Impulsantwort
+Importer une réponse WAV (2 s max.)|Import WAV response (2 s max.)|Importar respuesta WAV (2 s máx.)|WAV-Impulsantwort importieren (max. 2 s)
+SINGULARITY · Sample Grains|SINGULARITY · Sample Grains|SINGULARITY · Granos de muestras|SINGULARITY · Sample-Grains
+Importer un sample WAV (10 s max.)|Import WAV sample (10 s max.)|Importar muestra WAV (10 s máx.)|WAV-Sample importieren (max. 10 s)
+Granulation du sample|Sample granulation|Granulación de muestra|Sample-Granulation
+Transposition (demi-tons)|Transpose (semitones)|Transposición (semitonos)|Transposition (Halbtöne)
+Mélange du sample (%)|Sample mix (%)|Mezcla de muestra (%)|Sample-Mix (%)
+Les grains utilisent la densité, la durée et la dispersion du moteur granulaire. Les fichiers restent dans le navigateur.|Grains use the density, duration and spread of the granular engine. Files stay in the browser.|Los granos usan la densidad, duración y dispersión del motor granular. Los archivos permanecen en el navegador.|Grains nutzen Dichte, Dauer und Streuung der Granularsynthese. Dateien bleiben im Browser.
+Importe le WAV correspondant avant la préécoute.|Import the corresponding WAV before preview.|Importa el WAV correspondiente antes de la preescucha.|Importiere die passende WAV-Datei vor der Vorschau.
+WAV PCM requis.|PCM WAV required.|Se requiere WAV PCM.|PCM-WAV erforderlich.
+WAV incomplet.|Incomplete WAV.|WAV incompleto.|Unvollständige WAV-Datei.
+WAV PCM 16/24/32 bits mono ou stéréo requis.|16/24/32-bit mono or stereo PCM WAV required.|Se requiere WAV PCM mono o estéreo de 16/24/32 bits.|Mono- oder Stereo-PCM-WAV mit 16/24/32 Bit erforderlich.
+Durée WAV hors limite.|WAV duration outside limit.|Duración WAV fuera del límite.|WAV-Dauer außerhalb des Limits.
+WAV silencieux.|Silent WAV.|WAV silencioso.|Stille WAV-Datei.
+Fichier WAV trop volumineux.|WAV file too large.|Archivo WAV demasiado grande.|WAV-Datei zu groß.
+SINGULARITY · Physical Waveguide|SINGULARITY · Physical Waveguide|SINGULARITY · Guía de ondas|SINGULARITY · Wellenleiter
+Modèle physique|Physical model|Modelo físico|Physikalisches Modell
+Corde pincée|Plucked string|Cuerda pulsada|Gezupfte Saite
+Métal résonant|Resonant metal|Metal resonante|Resonierendes Metall
+Tube acoustique|Acoustic tube|Tubo acústico|Akustisches Rohr
+Brillance du matériau (%)|Material brightness (%)|Brillo del material (%)|Materialhelligkeit (%)
+Vibration organique (%)|Organic vibration (%)|Vibración orgánica (%)|Organische Schwingung (%)
+Persistance (%)|Sustain (%)|Persistencia (%)|Nachklang (%)
+Mélange physique (%)|Physical mix (%)|Mezcla física (%)|Physikalischer Mix (%)
+SINGULARITY · Perceptual Clarity|SINGULARITY · Perceptual Clarity|SINGULARITY · Claridad perceptiva|SINGULARITY · Wahrnehmungsklarheit
+Clarté perceptive|Perceptual clarity|Claridad perceptiva|Wahrnehmungsklarheit
+Séparation fréquentielle (%)|Frequency separation (%)|Separación frecuencial (%)|Frequenztrennung (%)
+Profondeur stéréo (%)|Stereo depth (%)|Profundidad estéreo (%)|Stereotiefe (%)
+Protection des transitoires (%)|Transient protection (%)|Protección de transitorios (%)|Transientenschutz (%)
+SINGULARITY · Ultra Fidelity|SINGULARITY · Ultra Fidelity|SINGULARITY · Ultra Fidelidad|SINGULARITY · Ultra Fidelity
+Suréchantillonnage du master|Master oversampling|Sobremuestreo del máster|Master-Oversampling
+Réduction de l’aliasing de la saturation finale. Le mode 4× augmente le temps de calcul.|Reduces aliasing from final saturation. The 4× mode increases processing time.|Reduce el aliasing de la saturación final. El modo 4× aumenta el tiempo de cálculo.|Reduziert Aliasing der finalen Sättigung. Der 4×-Modus erhöht die Rechenzeit.
 `;

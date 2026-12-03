@@ -4,7 +4,43 @@ const $ = id => document.getElementById(id);
 const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
 const seed = $('autoSeed'), bank = $('soundBank'), format = $('exportFormat');
 const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
-const settings = [style, length, bpm, seed, bank, format, $('newSeed')];
+const grainControls=['grainEnabled','grainRegister','grainDensity','grainMs','grainSpread','grainMix','morphEnabled','morphRichness','morphMaterial','morphMotion','morphMix','spectralMode','spectralBrightness','spectralHold','spectralMix','convRoom','convSize','convDamping','convWidth','convDelay','convMix','convAsset','sampleAsset','sampleEnabled','samplePitch','sampleMix','waveModel','waveMaterial','waveMotion','waveDecay','waveMix','clarityEnabled','claritySeparation','clarityDepth','clarityTransients','fidelityFactor'].map($);
+const settings = [style, length, bpm, seed, bank, format, $('newSeed'), ...grainControls];
+
+const importedAssets={convAsset:null,sampleAsset:null};
+let assetBusy=false;
+// Decode bounded RIFF PCM locally, without expanding arbitrary compressed audio.
+function readSingularityWav(buffer,maxSeconds){
+ const v=new DataView(buffer),str=(p,n)=>String.fromCharCode(...new Uint8Array(buffer,p,n));
+ if(v.byteLength<44||str(0,4)!=='RIFF'||str(8,4)!=='WAVE')throw Error('WAV PCM requis.');
+ const end=v.getUint32(4,true)+8;if(end>v.byteLength||end<44)throw Error('WAV incomplet.');
+ let fmt=null,data=null;
+ for(let p=12;p+8<=end;){const id=str(p,4),len=v.getUint32(p+4,true),at=p+8;if(at+len>end)throw Error('WAV incomplet.');
+  if(id==='fmt '&&len>=16&&!fmt)fmt={code:v.getUint16(at,true),channels:v.getUint16(at+2,true),rate:v.getUint32(at+4,true),align:v.getUint16(at+12,true),bits:v.getUint16(at+14,true)};
+  if(id==='data'&&!data)data={at,len};p=at+len+(len%2);
+ }
+ if(!fmt||!data||fmt.code!==1||![1,2].includes(fmt.channels)||![16,24,32].includes(fmt.bits)||fmt.rate<8000||fmt.rate>96000||fmt.align!==fmt.channels*fmt.bits/8||data.len%fmt.align)throw Error('WAV PCM 16/24/32 bits mono ou stéréo requis.');
+ const n=data.len/fmt.align;if(n<1||n>maxSeconds*fmt.rate)throw Error('Durée WAV hors limite.');
+ const left=new Float32Array(n),right=new Float32Array(n),width=fmt.bits/8;
+ function sample(p){if(width===2)return v.getInt16(p,true)/32768;if(width===4)return v.getInt32(p,true)/2147483648;let x=v.getUint8(p)|(v.getUint8(p+1)<<8)|(v.getUint8(p+2)<<16);if(x&0x800000)x-=0x1000000;return x/8388608;}
+ let energy=0;for(let i=0;i<n;i++){const p=data.at+i*fmt.align;left[i]=sample(p);right[i]=fmt.channels===2?sample(p+width):left[i];energy+=left[i]*left[i]+right[i]*right[i];}
+ if(!energy)throw Error('WAV silencieux.');
+ return {rate:fmt.rate,left,right};
+}
+for(const [id,max] of [['convAsset',2],['sampleAsset',10]])$(id).onchange=async()=>{
+ if(job||assetBusy)return;
+ const input=$(id),file=input.files?.[0],label=$(id+'Status');importedAssets[id]=null;changed();
+ if(!file){label.textContent='';return;}
+ assetBusy=true;refresh();
+ try{
+  if(file.size>max*96000*8+65536)throw Error('Fichier WAV trop volumineux.');
+  importedAssets[id]=readSingularityWav(await file.arrayBuffer(),max);
+  label.textContent=file.name+' · '+(importedAssets[id].left.length/importedAssets[id].rate).toFixed(2)+' s';
+  if(id==='convAsset')$('convRoom').value='Imported';else $('sampleEnabled').value='on';
+ }catch(e){label.textContent=e.message;input.value='';if(id==='convAsset'&&$('convRoom').value==='Imported')$('convRoom').value='off';if(id==='sampleAsset')$('sampleEnabled').value='off';}
+ finally{assetBusy=false;changed();refresh();}
+};
+
 const inspiration = $('inspiration');
 const artistSearch = $('artistSearch');
 settings.push(inspiration, artistSearch);
@@ -96,8 +132,8 @@ $('previewWet').onclick=()=>selectVariant('B');
 let offeredGroove, groovePatch, offeredPreview, patchBusy=false;
 function refreshPatch(){
   // Do not approve a stale dry preview while a local patch is being read.
-  $('preview').disabled=!loaded||!!job||patchBusy;
-  $('approve').disabled=!approval?.listened||!!job||patchBusy;
+  $('preview').disabled=!loaded||!!job||patchBusy||assetBusy;
+  $('approve').disabled=!approval?.listened||!!job||patchBusy||assetBusy;
   $('patchPanel').hidden=!offeredGroove&&!groovePatch;
   $('patchLoad').hidden=!!groovePatch||!offeredGroove;
   $('patchLoad').disabled=!loaded||!!job||patchBusy;
@@ -183,7 +219,7 @@ function refresh() {
   $('approve').disabled = !approval?.listened || !!job;
   $('cancel').hidden = !job;
   progress.hidden = !job;
-  settings.forEach(control => { control.disabled = !!job || !loaded; });
+  settings.forEach(control => { control.disabled = !!job || !loaded || assetBusy; });
   refreshPatch();
 }
 
@@ -279,13 +315,15 @@ style.onchange = () => {
   $('inspirationNote').textContent = freeNote;
   changed();
 };
-for (const control of [length, bpm, seed, bank, format]) control.addEventListener('input', changed);
+for (const control of [length, bpm, seed, bank, format, ...grainControls]) control.addEventListener('input', changed);
 $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
 };
 $('preview').onclick = () => {
-  if (!loaded || job || patchBusy || !bpm.reportValidity() || !seed.reportValidity()) return;
+  if (!loaded || job || patchBusy || assetBusy || !bpm.reportValidity() || !seed.reportValidity()) return;
+  if(grainControls.some(control=>!control.reportValidity()))return;
+  if(($('convRoom').value==='Imported'&&!importedAssets.convAsset)||($('sampleEnabled').value==='on'&&!importedAssets.sampleAsset)){status.textContent='Importe le WAV correspondant avant la préécoute.';return;}
   if (!bpm.value || !seed.value) { status.textContent = 'Indique un BPM et une seed.'; return; }
   if(groovePatch&&+bpm.value!==groovePatch.bpm){
     status.textContent='Avec ce groove, règle le tempo à '+groovePatch.bpm+' BPM ou retire-le du mix.';return;
@@ -294,7 +332,7 @@ $('preview').onclick = () => {
   const { note, bank: defaultBank, ...direction } = currentDirection() || {};
   const opts = {energy:85, complexity:80, emotion:70, analog:90, variations:75,
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
-    soundBank:bank.value, masterpiece:true, master:'Club', exactDuration:true};
+    soundBank:bank.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
@@ -308,7 +346,7 @@ preview.onended = () => {
   refresh();
 };
 $('approve').onclick = () => {
-  if (job || patchBusy || !approval?.listened) return;
+  if (job || patchBusy || assetBusy || !approval?.listened) return;
   preview.pause();dryPreview.pause();
   job = {type:'render', opts:approval.opts, format:approval.format};
   approval = null;
