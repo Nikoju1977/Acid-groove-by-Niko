@@ -176,3 +176,22 @@ test('hybrid morph changes melodic PCM without changing kick stem',()=>{
  assert.notEqual(calc('lead',undefined),calc('lead',enabled));
  assert.equal(calc('kick',undefined),calc('kick',enabled));
 });
+
+test('Singularity FFT round trip reconstructs real and complex signals',()=>{
+ const err=evaluate(`(()=>{const n=1024,a=Float64Array.from({length:n},(_,i)=>Math.sin(i*.27)+.2*Math.cos(i*.73)),b=Float64Array.from({length:n},(_,i)=>.1*Math.sin(i*.16)),x=a.slice(),y=b.slice();singularityFFT(a,b);singularityFFT(a,b,true);let e=0;for(let i=0;i<n;i++)e=Math.max(e,Math.abs(a[i]-x[i]),Math.abs(b[i]-y[i]));return e;})()`);
+ assert(err<1e-10);
+});
+test('Spectral and granular freeze produce finite deterministic tails from captured PCM',()=>{
+ const calc=mode=>{context.freezeMode=mode;return evaluate(`(()=>{const f=singularityFreeze(8000,42,{mode:freezeMode,hold:2,mix:80,brightness:70});let tail=0,peak=0,hash=0,side=0;for(let i=0;i<16000;i++){f.run(i<4000?.12*Math.sin(tau*440*i/8000):0);if(!Number.isFinite(f.left)||!Number.isFinite(f.right))throw Error('invalid freeze PCM');peak=Math.max(peak,Math.abs(f.left),Math.abs(f.right));if(i>6000)tail+=f.left*f.left+f.right*f.right;side+=Math.abs(f.left-f.right);hash=(Math.imul(hash,31)+Math.round(f.left*1e7))|0;}return {tail,peak,hash,side};})()`);};
+ const live=calc('Spectral');assert(live.peak>0&&live.tail<1e-8);
+ for(const mode of ['Spectral Freeze','Granular Freeze','Hybrid Freeze']){const a=calc(mode);assert(a.tail>1e-5&&a.peak<=.5);assert.deepEqual(a,calc(mode));assert.notEqual(a.hash,live.hash);}
+ assert(calc('Granular Freeze').side>0);
+});
+test('Spectral hybrid mode changes lead PCM but not isolated kick',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,spectral)=>{context.freezeOpts={...base,stem,spectral};return evaluate(`(()=>{const e=makeEngine(freezeOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,mode:'Hybrid Freeze',hold:2,mix:80,brightness:75};
+ assert.equal(calc('lead',undefined),calc('lead',{enabled:false}));
+ assert.notEqual(calc('lead',undefined),calc('lead',enabled));
+ assert.equal(calc('kick',undefined),calc('kick',enabled));
+});
