@@ -392,4 +392,9 @@ Brillance du matériau (%)|Material brightness (%)|Brillo del material (%)|Mater
 Vibration organique (%)|Organic vibration (%)|Vibración orgánica (%)|Organische Schwingung (%)
 Persistance (%)|Sustain (%)|Persistencia (%)|Nachklang (%)
 Mélange physique (%)|Physical mix (%)|Mezcla física (%)|Physikalischer Mix (%)
+SINGULARITY · Perceptual Clarity|SINGULARITY · Perceptual Clarity|SINGULARITY · Claridad perceptiva|SINGULARITY · Wahrnehmungsklarheit
+Clarté perceptive|Perceptual clarity|Claridad perceptiva|Wahrnehmungsklarheit
+Séparation fréquentielle (%)|Frequency separation (%)|Separación frecuencial (%)|Frequenztrennung (%)
+Profondeur stéréo (%)|Stereo depth (%)|Profundidad estéreo (%)|Stereotiefe (%)
+Protection des transitoires (%)|Transient protection (%)|Protección de transitorios (%)|Transientenschutz (%)
 `;
