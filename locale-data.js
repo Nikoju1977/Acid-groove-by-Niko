@@ -159,6 +159,9 @@ Génération|Rendering|Generación|Rendering
 Analyse du mix|Analyzing the mix|Analizando la mezcla|Mix wird analysiert
 Choisis tes réglages puis appuie sur Préécouter.|Choose your settings, then press Preview.|Elige los ajustes y pulsa Preescuchar.|Wähle deine Einstellungen und drücke dann Vorhören.
 Réglages mis à jour. Lance une nouvelle préécoute.|Settings updated. Start a new preview.|Ajustes actualizados. Inicia otra preescucha.|Einstellungen aktualisiert. Starte eine neue Vorschau.
+Valider et générer sans attendre|Approve and render now|Aprobar y generar sin esperar|Bestätigen und jetzt rendern
+Extrait prêt. Écoute-le ou valide sans attendre.|Preview ready. Play it or approve and render now.|Muestra lista. Escúchala o aprueba y genera sin esperar.|Vorschau bereit. Anhören oder bestätigen und jetzt rendern.
+Compare A et B. En B, écoute l’extrait ou valide sans attendre.|Compare A and B. In B, listen or approve and render now.|Compara A y B. En B, escucha o aprueba y genera sin esperar.|Vergleiche A und B. Höre B an oder bestätige und rendere jetzt.
 Écoute cet extrait jusqu’à la fin pour valider la génération.|Listen to this preview to the end to approve the render.|Escucha la muestra hasta el final para aprobar la generación.|Höre die Vorschau bis zum Ende, um das Rendering freizugeben.
 Extrait écouté. Génère le fichier ou change les réglages.|Preview complete. Generate the file or change the settings.|Muestra escuchada. Genera el archivo o cambia los ajustes.|Vorschau beendet. Erzeuge die Datei oder ändere die Einstellungen.
 Indique un BPM et une seed.|Enter a tempo and a seed.|Indica el tempo y la semilla.|Gib Tempo und Seed ein.
