@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141618">
+<meta name="description" content="NIKO PAD 16, sampler et boîte à rythmes open source par Niko Studio Design.">
+<title>NIKO PAD 16</title>
+<link rel="stylesheet" href="style.css">
+<script src="core.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+<nav class="back" aria-label="Retour au générateur"><a href="../">Retour à ACID GROOVE</a></nav>
+<header>
+<div><div class="overline">NIKO STUDIO DESIGN / INSTRUMENT 01</div><h1>NIKO <span>PAD 16</span></h1><p>Sampler · séquenceur · export WAV</p></div>
+<span class="badge">Audio local</span>
+</header>
+<section class="deck transport" aria-label="Transport">
+<div class="transport-buttons">
+<button id="play" class="primary" type="button">▶ Lecture</button>
+<button id="stop" type="button" disabled>■ Stop</button>
+<button id="rec" class="rec" aria-pressed="false" type="button">● REC</button>
+</div>
+<label>Tempo <input id="tempo" type="number" value="128" min="45" max="240" inputmode="numeric"></label>
+<label>Swing <output id="swingValue">12 %</output><input id="swing" type="range" min="0" max="55" value="12"></label>
+<div class="clock" aria-hidden="true"><span id="clock">01</span><small>PAS / 16</small></div>
+</section>
+<div class="workbench">
+<section class="deck" aria-labelledby="pads-title">
+<div class="section-top"><div><div class="overline">01 / PERFORMANCE</div><h2 id="pads-title">Pads</h2></div><p>Tape ou joue au clavier.</p></div>
+<div class="pads" id="pads"></div>
+</section>
+<section class="deck inspector" aria-labelledby="sample-title">
+<div class="overline">02 / ÉCHANTILLON</div>
+<h2 id="sample-title"><span id="padNumber">PAD 01</span> <span id="sampleName">Kick</span></h2>
+<canvas id="wave" width="640" height="128" aria-label="Forme d’onde de l’échantillon sélectionné"></canvas>
+<label class="file-label">Charger un sample <input id="sample" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac,.m4a"></label>
+<p class="hint">Lecture locale. 12 Mo et 15 s décodées par pad. Les samples importés restent en mémoire jusqu’au rechargement.</p>
+<div class="controls">
+<label>Niveau <output id="levelValue"></output><input type="range" id="level" min="0" max="100"></label>
+<label>Pan <output id="panValue"></output><input type="range" id="pan" min="-100" max="100"></label>
+<label>Accord <output id="tuneValue"></output><input type="range" id="tune" min="-24" max="24"></label>
+</div>
+<button id="resetPad" type="button" class="secondary">Rétablir le son du kit</button>
+</section>
+</div>
+<section class="deck" aria-labelledby="sequence-title">
+<div class="section-top"><div><div class="overline">03 / RYTHME</div><h2 id="sequence-title">Séquenceur</h2></div><div class="patterns" id="patterns" aria-label="Patterns"></div></div>
+<p class="hint">Chaque ligne correspond à un pad. REC ajoute les frappes à la grille pendant la lecture. Démo : pattern A.</p>
+<div class="sequence" id="sequence" aria-label="Grille des pas"></div>
+<div class="sequence-actions"><button id="clear" class="secondary" type="button">Vider ce pattern</button><button id="demo" class="secondary" type="button">Charger le groove de démo</button></div>
+</section>
+<section class="deck bounce" aria-label="Export audio">
+<div><div class="overline">04 / SORTIE</div><h2>Exporter le pattern</h2><p class="hint">WAV 16 bits · 44,1 kHz · stéréo</p></div>
+<label>Mesures <select id="bars"><option value="1">1</option><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option><option value="16">16</option></select></label>
+<button id="export" class="primary" type="button">Exporter WAV</button>
+</section>
+<p id="status" role="status" aria-live="polite">Prêt. Appuie sur un pad ou lance le groove de démo.</p>
+<footer>Projet indépendant, non affilié à Akai. Kit d’origine synthétisé, sans sample propriétaire. <a href="LICENSE.txt">Licence MIT</a>.</footer>
+</main>
+</body>
+</html>

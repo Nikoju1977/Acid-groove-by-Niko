@@ -25,9 +25,12 @@ jobs:
           node --check track-worker.js
           node --check machine-dsp.js
           node --check sw.js
+          node --check sampler/core.js
+          node --check sampler/app.js
           test -s index.html
           mkdir -p public
           cp index.html artist-index.js track-ui.js track-worker.js machine-dsp.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
+          cp -R sampler public/sampler
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

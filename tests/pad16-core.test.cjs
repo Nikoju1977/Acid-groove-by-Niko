@@ -1,0 +1,30 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const core=require('../sampler/core.js');
+test('16 voix originales distinctes, finies, non silencieuses et déterministes',()=>{
+  const sizes=new Set(), signs=new Set();
+  for(let i=0;i<16;i++){
+    const a=core.synth(i,8000), b=core.synth(i,8000);
+    assert.deepEqual(a,b);assert(a.every(x=>Number.isFinite(x)&&Math.abs(x)<=1));assert(a.some(x=>Math.abs(x)>.08));sizes.add(a.length);
+    signs.add(Array.from(a.slice(48,72)).join(','));
+  }
+  assert.equal(signs.size,16);assert(sizes.size>10);
+});
+test('recettes A–D : une grille isolée et swing monotone sans décaler la mesure',()=>{
+  const a=core.blank(), b=core.blank();
+  a[1][3]=.8;assert.equal(b[1][3],0);
+  assert.equal(core.timeFor(16,120,40),2);
+  assert(core.timeFor(1,120,40)>core.timeFor(1,120,0));
+  const n=core.schedule(a,120,40,2);
+  assert.equal(n.length,2);assert.equal(n[0][1],1);assert.equal(n[0][2],.8);
+  assert(Math.abs(n[1][0]-n[0][0]-2)<1e-10);
+  assert(core.schedule(core.demo(),128,12,4).length>60);
+});
+test('WAV PCM16 stéréo valide, crédit unique, atténuation des pics et rejet des NaN',()=>{
+  const w=Buffer.from(core.pcmWav([[2,NaN],[1,-.5]],44100));
+  assert.equal(w.toString('ascii',0,4),'RIFF');assert.equal(w.readUInt32LE(4),w.length-8);
+  assert.equal(w.toString('ascii',8,12),'WAVE');assert.equal(w.readUInt16LE(22),2);
+  assert.equal(w.readUInt32LE(24),44100);assert.equal(w.readUInt16LE(34),16);assert.equal(w.readUInt32LE(40),8);
+  assert.equal(w.readInt16LE(48),0);assert(w.readInt16LE(44)<32767);
+  assert.equal(w.toString('ascii',52,56),'LIST');assert(w.includes(Buffer.from('IART')));assert(w.includes(Buffer.from('Niko Studio Design\0')));
+});
