@@ -20,7 +20,7 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     }
     await page.goto(base);
     await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===216);
-    assert.equal(await page.locator('#soundBank option').count(),28);
+    assert.equal(await page.locator('#soundBank option').count(),31);
     assert.equal(await page.locator('#neuralConfig,#postMaster,#tripleChain,#synths,#studioMixer').count(),0);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
 
@@ -92,6 +92,18 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert.equal(approvedWav.readUInt16LE(34),24);
     assert.equal(approvedWav.readUInt32LE(40),44100*2*3*10);
     assert(approvedWav.subarray(44,100000).some(x=>x!==0));
+    await page.locator('#autoStyle').selectOption('Hypnotic Techno');
+    await page.locator('#soundBank').selectOption('Niko Techno · Hypnotic');
+    await page.getByText('Niko Techno Essentials : kicks, charleys, claps et percussions CC0.',{exact:true}).waitFor();
+    await page.locator('#exportFormat').selectOption('wav24');
+    await start();
+    await page.locator('#approveWithoutEnd').click();
+    await page.locator('#download:visible').waitFor({timeout:90000});
+    const [technoDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
+    const technoWav=await fs.readFile(await technoDownload.path());
+    assert.equal(technoWav.readUInt32LE(40),44100*2*3*10);
+    assert(technoWav.subarray(44,100000).some(x=>x!==0));
+    if(process.env.NIKO_TEST_EXPORTS)await fs.writeFile(process.env.NIKO_TEST_EXPORTS+'/niko-techno.wav',technoWav);
     assert.deepEqual(external,[]);
     const mp3 = await render('mp3');
     assert.equal(mp3.toString('ascii',0,3),'ID3');

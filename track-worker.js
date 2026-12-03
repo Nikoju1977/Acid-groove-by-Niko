@@ -1,7 +1,7 @@
 if(typeof importScripts==='function'){try{importScripts('./machine-dsp.js');}catch{}}
 if(typeof importScripts==='function'){try{importScripts('./recorded-conga.js','./recorded-shaker.js','./recorded-snare.js','./recorded-clave.js');}catch{globalThis.NikoRecordedDrumData=null;}}
 'use strict';
-// Original procedural arrangement engine. No samples or remote audio.
+// Original procedural arrangement engine with optional local CC0 drum hits.
 const STYLES={
 'Acid House':[125,0,0.28,0.5,0.12], 'Acid Techno':[145,0,0.52,0.8,0.08],
 'Acidcore':[175,0,0.9,0.92,0.04], 'Hard Techno':[155,0,0.82,0.8,0.04],
@@ -394,12 +394,30 @@ function recordedKit(style){
  if(/UK Garage|Garage House/i.test(style))return {snare:['snare',.24],perc:['clave',.13]};
  return null;
 }
+
+// Four fixed variations per voice: v=3 is the open hat. Keep the existing tuned kick body.
+const TECHNO_BANKS={
+ "Niko Techno · Hypnotic":{kick:[0.6,"kick-deep","kick-808","kick-deep","kick-punch"],hat:[0.25,"hat-tight","tick","hat-electronic","hat-open-808"],snare:[0.33,"clap-808","snare-analog","clap-808","clap-analog"],perc:[0.23,"rim","tom-808","cowbell","metal-latch"]},
+ "Niko Techno · Acid":{kick:[0.64,"kick-tight","kick-electronic","kick-tight","kick-punch"],hat:[0.24,"hat-electronic","tick","hat-tight","hat-open"],snare:[0.32,"clap-analog","clap-808","snare-analog","clap-electronic"],perc:[0.23,"tom-electronic","cowbell","rim","metal-hit"]},
+ "Niko Techno · Hard":{kick:[0.78,"kick-hard","kick-punch","kick-hard","kick-electronic"],hat:[0.26,"hat-electronic","hat-tight","tick","hat-open-electronic"],snare:[0.37,"clap-electronic","snare-electronic","clap-electronic","snare-analog"],perc:[0.28,"anvil","metal-hit","metal-latch","tom-electronic"]},
+};
+function technoBank(mode){
+ if(!Object.hasOwn(TECHNO_BANKS,mode))return null;
+ if(!globalThis.NikoTechnoHits&&typeof importScripts==='function'){
+  try{importScripts('./recorded-techno.js');}catch{}
+ }
+ if(!globalThis.NikoTechnoHits)throw Error('Banque Niko Techno indisponible : recharge la page.');
+ return TECHNO_BANKS[mode];
+}
+
 const recordedPCM=new Map();
 function recordedHit(slot,sr,variant){
  const [id,level]=slot,choose=variant%2,key=id+choose;
+ return pcmHit(key,globalThis.NikoRecordedDrumData?.[id]?.[choose],sr,level*(.65+.11*variant));
+}
+function pcmHit(key,payload,sr,gain){
  let src=recordedPCM.get(key);
  if(!src){
-  const payload=globalThis.NikoRecordedDrumData?.[id]?.[choose];
   if(!payload)return null;
   const bytes=atob(payload);
   src=new Float32Array(bytes.length/2);
@@ -408,18 +426,18 @@ function recordedHit(slot,sr,variant){
  }
  const ratio=24000/sr;
  const out=new Float32Array(Math.max(1,Math.floor((src.length-1)/ratio)));
- const gain=level*(.65+.11*variant);
  for(let i=0;i<out.length;i++){
   const t=i*ratio,j=Math.floor(t);out[i]=(src[j]+(src[j+1]-src[j])*(t-j))*gain;
  }
  return out;
 }
 function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSettings({}),design=null,machine=null){
+ const techno=technoBank(mode);
  const recordings=mode==='Machines par style'&&machine?recordedKit(machine.style):null;
  const r=rng(seed^0x6f35e291),p=LOW_END[fam],shape=BANK_PROFILES[BANK_NAMES.includes(mode)?mode:'Studio'];
  const heavy=fam==='hardcore'||fam==='hardstyle',tribal=fam==='tribe'||fam==='house';
  const nearest=(hz)=>{let f=440*2**((root-69)/12);while(f<hz*.75)f*=2;while(f>hz*1.5)f/=2;return f};
- function make(kind,v){
+ function native(kind,v){
  if(recordings?.[kind]){
   const hit=recordedHit(recordings[kind],sr,v);
   if(hit)return hit;
@@ -450,6 +468,22 @@ function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSett
  else{phase+=tau*((tribal?210:330)+v*53+180*Math.exp(-t*45))/sr;y=((Math.sin(phase)+.33*Math.sin(phase*1.593))*Math.exp(-t*24/shape[1])+.18*band*Math.exp(-t*55))*(tribal?.085:.055);}
  a[i]=y*attack*tail*(.94+.025*v);
  }return a;}
+ function make(kind,v){
+  if(!techno)return native(kind,v);
+  const [level,...ids]=techno[kind],id=ids[v];
+  const hit=pcmHit('techno:'+id,globalThis.NikoTechnoHits[id],sr,level*(.85+.05*v));
+  if(!hit)throw Error('Banque Niko Techno indisponible : recharge la page.');
+  if(kind!=='kick')return hit;
+  // High-pass the recorded layer: the native kick remains the tuning, tail and sub anchor.
+  const body=native(kind,v),out=new Float32Array(Math.max(body.length,hit.length));
+  const lp=1-Math.exp(-tau*105/sr),decay=18+18*(1-controls.kickPunch);
+  let low=0;
+  for(let i=0;i<out.length;i++){
+   const h=hit[i]||0;low+=(h-low)*lp;
+   out[i]=(body[i]||0)*.82+(h-low)*Math.exp(-i/sr*decay);
+  }
+  return out;
+ }
  return Object.fromEntries(['kick','hat','snare','perc'].map(k=>[k,Array.from({length:4},(_,v)=>make(k,v))]));
 }
 

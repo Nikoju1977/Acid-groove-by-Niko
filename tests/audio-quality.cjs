@@ -307,3 +307,42 @@ test('recorded percussion routes by style, changes the audible drum stem, and le
   }finally{context.NikoRecordedDrumData=data;}
  }
 });
+
+test('three Techno Essentials banks use all 24 unique CC0 hits and render distinct PCM',()=>{
+ const name='recorded-techno.js';
+ context.atob=atob;
+ vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),context,{filename:name});
+ const data=context.NikoTechnoHits;
+ assert.equal(Object.keys(data).length,24);
+ assert.equal(new Set(Object.values(data)).size,24);
+ assert.deepEqual(JSON.parse(evaluate(`JSON.stringify([...new Set(Object.values(TECHNO_BANKS).flatMap(
+  bank=>Object.values(bank).flatMap(([, ...ids])=>ids)))].sort())`)),Object.keys(data).sort());
+ for(const key of Object.keys(data)){
+  context.key=key;
+  const hit=evaluate("pcmHit('techno:'+key,NikoTechnoHits[key],44100,1)");
+  assert(hit.length>1000&&hit.every(Number.isFinite)&&hit.some(x=>Math.abs(x)>.2),key);
+  assert(Math.abs(hit[0])<.001&&Math.abs(hit.at(-1))<.015,key+' faded');
+ }
+ const names=JSON.parse(evaluate('JSON.stringify(Object.keys(TECHNO_BANKS))'));
+ const pcm=(soundBank,stem)=>{
+  context.opts={...opts,style:'Hypnotic Techno',bpm:142,masterpiece:true,soundBank,stem};
+  return evaluate('makeEngine(opts,16000).block(64000,true)[0]');
+ };
+ for(const stem of ['kick','drums']){
+  const base=pcm('Studio',stem),previous=[];
+  for(const name of names){
+   const variant=pcm(name,stem);
+   const difference=(ref)=>Math.sqrt(variant.reduce((s,x,i)=>s+(x-ref[i])**2,0)/variant.length);
+   assert(variant.every(x=>Number.isFinite(x)&&Math.abs(x)<=1),name);
+   assert(difference(base)>.001,name+' vs Studio '+stem);
+   assert(previous.every(audio=>difference(audio)>.001),name+' vs other banks '+stem);
+   assert.deepEqual(variant,pcm(name,stem),name+' deterministic '+stem);
+   previous.push(variant);
+  }
+ }
+ try{
+  context.NikoTechnoHits=null;
+  assert.throws(()=>pcm(names[0],'drums'),/Banque Niko Techno indisponible/);
+  assert(pcm('Studio','drums').some(x=>Math.abs(x)>1e-5));
+ }finally{context.NikoTechnoHits=data;}
+});
