@@ -1,0 +1,44 @@
+name: Code Mode Elite audit
+on:
+  push:
+    branches: [feature/singularity-elite-genetics]
+  pull_request:
+    paths:
+      - 'singularity-elite.js'
+      - 'track-ui.js'
+      - '.github/workflows/elite-audit.yml'
+permissions:
+  contents: read
+jobs:
+  elite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Nikoju1977/AutoCoder-Studio-Niko
+          ref: 28b80ff7f592f02f48d44352945c5e43b2fc108f
+          path: .autocoder-audit
+          persist-credentials: false
+          sparse-checkout: code-mode-x.mjs
+          sparse-checkout-cone-mode: false
+      - name: Run actual AutoCoder Code Mode X offline audit
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import {runCodeMode} from './.autocoder-audit/code-mode-x.mjs';
+          const files=['singularity-elite.js','track-ui.js','index.html'].map(name=>({name,content:fs.readFileSync(name,'utf8')}));
+          const result=await runCodeMode({prompt:'Elite sound genetics: scoped static audit',files});
+          console.log(JSON.stringify({status:result.status,audit:result.audit},null,2));
+          if(result.status!=='audit_only'||!result.audit?.passed)process.exitCode=1;
+          JS
+      - run: node --check singularity-elite.js && node --check track-worker.js && node --check track-ui.js
+      - name: Verify actual PCM search
+        run: |
+          node --test --test-name-pattern=Elite tests/audio-quality.cjs
