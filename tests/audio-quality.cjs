@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const root=path.join(__dirname,'..'),messages=[];
 const context=vm.createContext({Blob,self:{postMessage:m=>messages.push(m)}});
 vm.runInContext(fs.readFileSync(path.join(root,'machine-dsp.js'),'utf8'),context,{filename:'machine-dsp.js',timeout:10000});
+vm.runInContext(fs.readFileSync(path.join(root,'singularity-elite.js'),'utf8'),context,{filename:'singularity-elite.js'});
 vm.runInContext(fs.readFileSync(path.join(root,'track-worker.js'),'utf8'),context,{filename:'track-worker.js',timeout:10000});
 const evaluate=source=>vm.runInContext(source,context,{timeout:60000});
 const opts={style:'Acidcore',bpm:175,seconds:10,seed:12345,masterpiece:false};
@@ -415,4 +416,19 @@ test('melodic instrument banks play pitched notes without changing the drum stem
  assert.equal(results.size,7);
  const drums=render('original','drums');
  for(const id of ['piano','acid'])assert.equal(render(id,'drums'),drums,id);
+});
+
+test('Elite archive is bounded, deterministic and driven by measured PCM',()=>{
+ const elite=require('../singularity-elite.js'),a=elite.search(42,24,.5);
+ assert.equal(a.evaluations,24);assert(a.archive.length>=2&&a.archive.length<=24);assert.deepEqual(a,elite.search(42,24,.5));
+ assert.equal(new Set(a.archive.map(x=>x.key)).size,a.archive.length);
+ for(const x of a.archive){assert(x.m.valid);assert.deepEqual(x.m,elite.measure(x.g));}
+ const v=elite.voice(12000,a.best.g);let peak=0;for(let i=0;i<12000;i++){const y=v.run(440,.15);assert(Number.isFinite(y));peak=Math.max(peak,Math.abs(y));}assert(peak>0&&peak<=.2);
+});
+test('Elite mode changes melodic output but keeps kick and bass stems',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:10,seed:42,masterpiece:true};
+ const calc=(stem,elite)=>{context.eliteOpts={...base,stem,elite};return evaluate(`(()=>{const e=makeEngine(eliteOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,budget:12,target:.5,mix:80};
+ assert.notEqual(calc('lead',undefined),calc('lead',enabled));
+ for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
 });
