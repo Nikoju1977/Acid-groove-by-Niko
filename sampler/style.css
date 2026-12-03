@@ -27,3 +27,6 @@ label{display:block;color:var(--muted);font-size:.875rem;min-width:0}output{colo
 .fx-group .fx-controls{margin:.3rem 0}
 .fx-group select{max-width:100%}
 .toggle{display:flex;align-items:center;gap:.45rem;min-height:44px}
+
+.bounce .record-clock{flex:0 1 11rem;min-width:7.5rem;display:grid;gap:.25rem;font: .88rem ui-monospace,monospace;color:var(--rec)}
+.record-clock progress{width:100%;height:.6rem;accent-color:var(--rec)}

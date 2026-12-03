@@ -66,7 +66,28 @@
     const at=44+bytes;txt(at,'LIST');u32(at+4,info);txt(at+8,'INFOIART');u32(at+16,tag.length);txt(at+20,tag);
     return a;
   }
-  const api={names,keys,clamp,step,timeFor,blank,demo,synth,schedule,pcmWav};
+  // Build a capture WAV from interleaved little-endian PCM without a full-size edit buffer.
+  function captureWavParts(chunks,rate,artist='Niko Studio Design'){
+    const frames=chunks.reduce((n,b)=>n+b.byteLength/4,0), bytes=frames*4;
+    const fade=Math.min(Math.floor(rate*.005),Math.floor(frames/2));
+    function fadeEdge(reverse){
+      let k=0;
+      for(let i=0;i<chunks.length&&k<fade;i++){
+        const view=new DataView(chunks[reverse?chunks.length-1-i:i]), n=view.byteLength/4;
+        for(let j=0;j<n&&k<fade;j++,k++){
+          const at=(reverse?n-1-j:j)*4, gain=k/fade;
+          for(let c=0;c<4;c+=2)view.setInt16(at+c,Math.round(view.getInt16(at+c,true)*gain),true);
+        }
+      }
+    }
+    fadeEdge(false);fadeEdge(true);
+    const template=pcmWav([[],[]],rate,artist);
+    const header=template.slice(0,44),tag=template.slice(44),view=new DataView(header);
+    view.setUint32(4,header.byteLength+bytes+tag.byteLength-8,true);
+    view.setUint32(40,bytes,true);
+    return [header,...chunks,tag];
+  }
+  const api={names,keys,clamp,step,timeFor,blank,demo,synth,schedule,pcmWav,captureWavParts};
   if(typeof module==='object')module.exports=api;
   else root.NikoPadCore=api;
 })(typeof globalThis==='undefined'?this:globalThis);

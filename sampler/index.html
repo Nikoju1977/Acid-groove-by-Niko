@@ -106,7 +106,8 @@
 <button id="export" class="primary" type="button">Exporter WAV</button>
 </section>
 <section class="deck bounce" aria-label="Enregistrement audio">
-<div><div class="overline">05 / PRISE AUDIO</div><h2>Enregistrer le son</h2><p class="hint">Pads, séquence et effets en direct · WAV stéréo · 2 min max · sans micro</p></div>
+<div><div class="overline">05 / PRISE AUDIO</div><h2>Enregistrer le son</h2><p class="hint">Pads, séquence et effets en direct · WAV stéréo · 10 min max · sans micro</p></div>
+<div class="record-clock"><span id="recTime">00:00 / 10:00</span><progress id="recProgress" max="600" value="0" aria-label="Secondes enregistrées"></progress></div>
 <button id="recordAudio" class="rec" aria-pressed="false" type="button">● REC audio</button>
 <div id="take" class="take" hidden><audio id="takeAudio" controls preload="metadata" aria-label="Écouter la dernière prise"></audio><a id="takeDownload" download="niko-pad16-prise.wav">Télécharger le WAV</a></div>
 </section>
