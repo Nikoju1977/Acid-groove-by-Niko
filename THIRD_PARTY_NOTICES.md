@@ -4,6 +4,7 @@
 - Author: verytired
 - Source: https://github.com/verytired/afterbirth/blob/7ea95d9676a757d240378e504446624c9d671cab/src/dsp/tr909.ts (BD recipe only)
 - Adaptation: `afterBirth909Kick` in `track-worker.js`, selected by the **Circuit 909 (MIT)** bank. The circuit-inspired recipe uses mathematical oscillators and generated noise, not Roland samples, firmware, or the AfterBirth sample ROMs.
+- Machine rack: `machine-dsp.js` also contains the transpiled pure DSP files `engine.ts`, `tr808.ts`, `tr606.ts`, and `tr909.ts` from the same commit, with a Studio Niko Design adapter. Metals in the 909 code are synthesized; no proprietary ROM content is included.
 - This portion is distributed under the MIT license below. No endorsement or affiliation with Roland or AfterBirth is implied.
 
 ```text

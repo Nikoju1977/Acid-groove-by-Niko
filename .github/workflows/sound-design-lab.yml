@@ -32,7 +32,11 @@ jobs:
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
               await page.goto('http://127.0.0.1:8765/');
               await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===216);
-              assert.equal(await page.locator('#soundBank option').count(),23);
+              assert.equal(await page.locator('#soundBank option').count(),28);
+              for(const name of ['Machines par style','Circuit 808 (MIT)','Circuit 606 (MIT)','Circuit 303 + 909 (MIT)','Circuit 909 (MIT)']) {
+                await page.locator('#soundBank').selectOption({value:name});
+                assert.equal(await page.locator('#soundBank').inputValue(),name);
+              }
               assert.equal(await page.locator('#styleBankSelect option').count(),16);
               await page.locator('#styleBankSelect').selectOption('9');
               await page.locator('#styleBankApply').click();
@@ -80,6 +84,7 @@ jobs:
               await page.locator('#labVoice').selectOption('manualA');
               await page.locator('#labPreview').click();
               await page.waitForFunction(()=>!document.querySelector('#labExport').disabled,{},{timeout:90000});
+              await page.locator('#soundBank').selectOption('Machines par style');
               await page.locator('#autoLength').selectOption('60');
               await page.locator('#autoWav24').click();
               await page.waitForFunction(()=>!document.querySelector('#approvalAudio').hidden,{},{timeout:90000});
