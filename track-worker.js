@@ -939,7 +939,7 @@ const morph=mp&&!opts.captureMidi&&opts.morph?.enabled?singularityMorph(sr,q.see
 const sampleGrains=mp&&!opts.captureMidi&&opts.sampleGrains?.enabled?singularitySampleGrains(sr,q.seed,opts.sampleGrains):null;
 const waveguide=mp&&!opts.captureMidi&&opts.waveguide?.enabled?singularityWaveguide(sr,q.seed,opts.waveguide):null;
 const clarity=mp&&!opts.captureMidi&&opts.clarity?.enabled?singularityClarity(sr,opts.clarity):null;
-const elite=mp&&!opts.captureMidi&&opts.elite?.enabled?globalThis.NikoElite.voice(sr,globalThis.NikoElite.search(q.seed,opts.elite.budget,opts.elite.target).best.g,opts.elite.mix):null;
+const elite=mp&&!opts.captureMidi&&opts.elite?.enabled?globalThis.NikoElite.voice(sr,globalThis.NikoElite.search(q.seed,opts.elite.budget,opts.elite.target,opts.elite.sustain).best.g,opts.elite.mix):null;
 const osFactor=Number(opts.fidelity?.factor),osL=mp&&!opts.stem&&!opts.captureMidi&&[2,4].includes(osFactor)?singularityOversample(osFactor):null,osR=osL?singularityOversample(osFactor):null;
 const spectral=mp&&!opts.captureMidi&&opts.spectral?.enabled?singularityFreeze(sr,q.seed,opts.spectral):null;
 const convolution=mp&&!opts.captureMidi&&opts.convolution?.enabled&&(!opts.stem||opts.stem==='fx'||opts.stem==='premaster'||(opts.stem==='pads'&&opts.clarity?.enabled))?singularityConvolver(sr,q.seed,opts.convolution):null;
