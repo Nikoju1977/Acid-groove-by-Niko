@@ -103,6 +103,15 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Durée du gel (s)<input id="spectralHold" type="number" min="1" max="8" value="2" step="1"></label>
 <label>Mélange spectral (%)<input id="spectralMix" type="range" min="0" max="100" value="30"></label>
 </div></fieldset>
+<fieldset><legend>SINGULARITY · Acoustic Space</legend>
+<label>Espace convolutionnel<select id="convRoom"><option value="off">Désactivé</option><option value="Studio">Studio</option><option value="Warehouse">Warehouse</option><option value="Hall">Hall</option><option value="Cathedral">Cathédrale</option></select></label>
+<div class="grid">
+<label>Taille de la salle (%)<input id="convSize" type="range" min="0" max="100" value="60"></label>
+<label>Amortissement (%)<input id="convDamping" type="range" min="0" max="100" value="60"></label>
+<label>Largeur acoustique (%)<input id="convWidth" type="range" min="0" max="100" value="70"></label>
+<label>Pré-délai (ms)<input id="convDelay" type="number" min="0" max="80" step="1" value="20"></label>
+<label>Mélange convolution (%)<input id="convMix" type="range" min="0" max="100" value="30"></label>
+</div></fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
