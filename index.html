@@ -128,6 +128,13 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Persistance (%)<input id="waveDecay" type="range" min="0" max="100" value="60"></label>
 <label>Mélange physique (%)<input id="waveMix" type="range" min="0" max="100" value="30"></label>
 </div></fieldset>
+<fieldset><legend>SINGULARITY · Perceptual Clarity</legend>
+<label>Clarté perceptive<select id="clarityEnabled"><option value="off">Désactivé</option><option value="on">Activé</option></select></label>
+<div class="grid">
+<label>Séparation fréquentielle (%)<input id="claritySeparation" type="range" min="0" max="100" value="65"></label>
+<label>Profondeur stéréo (%)<input id="clarityDepth" type="range" min="0" max="100" value="55"></label>
+<label>Protection des transitoires (%)<input id="clarityTransients" type="range" min="0" max="100" value="80"></label>
+</div></fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
