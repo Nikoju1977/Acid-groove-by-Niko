@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="core.js" defer></script>
 <script src="fx.js" defer></script>
+<script src="samples.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -38,27 +39,57 @@
 <h2 id="sample-title"><span id="padNumber">PAD 01</span> <span id="sampleName">Kick</span></h2>
 <canvas id="wave" width="640" height="128" aria-label="Forme d’onde de l’échantillon sélectionné"></canvas>
 <label class="file-label">Charger un sample <input id="sample" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac,.m4a"></label>
-<p class="hint">Lecture locale. 12 Mo et 15 s décodées par pad. Les samples importés restent en mémoire jusqu’au rechargement.</p>
+<p class="hint">Lecture locale. 12 Mo et 15 s décodées par pad. Les samples sont conservés dans ce navigateur, sans téléversement.</p>
 <div class="controls">
 <label>Niveau <output id="levelValue"></output><input type="range" id="level" min="0" max="100"></label>
 <label>Pan <output id="panValue"></output><input type="range" id="pan" min="-100" max="100"></label>
 <label>Accord <output id="tuneValue"></output><input type="range" id="tune" min="-24" max="24"></label>
 </div>
 <button id="resetPad" type="button" class="secondary">Rétablir le son du kit</button>
+<details id="trimPanel" class="fx-panel">
+<summary>Découper le sample</summary>
+<div class="controls fx-controls">
+<label>Début <output id="trimStartValue"></output><input id="trimStart" type="range" min="0" max="995"></label>
+<label>Fin <output id="trimEndValue"></output><input id="trimEnd" type="range" min="5" max="1000"></label>
+<label class="toggle"><input id="reverse" type="checkbox"> À l’envers</label>
+</div>
+<div class="sequence-actions"><button id="auditionClip" class="secondary" type="button">Écouter la découpe</button><button id="resetTrim" class="secondary" type="button">Réinitialiser la découpe</button></div>
+</details>
 <details id="fxPanel" class="fx-panel">
 <summary>Effets du pad <span id="fxBadge"></span></summary>
+<div class="fx-choice">
+<label>Préréglage <select id="fxPreset">
+<option value="">Choisir…</option><option value="dub">Dub spatial</option><option value="tape">Bande lo-fi</option>
+<option value="pulse">Pulsation filtrée</option><option value="lift">Impact club</option>
+</select></label>
 <label>Filtre <select id="filterType">
 <option value="off">Désactivé</option><option value="lowpass">Passe-bas</option>
 <option value="highpass">Passe-haut</option><option value="bandpass">Passe-bande</option><option value="notch">Coupe-bande</option>
+<option value="peaking">Égaliseur en cloche</option><option value="lowshelf">Tonalité graves</option><option value="highshelf">Tonalité aigus</option>
 </select></label>
+</div>
+<fieldset class="fx-group"><legend>Filtre &amp; couleur</legend>
 <div class="controls fx-controls">
 <label>Fréquence <output id="cutoffValue"></output><input id="cutoff" type="range" min="0" max="100"></label>
 <label>Résonance <output id="resonanceValue"></output><input id="resonance" type="range" min="0" max="100"></label>
+<label>Gain du filtre <output id="eqGainValue"></output><input id="eqGain" type="range" min="-18" max="18"></label>
 <label>Saturation <output id="driveValue"></output><input id="drive" type="range" min="0" max="100"></label>
+<label>Grain lo-fi <output id="crushValue"></output><input id="crush" type="range" min="0" max="100"></label>
+</div>
+</fieldset>
+<fieldset class="fx-group"><legend>Tremolo</legend>
+<div class="controls fx-controls"><label>Profondeur <output id="tremDepthValue"></output><input id="tremDepth" type="range" min="0" max="100"></label>
+<label>Vitesse <output id="tremRateValue"></output><input id="tremRate" type="range" min="10" max="160"></label></div>
+</fieldset>
+<fieldset class="fx-group"><legend>Écho &amp; espace</legend>
+<div class="controls fx-controls">
 <label>Dosage écho <output id="delayMixValue"></output><input id="delayMix" type="range" min="0" max="70"></label>
 <label>Temps d’écho <output id="delayTimeValue"></output><input id="delayTime" type="range" min="40" max="750"></label>
 <label>Répétitions <output id="feedbackValue"></output><input id="feedback" type="range" min="0" max="65"></label>
+<label>Dosage réverb <output id="verbMixValue"></output><input id="verbMix" type="range" min="0" max="70"></label>
+<label>Espace <select id="verbType"><option value="room">Pièce</option><option value="plate">Plaque</option><option value="hall">Salle</option></select></label>
 </div>
+</fieldset>
 <button id="resetFx" type="button" class="secondary">Réinitialiser les effets</button>
 </details>
 </section>
