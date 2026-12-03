@@ -148,3 +148,17 @@ test('export public : plafond de 600 s et durée exacte même à BPM impair',()=
   }
  }
 });
+
+test('Singularity grain pool is deterministic, stereo, bounded and non-silent',()=>{
+ const calc=(register,seed)=>{context.grainArgs={register,seed};return evaluate(`(()=>{const g=singularityGranular(12000,grainArgs.seed,{register:grainArgs.register,density:30,ms:150,spread:90,mix:80});let energy=0,side=0,peak=0,hash=0;for(let i=0;i<24000;i++){g.run(440,.15);if(!Number.isFinite(g.left)||!Number.isFinite(g.right))throw Error('nonfinite grain');energy+=g.left*g.left+g.right*g.right;side+=Math.abs(g.left-g.right);peak=Math.max(peak,Math.abs(g.left),Math.abs(g.right));hash=(Math.imul(hash,31)+Math.round(g.left*1e7))|0;}return {energy,side,peak,hash};})()`);};
+ const a=calc('Wide',42),b=calc('Wide',42),c=calc('Air',42),d=calc('Deep',42);
+ assert.deepEqual(a,b);assert(a.energy>0&&a.side>0&&a.peak<1);assert.notEqual(a.hash,c.hash);assert.notEqual(a.hash,d.hash);assert.notEqual(a.hash,calc('Wide',43).hash);
+});
+test('Granular rendering is opt-in, changes lead PCM and preserves kick PCM',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,granular)=>{context.grainOpts={...base,stem,granular};return evaluate(`(()=>{const e=makeEngine(grainOpts,8000);let hash=0,peak=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');peak=Math.max(peak,Math.abs(l[j]),Math.abs(r[j]));hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return {hash,peak};})()`);};
+ const enabled={enabled:true,register:'Wide',density:24,ms:120,spread:90,mix:80};
+ assert.deepEqual(calc('lead',undefined),calc('lead',{enabled:false}));
+ const a=calc('lead',enabled);assert(a.peak>0&&a.peak<=1);assert.notEqual(a.hash,calc('lead',undefined).hash);
+ assert.deepEqual(calc('kick',undefined),calc('kick',enabled));
+});
