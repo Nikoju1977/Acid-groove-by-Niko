@@ -36,6 +36,12 @@ Ouvre **Effets du pad** après avoir sélectionné un pad. Chaque pad a ses prop
 
 Dans **Sauvegarder ou restaurer un kit**, télécharge le fichier local `.nikokit`, puis ouvre-le sur un autre appareil depuis ce même panneau. Le kit contient les 4 patterns, le tempo, le swing, les réglages de chaque pad et les fichiers audio importés ; la dernière prise REC reste un WAV séparé. L’ouverture affiche un aperçu sans changer le kit en cours. Le remplacement exige une confirmation et une validation de tous les sons. Les originaux et les réglages sont conservés en local, sans téléversement.
 
+## Patch local avec le générateur ACID GROOVE
+
+Dans le générateur, lance une préécoute puis **Envoyer l’extrait au PAD 16**. De retour sur le sampler, sélectionne un pad et charge l’extrait. Le sample sauvegardé ne remplace un import personnel qu’après confirmation. Sous 240 BPM inclus, le tempo source est prérempli dans **Caler une boucle au BPM**.
+
+Dans le sampler, sélectionne **1, 2 ou 4 mesures** à **90–240 BPM**, puis **Envoyer le groove à ACID GROOVE**. Dans le générateur, charge le groove et règle son niveau. Il se répète au tempo de la piste dans la préécoute et dans le fichier, sans dérive cumulative. Retire le groove avant de modifier le tempo. La boîte de transfert garde seulement le dernier envoi par sens, accessible pendant 24 h, dans le navigateur et sur le même site. Rien n’est téléversé.
+
 ## Sources et tests
 
 - `sampler/core.js` : synthèse du kit, grille temporelle et encodage WAV.

@@ -7,6 +7,7 @@
 <meta name="description" content="NIKO PAD 16, sampler et boîte à rythmes open source par Niko Studio Design.">
 <title>NIKO PAD 16</title>
 <link rel="stylesheet" href="style.css">
+<script src="../audio-patch.js" defer></script>
 <script src="core.js" defer></script>
 <script src="fx.js" defer></script>
 <script src="samples.js" defer></script>
@@ -40,6 +41,7 @@
 <h2 id="sample-title"><span id="padNumber">PAD 01</span> <span id="sampleName">Kick</span></h2>
 <canvas id="wave" width="640" height="128" aria-label="Forme d’onde de l’échantillon sélectionné"></canvas>
 <label class="file-label">Charger un sample <input id="sample" type="file" accept="audio/*,.wav,.aif,.aiff,.mp3,.ogg,.flac,.m4a"></label>
+<div id="patchInbox" hidden><p class="hint" id="patchInboxNote"></p><button id="receivePreview" type="button" class="secondary">Charger l’extrait sur ce pad</button></div>
 <p class="hint">Lecture locale. 12 Mo et 15 s décodées par pad. Les samples sont conservés dans ce navigateur, sans téléversement.</p>
 <div class="controls">
 <label>Niveau <output id="levelValue"></output><input type="range" id="level" min="0" max="100"></label>
@@ -125,6 +127,8 @@
 <div><div class="overline">04 / SORTIE</div><h2>Exporter le pattern</h2><p class="hint">WAV 16 bits · 44,1 kHz · stéréo</p></div>
 <label>Mesures <select id="bars"><option value="1">1</option><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option><option value="16">16</option></select></label>
 <button id="export" class="primary" type="button">Exporter WAV</button>
+<button id="sendGroove" class="secondary" type="button">Envoyer le groove à ACID GROOVE</button>
+<a href="../" id="patchVisitGroove" class="pad-jump" hidden>Ouvrir le générateur</a>
 </section>
 <section class="deck bounce" aria-label="Enregistrement audio">
 <div><div class="overline">05 / PRISE AUDIO</div><h2>Enregistrer le son</h2><p class="hint">Pads, séquence et effets en direct · WAV stéréo · 10 min max · sans micro</p></div>

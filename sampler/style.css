@@ -37,3 +37,5 @@ label{display:block;color:var(--muted);font-size:.875rem;min-width:0}output{colo
 .kit-actions{display:flex;gap:.7rem 1rem;align-items:center;flex-wrap:wrap}
 #kitPreview:not([hidden]){border-top:1px solid var(--line);margin-top:.7rem;padding-top:.7rem}
 .kit-actions .file-label{max-width:100%}
+
+.pad-jump{color:var(--aqua)}

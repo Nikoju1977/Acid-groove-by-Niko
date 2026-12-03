@@ -73,6 +73,57 @@ const currentDirection = () => {
 const freeNote = $('inspirationNote').textContent;
 const tempos = new Map();
 let engine, job = null, loaded = false, approval = null, fileName = '';
+const patchStore=globalThis.NikoAudioPatch;
+let offeredGroove, groovePatch, offeredPreview, patchBusy=false;
+function refreshPatch(){
+  $('patchPanel').hidden=!offeredGroove&&!groovePatch;
+  $('patchLoad').hidden=!!groovePatch||!offeredGroove;
+  $('patchLoad').disabled=!loaded||!!job||patchBusy;
+  $('patchRemove').hidden=!groovePatch;$('patchRemove').disabled=!!job||patchBusy;
+  $('patchLevelWrap').hidden=!groovePatch;$('patchLevel').disabled=!!job;
+  const item=groovePatch||offeredGroove;
+  $('patchStatus').textContent=!item?'':groovePatch
+    ? item.name+' · '+item.bars+' mesure(s) à '+item.bpm+' BPM · boucle dans le mix.'
+    : item.name+' · '+item.bars+' mesure(s) à '+item.bpm+' BPM · prêt à charger.';
+  $('sendPreviewRow').hidden=!offeredPreview;
+  $('sendPreview').disabled=!!job||patchBusy;
+}
+async function checkGroove(){
+  try{offeredGroove=await patchStore?.get('toGroove');}catch{offeredGroove=null;}
+  refreshPatch();
+}
+$('patchLoad').onclick=async()=>{
+  if(patchBusy||job)return;
+  patchBusy=true;refreshPatch();
+  try{
+    const item=await patchStore.get('toGroove');
+    if(!item)throw Error('Aucun groove à charger.');
+    const layer=await patchStore.readLoop(item);
+    groovePatch={...layer,name:item.name};
+    bpm.value=item.bpm;changed();
+    status.textContent='Groove du PAD chargé. Lance une préécoute du mix.';
+  }catch(e){status.textContent='Patch indisponible : '+e.message;}
+  finally{patchBusy=false;refreshPatch();}
+};
+$('patchRemove').onclick=()=>{
+  if(job)return;groovePatch=null;changed();refreshPatch();
+};
+$('patchLevel').oninput=()=>{
+  $('patchLevelRead').textContent=$('patchLevel').value+' %';changed();
+};
+$('sendPreview').onclick=async()=>{
+  if(patchBusy||!offeredPreview)return;
+  patchBusy=true;refreshPatch();
+  try{
+    await patchStore.send(offeredPreview);
+    $('patchVisitPad').hidden=false;
+    status.textContent='Extrait envoyé au PAD 16. Choisis le pad de destination avant de le charger.';
+  }catch(e){status.textContent='Envoi impossible : '+e.message;}
+  finally{patchBusy=false;refreshPatch();}
+};
+window.addEventListener('pageshow',checkGroove);
+window.addEventListener('focus',checkGroove);
+
 
 function clearPlayer(player) {
   const url = player.getAttribute('src');
@@ -84,19 +135,30 @@ function clearPlayer(player) {
 }
 
 function clearAudio() {
-  approval = null;
+  approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
   clearPlayer(preview);
   clearPlayer(result);
   $('approve').disabled = true;
   $('downloadRow').hidden = true;
 }
 
+const fileSize = bytes => (bytes >= 1000000
+  ? (bytes / 1000000).toLocaleString('fr-FR',{maximumFractionDigits:1}) + ' Mo'
+  : Math.ceil(bytes / 1000) + ' ko');
+function updateFileSize() {
+  const bps = format.value === 'mp3' ? 40000 : 44100 * 2 * (format.value === 'wav24' ? 3 : 2);
+  const bytes = (+length.value || 0) * bps;
+  $('trackSize').textContent = 'Taille estimée : ' + fileSize(bytes) + '.'
+    + (bytes >= 100000000 ? ' Garde cet onglet ouvert pendant le rendu.' : '');
+}
 function refresh() {
+  updateFileSize();
   $('preview').disabled = !loaded || !!job;
   $('approve').disabled = !approval?.listened || !!job;
   $('cancel').hidden = !job;
   progress.hidden = !job;
   settings.forEach(control => { control.disabled = !!job || !loaded; });
+  refreshPatch();
 }
 
 function connect() {
@@ -126,6 +188,7 @@ function connect() {
     }
     if (message.type === 'approvalPreview' && job.type === 'preview') {
       approval = { opts: job.opts, format: job.format, listened: false };
+      offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
       preview.hidden = false;
       job = null;
@@ -139,7 +202,7 @@ function connect() {
       result.hidden = false;
       $('downloadRow').hidden = false;
       job = null;
-      status.textContent = 'Ton morceau est prêt.';
+      status.textContent = 'Ton morceau est prêt : ' + fileSize(message.blob.size) + '.';
       refresh();
     }
     if (message.type === 'error') {
@@ -161,6 +224,7 @@ function connect() {
 }
 
 function changed() {
+  updateFileSize();
   if (job || !loaded) return;
   clearAudio();
   status.textContent = 'Réglages mis à jour. Lance une nouvelle préécoute.';
@@ -170,14 +234,14 @@ inspiration.onchange = () => {
   const d = currentDirection();
   if (d) {
     style.value = d.style;
-    bpm.value = d.bpm ?? tempos.get(d.style);
+    bpm.value = groovePatch?.bpm ?? d.bpm ?? tempos.get(d.style);
     bank.value = d.bank;
   }
   $('inspirationNote').textContent = d?.note || freeNote;
   changed();
 };
 style.onchange = () => {
-  bpm.value = tempos.get(style.value);
+  bpm.value = groovePatch?.bpm ?? tempos.get(style.value);
   inspiration.value = '';
   $('inspirationNote').textContent = freeNote;
   changed();
@@ -190,11 +254,15 @@ $('newSeed').onclick = () => {
 $('preview').onclick = () => {
   if (!loaded || job || !bpm.reportValidity() || !seed.reportValidity()) return;
   if (!bpm.value || !seed.value) { status.textContent = 'Indique un BPM et une seed.'; return; }
+  if(groovePatch&&+bpm.value!==groovePatch.bpm){
+    status.textContent='Avec ce groove, règle le tempo à '+groovePatch.bpm+' BPM ou retire-le du mix.';return;
+  }
   clearAudio();
   const { note, bank: defaultBank, ...direction } = currentDirection() || {};
   const opts = {energy:85, complexity:80, emotion:70, analog:90, variations:75,
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
-    soundBank:bank.value, masterpiece:true, master:'Club'};
+    soundBank:bank.value, masterpiece:true, master:'Club', exactDuration:true};
+  if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value};}
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
   refresh();
@@ -233,4 +301,5 @@ preview.onplay = () => result.pause();
 result.onplay = () => preview.pause();
 
 connect();
+checkGroove();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
