@@ -397,4 +397,7 @@ Clarté perceptive|Perceptual clarity|Claridad perceptiva|Wahrnehmungsklarheit
 Séparation fréquentielle (%)|Frequency separation (%)|Separación frecuencial (%)|Frequenztrennung (%)
 Profondeur stéréo (%)|Stereo depth (%)|Profundidad estéreo (%)|Stereotiefe (%)
 Protection des transitoires (%)|Transient protection (%)|Protección de transitorios (%)|Transientenschutz (%)
+SINGULARITY · Ultra Fidelity|SINGULARITY · Ultra Fidelity|SINGULARITY · Ultra Fidelidad|SINGULARITY · Ultra Fidelity
+Suréchantillonnage du master|Master oversampling|Sobremuestreo del máster|Master-Oversampling
+Réduction de l’aliasing de la saturation finale. Le mode 4× augmente le temps de calcul.|Reduces aliasing from final saturation. The 4× mode increases processing time.|Reduce el aliasing de la saturación final. El modo 4× aumenta el tiempo de cálculo.|Reduziert Aliasing der finalen Sättigung. Der 4×-Modus erhöht die Rechenzeit.
 `;
