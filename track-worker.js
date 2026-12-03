@@ -1,4 +1,5 @@
 if(typeof importScripts==='function'){try{importScripts('./machine-dsp.js');}catch{}}
+if(typeof importScripts==='function'){try{importScripts('./recorded-conga.js','./recorded-shaker.js','./recorded-snare.js','./recorded-clave.js');}catch{globalThis.NikoRecordedDrumData=null;}}
 'use strict';
 // Original procedural arrangement engine. No samples or remote audio.
 const STYLES={
@@ -384,11 +385,45 @@ function technoBassStep(step,local,amount,isDrop){
 function technoPercStep(step,local,amount){
  return (local%4<2?[3,11]:[3,7,14]).includes(step)||(amount>.55&&local%8===7&&step===15);
 }
+// CC0 individual recorded hits; kick and low end keep their genre-specific DSP.
+function recordedKit(style){
+ if(!globalThis.NikoRecordedDrumData)return null;
+ if(/Afro House|Organic House/i.test(style))return {hat:['shaker',.15],perc:['conga',.23]};
+ if(/Tribal House|Tribal Techno/i.test(style))return {hat:['shaker',.12],perc:['clave',.17]};
+ if(/Jungle|Breakbeat|Big Beat|Liquid (?:DnB|Drum and Bass)/i.test(style))return {hat:['shaker',.08],snare:['snare',.34]};
+ if(/UK Garage|Garage House/i.test(style))return {snare:['snare',.24],perc:['clave',.13]};
+ return null;
+}
+const recordedPCM=new Map();
+function recordedHit(slot,sr,variant){
+ const [id,level]=slot,choose=variant%2,key=id+choose;
+ let src=recordedPCM.get(key);
+ if(!src){
+  const payload=globalThis.NikoRecordedDrumData?.[id]?.[choose];
+  if(!payload)return null;
+  const bytes=atob(payload);
+  src=new Float32Array(bytes.length/2);
+  for(let i=0;i<src.length;i++)src[i]=((bytes.charCodeAt(2*i+1)<<24>>16)|bytes.charCodeAt(2*i))/32768;
+  recordedPCM.set(key,src);
+ }
+ const ratio=24000/sr;
+ const out=new Float32Array(Math.max(1,Math.floor((src.length-1)/ratio)));
+ const gain=level*(.65+.11*variant);
+ for(let i=0;i<out.length;i++){
+  const t=i*ratio,j=Math.floor(t);out[i]=(src[j]+(src[j+1]-src[j])*(t-j))*gain;
+ }
+ return out;
+}
 function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSettings({}),design=null,machine=null){
+ const recordings=mode==='Machines par style'&&machine?recordedKit(machine.style):null;
  const r=rng(seed^0x6f35e291),p=LOW_END[fam],shape=BANK_PROFILES[BANK_NAMES.includes(mode)?mode:'Studio'];
  const heavy=fam==='hardcore'||fam==='hardstyle',tribal=fam==='tribe'||fam==='house';
  const nearest=(hz)=>{let f=440*2**((root-69)/12);while(f<hz*.75)f*=2;while(f>hz*1.5)f/=2;return f};
  function make(kind,v){
+ if(recordings?.[kind]){
+  const hit=recordedHit(recordings[kind],sr,v);
+  if(hit)return hit;
+ }
  if(machine&&(kind!=='kick'||machine.circuitKick)){
   const out=globalThis.NikoMachineDSP.drum(machine,sr,bpm,kind,v,controls,design);
   return out;
@@ -1023,4 +1058,4 @@ function approvalPreview(opts,sr=22050,emit=()=>{}){
  return {blob,dryBlob,seconds:frames/sr,section:targeted?.name??section.name,offset:first/sr};
 }
 
-self.onmessage=e=>{try{let m=e.data;if(m.type==='approvalPreview'){let opts=m.opts,score=null;if(m.optimize){const {best}=selectCandidate(opts,x=>{if(x.type!=='selection')self.postMessage(x)});score=best.score;opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};}const p=approvalPreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'approvalPreview',...p,seed:opts.seed,score});return;}if(m.type==='styles'){self.postMessage({type:'styles',styles:Object.entries(STYLES).map(([name,p])=>({name,bpm:p[0]}))});return}if(m.type==='plan'){self.postMessage({type:'plan',plan:plan(m.opts)});return}if(m.type==='render'){let opts=m.opts;if(m.format==='mixanalyse'){const report=analyzeMix(opts,x=>self.postMessage(x));self.postMessage({type:'mixReport',report});return;}if(m.format==='timeline'){const blob=timelinePreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'done',blob,format:'wav'});return;}if(m.format==='interpret'){for(let i=0;i<INTERPRETATIONS.length;i++){const interpretation=INTERPRETATIONS[i],o={...opts,interpretation},blob=candidatePreview(o);self.postMessage({type:'interpretPreview',interpretation,seed:opts.seed,blob});}self.postMessage({type:'auditionDone',count:INTERPRETATIONS.length});return;}if(m.format==='audition'){const {results}=selectCandidate(opts,x=>self.postMessage(x));const shortlist=results.filter(c=>c.valid).slice(0,3);for(let i=0;i<shortlist.length;i++){const c=shortlist[i],blob=candidatePreview({...opts,seed:c.seed});self.postMessage({type:'auditionPreview',rank:i+1,candidate:c,blob});}self.postMessage({type:'auditionDone',count:shortlist.length});return;}if(m.optimize){let {best}=selectCandidate(opts,x=>self.postMessage(x));opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};self.postMessage({type:'plan',plan:plan(opts)})}let blob=m.format==='mid'?midiFile(opts):render(opts,m.format,x=>self.postMessage(x));self.postMessage({type:'done',blob:m.publicExport&&['wav','wav24','mp3'].includes(m.format)?exportCredit(blob,m.format):blob,format:m.format==='wav24'?'wav':m.format})}}catch(err){self.postMessage({type:'error',message:String(err.message||err)})}};
+self.onmessage=e=>{try{let m=e.data;if(m.type==='approvalPreview'){let opts=m.opts,score=null;if(m.optimize){const {best}=selectCandidate(opts,x=>{if(x.type!=='selection')self.postMessage(x)});score=best.score;opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};}const p=approvalPreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'approvalPreview',...p,seed:opts.seed,score});return;}if(m.type==='styles'){self.postMessage({type:'styles',styles:Object.entries(STYLES).map(([name,p])=>({name,bpm:p[0],recorded:Object.values(recordedKit(name)||{}).map(slot=>slot[0])}))});return}if(m.type==='plan'){self.postMessage({type:'plan',plan:plan(m.opts)});return}if(m.type==='render'){let opts=m.opts;if(m.format==='mixanalyse'){const report=analyzeMix(opts,x=>self.postMessage(x));self.postMessage({type:'mixReport',report});return;}if(m.format==='timeline'){const blob=timelinePreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'done',blob,format:'wav'});return;}if(m.format==='interpret'){for(let i=0;i<INTERPRETATIONS.length;i++){const interpretation=INTERPRETATIONS[i],o={...opts,interpretation},blob=candidatePreview(o);self.postMessage({type:'interpretPreview',interpretation,seed:opts.seed,blob});}self.postMessage({type:'auditionDone',count:INTERPRETATIONS.length});return;}if(m.format==='audition'){const {results}=selectCandidate(opts,x=>self.postMessage(x));const shortlist=results.filter(c=>c.valid).slice(0,3);for(let i=0;i<shortlist.length;i++){const c=shortlist[i],blob=candidatePreview({...opts,seed:c.seed});self.postMessage({type:'auditionPreview',rank:i+1,candidate:c,blob});}self.postMessage({type:'auditionDone',count:shortlist.length});return;}if(m.optimize){let {best}=selectCandidate(opts,x=>self.postMessage(x));opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};self.postMessage({type:'plan',plan:plan(opts)})}let blob=m.format==='mid'?midiFile(opts):render(opts,m.format,x=>self.postMessage(x));self.postMessage({type:'done',blob:m.publicExport&&['wav','wav24','mp3'].includes(m.format)?exportCredit(blob,m.format):blob,format:m.format==='wav24'?'wav':m.format})}}catch(err){self.postMessage({type:'error',message:String(err.message||err)})}};

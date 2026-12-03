@@ -108,6 +108,21 @@ const currentDirection = () => {
 };
 const freeNote = $('inspirationNote').textContent;
 const tempos = new Map();
+const recordedByStyle=new Map();
+const recordedLabels={
+ 'shaker,conga':'Prises studio : shaker et congas.',
+ 'shaker,clave':'Prises studio : shaker et claves.',
+ 'shaker,snare':'Prises studio : shaker et caisse claire.',
+ 'snare,clave':'Prises studio : caisse claire et claves.'
+};
+function showRecordedInstruments(){
+ const hint=$('recordedInstruments');if(!hint)return;
+ const key=(recordedByStyle.get(style.value)||[]).join(',');
+ const label=bank.value==='Machines par style'?recordedLabels[key]:null;
+ hint.hidden=!label;
+ hint.textContent=label||'';
+}
+
 let engine, job = null, loaded = false, approval = null, fileName = '';
 const patchStore=globalThis.NikoAudioPatch;
 // Keep the French source; the live locale observer can then retranslate
@@ -218,6 +233,7 @@ function updateFileSize() {
     + (bytes >= 100000000 ? ' Garde cet onglet ouvert pendant le rendu.' : '');
 }
 function refresh() {
+  showRecordedInstruments();
   updateFileSize();
   $('preview').disabled = !loaded || !!job;
   $('approve').disabled = !approval?.listened || !!job;
@@ -238,7 +254,8 @@ function connect() {
     if (message.type === 'styles') {
       const current = style.value;
       style.replaceChildren();
-      for (const {name, bpm: tempo} of message.styles) {
+      for (const {name, bpm: tempo, recorded} of message.styles) {
+        recordedByStyle.set(name,recorded);
         tempos.set(name, tempo);
         style.add(new Option(name, name));
       }
@@ -297,6 +314,7 @@ function connect() {
 }
 
 function changed() {
+  showRecordedInstruments();
   updateFileSize();
   if (job || !loaded) return;
   clearAudio();

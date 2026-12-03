@@ -36,3 +36,16 @@ SOFTWARE.
 - Unmodified vendored WebAssembly/JS module from [upstream release](https://github.com/Signalsmith-Audio/signalsmith-stretch/blob/88061fd4eda56a2353c5d65c74aa3f4ccf76f9da/web/release/SignalsmithStretch.mjs), Git blob `7d5cae72e77a84143ed91ba12fc91b806dc4d9d1`.
 - The original [MIT notice](sampler/vendor/SignalsmithStretch.LICENSE.txt) accompanies the module. The adapter does not use a remote audio service.
 - Signalsmith Stretch’s upstream CMake declares [Signalsmith Linear 0.6.6](https://github.com/Signalsmith-Audio/linear/tree/0.6.6) for its transforms. Its [MIT notice](sampler/vendor/SignalsmithLinear.LICENSE.txt) is included separately.
+
+## VCSL — recorded percussion (CC0-1.0)
+
+Versilian Studios LLC / VCSL contributors: https://versilian-studios.com/vcsl/ ; [pinned CC0 dedication](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE). Individual hits, not loops or recordings of commercial tracks. Studio Niko Design adapted these WAVs to mono 24 kHz PCM16, aligned transients, trimmed tails with fades and adjusted peak levels.
+
+- [Conga_HitN_v2_rr1_Sum.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Conga/Conga_HitN_v2_rr1_Sum.wav) · Git blob `9a0630a1212d56e838c98f87a8c6a68e9b4e9b9c`.
+- [Conga_HitN_v2_rr2_Sum.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Conga/Conga_HitN_v2_rr2_Sum.wav) · Git blob `3e4fd53fc0836f0b1609b64ef090f3ed8ceecb91`.
+- [Mid_ShakerHighFaster_Down_rr1.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerHighFaster_Down_rr1.wav) · Git blob `d04a94860571471202fbf14cfcb4cc90a15ef873`.
+- [Mid_ShakerHighFaster_Down_rr2.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Shaker%2C%20Small/Mid_ShakerHighFaster_Down_rr2.wav) · Git blob `45d0c9daa1e7891595c4134ae72ef9eedc0536eb`.
+- [snare_f1.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Legacy%20Snares/OldSnare/snare_f1.wav) · Git blob `365a9a0e46a2753be2a7d2f829e928e7ff589f0a`.
+- [snare_f2.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Legacy%20Snares/OldSnare/snare_f2.wav) · Git blob `9c2b1fa85a153ce59db110b4ca38eef27a33af99`.
+- [Claves2_Hit_v1_rr1_Mid.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Claves/Claves2_Hit_v1_rr1_Mid.wav) · Git blob `9f0cd27df65f6c7b9d20204a962e06ceb7c4193c`.
+- [claves_mf_2.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Claves/Legacy/claves_mf_2.wav) · Git blob `2f7487291a0237f872291f0755f5a62a69dcc007`.
