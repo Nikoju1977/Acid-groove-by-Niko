@@ -4,7 +4,8 @@ const $ = id => document.getElementById(id);
 const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
 const seed = $('autoSeed'), bank = $('soundBank'), format = $('exportFormat');
 const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
-const settings = [style, length, bpm, seed, bank, format, $('newSeed')];
+const grainControls=['grainEnabled','grainRegister','grainDensity','grainMs','grainSpread','grainMix'].map($);
+const settings = [style, length, bpm, seed, bank, format, $('newSeed'), ...grainControls];
 const inspiration = $('inspiration');
 const artistSearch = $('artistSearch');
 settings.push(inspiration, artistSearch);
@@ -279,13 +280,14 @@ style.onchange = () => {
   $('inspirationNote').textContent = freeNote;
   changed();
 };
-for (const control of [length, bpm, seed, bank, format]) control.addEventListener('input', changed);
+for (const control of [length, bpm, seed, bank, format, ...grainControls]) control.addEventListener('input', changed);
 $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
 };
 $('preview').onclick = () => {
   if (!loaded || job || patchBusy || !bpm.reportValidity() || !seed.reportValidity()) return;
+  if(grainControls.some(control=>!control.reportValidity()))return;
   if (!bpm.value || !seed.value) { status.textContent = 'Indique un BPM et une seed.'; return; }
   if(groovePatch&&+bpm.value!==groovePatch.bpm){
     status.textContent='Avec ce groove, règle le tempo à '+groovePatch.bpm+' BPM ou retire-le du mix.';return;
@@ -294,7 +296,7 @@ $('preview').onclick = () => {
   const { note, bank: defaultBank, ...direction } = currentDirection() || {};
   const opts = {energy:85, complexity:80, emotion:70, analog:90, variations:75,
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
-    soundBank:bank.value, masterpiece:true, master:'Club', exactDuration:true};
+    soundBank:bank.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
