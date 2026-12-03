@@ -195,3 +195,16 @@ test('Spectral hybrid mode changes lead PCM but not isolated kick',()=>{
  assert.notEqual(calc('lead',undefined),calc('lead',enabled));
  assert.equal(calc('kick',undefined),calc('kick',enabled));
 });
+
+test('partitioned convolution impulse produces deterministic delayed stereo tail',()=>{
+ const calc=(room,width)=>{context.convArgs={room,width};return evaluate(`(()=>{const v=singularityConvolver(8000,42,{...convArgs,size:60,damping:60,predelay:20,mix:80});let early=0,tail=0,side=0,peak=0,hash=0;for(let i=0;i<24000;i++){v.run(i===0?.5:0);if(!Number.isFinite(v.left)||!Number.isFinite(v.right))throw Error('nonfinite convolution');if(i<512)early+=Math.abs(v.left)+Math.abs(v.right);if(i>1200)tail+=v.left*v.left+v.right*v.right;side+=Math.abs(v.left-v.right);peak=Math.max(peak,Math.abs(v.left),Math.abs(v.right));hash=(Math.imul(hash,31)+Math.round(v.left*1e7))|0;}return {early,tail,side,peak,hash};})()`);};
+ const a=calc('Warehouse',70);assert.equal(a.early,0);assert(a.tail>0&&a.side>0&&a.peak<=.6);assert.deepEqual(a,calc('Warehouse',70));assert.notEqual(a.hash,calc('Hall',70).hash);assert.equal(calc('Warehouse',0).side,0);
+});
+test('acoustic convolution changes FX stem without modifying kick or bass',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,convolution)=>{context.convOpts={...base,stem,convolution};return evaluate(`(()=>{const e=makeEngine(convOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,room:'Studio',size:50,mix:80,width:80};
+ assert.equal(calc('fx',undefined),calc('fx',{enabled:false}));
+ assert.notEqual(calc('fx',undefined),calc('fx',enabled));
+ for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
+});
