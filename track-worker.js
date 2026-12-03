@@ -769,6 +769,32 @@ function singularityClarity(sr,controls={}){
  }};
 }
 
+// SINGULARITY V8: polyphase Blackman-windowed sinc interpolation and FIR decimation.
+// Only the master nonlinear stage is oversampled; fixed 24-sample latency.
+function singularityOversample(factor=2){
+ factor=factor===4?4:2;
+ const radius=12,taps=2*radius+1,highTaps=2*radius*factor+1,cut=.45;
+ const kernel=(x,limit,fc)=>{if(Math.abs(x)>limit)return 0;const w=.42+.5*Math.cos(Math.PI*x/limit)+.08*Math.cos(2*Math.PI*x/limit);return w*(Math.abs(x)<1e-12?2*fc:Math.sin(2*Math.PI*fc*x)/(Math.PI*x));};
+ const phases=Array.from({length:factor},(_,p)=>{const a=Float64Array.from({length:taps},(_,k)=>kernel(k-radius+p/factor,radius,cut));const sum=a.reduce((s,v)=>s+v,0);for(let i=0;i<taps;i++)a[i]/=sum;return a;});
+ const down=Float64Array.from({length:highTaps},(_,k)=>kernel(k-radius*factor,radius*factor,cut/factor));
+ const sum=down.reduce((s,v)=>s+v,0);for(let i=0;i<highTaps;i++)down[i]/=sum;
+ const base=new Float64Array(taps*2),hi=new Float64Array(highTaps*2);
+ let bp=0,hp=0;
+ return {latency:2*radius,run(x){
+  base[bp]=base[bp+taps]=Number.isFinite(x)?x:0;
+  let output=0;
+  for(let p=0;p<factor;p++){
+   const h=phases[p];let v=0;
+   for(let k=0;k<taps;k++)v+=h[k]*base[bp+taps-k];
+   hi[hp]=hi[hp+highTaps]=Math.tanh(v);
+   if(p===0){for(let k=0;k<highTaps;k++)output+=down[k]*hi[hp+highTaps-k];}
+   if(++hp===highTaps)hp=0;
+  }
+  if(++bp===taps)bp=0;
+  return output;
+ }};
+}
+
 function makeEngine(opts,sr=44100){const q=plan(opts),mp=q.masterpiece,[,,baseDrive,baseDensity,swing]=q.p,drive=mp?clamp(baseDrive*(.55+.6*mp.analog),0,1):baseDrive,density=mp?clamp(baseDensity*(.55+.55*mp.complexity),.2,.99):baseDensity,mode=q.p[1],rand=rng(q.seed),noise=rng(q.seed^0x7f4a7c15),scales=[[0,3,5,7,10],[0,2,3,5,7,10],[0,1,4,5,7,8,11],[0,3,5,7,8,10]],scale=SCALES[q.scaleName]||scales[mode],root=q.key===null?33+Math.floor(rand()*7):36+q.key,stepSamples=sr*60/q.bpm/4;
 const profile=(q.mix>=.5&&q.fusion?q.fusion:q.style)||'Acid Techno',tribal=/Tribe|Tribal|Hardgroove|Spiral|Tekno|Tek 23/i.test(profile),broken=/Jungle|Breakcore|Crossbreed|Darkstep|Techstep|Drum and Bass|DnB|Neurofunk|Breaks/i.test(profile),garage=/Garage|Bassline House/i.test(profile),hard=/Hardcore|Gabber|Frenchcore|Speedcore|Terrorcore|Splittercore|Rawstyle|Extra Raw|Schranz/i.test(profile),psy=mode===2,reverse=/Reverse Bass|Hardstyle|Rawstyle|Jumpstyle|Donk/i.test(profile),dub=/Dub Techno|Deep Acid|Liquid DnB/i.test(profile);
 const quantize=n=>{let best=n,d=Infinity;for(let i=Math.floor((n-root)/12)-1;i<=Math.floor((n-root)/12)+1;i++)for(const p of scale){let k=root+i*12+p;if(Math.abs(k-n)<d){d=Math.abs(k-n);best=k}}return best<24?best+12:best>84?best-12:best};
@@ -779,6 +805,7 @@ const morph=mp&&!opts.captureMidi&&opts.morph?.enabled?singularityMorph(sr,q.see
 const sampleGrains=mp&&!opts.captureMidi&&opts.sampleGrains?.enabled?singularitySampleGrains(sr,q.seed,opts.sampleGrains):null;
 const waveguide=mp&&!opts.captureMidi&&opts.waveguide?.enabled?singularityWaveguide(sr,q.seed,opts.waveguide):null;
 const clarity=mp&&!opts.captureMidi&&opts.clarity?.enabled?singularityClarity(sr,opts.clarity):null;
+const osFactor=Number(opts.fidelity?.factor),osL=mp&&!opts.stem&&!opts.captureMidi&&[2,4].includes(osFactor)?singularityOversample(osFactor):null,osR=osL?singularityOversample(osFactor):null;
 const spectral=mp&&!opts.captureMidi&&opts.spectral?.enabled?singularityFreeze(sr,q.seed,opts.spectral):null;
 const convolution=mp&&!opts.captureMidi&&opts.convolution?.enabled&&(!opts.stem||opts.stem==='fx'||opts.stem==='premaster'||(opts.stem==='pads'&&opts.clarity?.enabled))?singularityConvolver(sr,q.seed,opts.convolution):null;
 const machineProfile=resolveMachineBank(q,opts),machineVoice=machineProfile?.acid?globalThis.NikoMachineDSP.bass303(sr,machineProfile):null;
@@ -839,7 +866,7 @@ if(loop){
   a+=(loop.pcm[2*i]+(loop.pcm[2*k]-loop.pcm[2*i])*t)*amount;
   b+=(loop.pcm[2*i+1]+(loop.pcm[2*k+1]-loop.pcm[2*i+1])*t)*amount;}
 }
-if(stem){const idx=MIX_CHANNELS.indexOf(stem),x=idx<0?a:buses[idx].l,y=idx<0?b:buses[idx].r;l=x*.5*fade;r=y*.5*fade;}else if(mp){dcL+=(a-dcL)*hp;dcR+=(b-dcR)*hp;a-=dcL;b-=dcR;lpL+=(a-lpL)*lp;lpR+=(b-lpR)*lp;a=lpL;b=lpR;let peak=Math.max(Math.abs(a),Math.abs(b)),rate=peak>envMaster?Math.min(1,250/sr):Math.min(1,12/sr);envMaster+=(peak-envMaster)*rate;let target=envMaster>master.threshold?Math.pow(master.threshold/envMaster,1-1/master.ratio):1;masterGain+=(target-masterGain)*Math.min(1,(target<masterGain?180:15)/sr);l=Math.tanh(a*master.gain*masterGain/master.ceiling)*master.ceiling*fade;r=Math.tanh(b*master.gain*masterGain/master.ceiling)*master.ceiling*fade}else{l=Math.tanh(a*1.25)*.90*fade;r=Math.tanh(b*1.25)*.90*fade;}L[j]=float?clamp(l,-1,1):Math.round(clamp(l,-1,1)*32767);R[j]=float?clamp(r,-1,1):Math.round(clamp(r,-1,1)*32767)}return [L,R]}
+if(stem){const idx=MIX_CHANNELS.indexOf(stem),x=idx<0?a:buses[idx].l,y=idx<0?b:buses[idx].r;l=x*.5*fade;r=y*.5*fade;}else if(mp){dcL+=(a-dcL)*hp;dcR+=(b-dcR)*hp;a-=dcL;b-=dcR;lpL+=(a-lpL)*lp;lpR+=(b-lpR)*lp;a=lpL;b=lpR;let peak=Math.max(Math.abs(a),Math.abs(b)),rate=peak>envMaster?Math.min(1,250/sr):Math.min(1,12/sr);envMaster+=(peak-envMaster)*rate;let target=envMaster>master.threshold?Math.pow(master.threshold/envMaster,1-1/master.ratio):1;masterGain+=(target-masterGain)*Math.min(1,(target<masterGain?180:15)/sr);const al=a*master.gain*masterGain/master.ceiling,br=b*master.gain*masterGain/master.ceiling;l=(osL?osL.run(al):Math.tanh(al))*master.ceiling*fade;r=(osR?osR.run(br):Math.tanh(br))*master.ceiling*fade}else{l=Math.tanh(a*1.25)*.90*fade;r=Math.tanh(b*1.25)*.90*fade;}L[j]=float?clamp(l,-1,1):Math.round(clamp(l,-1,1)*32767);R[j]=float?clamp(r,-1,1):Math.round(clamp(r,-1,1)*32767)}return [L,R]}
 return {q,total,block,theme:composition.theme,fam,identity,machineProfile,collectMidi(){if(!midiEvents)throw Error('MIDI capture disabled');while(step+1<q.bars*16){frame=Math.ceil(next);trigger()}return midiEvents}}}
 function header(n,sr,bits=16){const align=bits/8*2;const b=new ArrayBuffer(44),v=new DataView(b);const s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};s(0,'RIFF');v.setUint32(4,36+n*align,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*align,true);v.setUint16(32,align,true);v.setUint16(34,bits,true);s(36,'data');v.setUint32(40,n*align,true);return b}
 
