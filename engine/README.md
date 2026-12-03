@@ -35,3 +35,7 @@ python -m unittest discover -s tests -p test_acoustic_lab.py -v
 Requirements: Python 3.12+, FFmpeg and ffprobe on PATH. No additional Python package or network service. The export path must not already exist. The report concerns the supplied signal and does not guarantee audible superiority, lack of phase problems, musical key preservation, or model availability. Neural inference and listening comparisons remain mandatory before claiming professional artistic results.
 
 References: ITU-R BS.1770 (https://www.itu.int/rec/R-REC-BS.1770), EBU R128 (https://tech.ebu.ch/publications/r128), EBU Tech 3341 and 3342, FFmpeg loudnorm (https://ffmpeg.org/ffmpeg-filters.html#loudnorm).
+
+
+## SINGULARITY Granular v1
+Optional real-time grain layer in the procedural worker, before mastering. Fixed 12-voice pool, seeded harmonic sources with harmonic-limited tables, Hann windows, independent pitch drift and equal-power stereo pan. Density 4–36 grains/s, length 30–180 ms, stereo spread and mix 0–100%, Deep/Wide/Air register. Lower octave is restricted to melodic voices above 360 Hz at trigger time to avoid sub-bass congestion. Settings are frozen with the approved preview. Legacy mode remains default. No imported-sample granulation, spectral freeze, or neural generation is implemented by this module. Tests check finite deterministic output, register differences and unchanged isolated kick.
