@@ -1,0 +1,84 @@
+'use strict';
+
+const { chromium, devices } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
+
+(async () => {
+  const browser = await chromium.launch({headless:true});
+  try {
+    const page = await browser.newPage({...devices['Galaxy S9+'],acceptDownloads:true});
+    const errors = [], external = [];
+    page.on('pageerror', err => errors.push(err.message));
+    page.on('request', req => {
+      if (/^https?:/.test(req.url()) && new URL(req.url()).origin !== new URL(base).origin) external.push(req.url());
+    });
+    if (process.env.NIKO_LAME_TEST_ASSET) {
+      await page.route('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js',
+        async route => route.fulfill({ path: process.env.NIKO_LAME_TEST_ASSET, contentType:'text/javascript' }));
+    }
+    await page.goto(base);
+    await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===216);
+    assert.equal(await page.locator('#soundBank option').count(),28);
+    assert.equal(await page.locator('#neuralConfig,#postMaster,#tripleChain,#synths,#studioMixer').count(),0);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
+
+    await page.locator('#artistSearch').fill('trick');
+    assert.match(await page.locator('#artistMatches').textContent(),/1 inspiration/);
+    await page.locator('#inspiration').selectOption('genetrick');
+    assert.equal(await page.locator('#autoStyle').inputValue(),'Progressive Psy');
+    await page.locator('summary').click();
+    assert.equal(await page.locator('#autoBpm').inputValue(),'138');
+    assert.equal(await page.locator('#soundBank').inputValue(),'Psy Precision');
+    await page.locator('#artistSearch').fill('nom absent');
+    assert.match(await page.locator('#artistMatches').textContent(),/Aucun profil/);
+    assert.equal(await page.locator('#inspiration').inputValue(),'genetrick');
+    await page.locator('#autoLength').selectOption('10');
+    const start = async () => {
+      await page.locator('#preview').click();
+      await page.locator('#previewAudio').waitFor();
+      assert(await page.locator('#approve').isDisabled());
+    };
+    async function render(kind) {
+      await page.locator('#exportFormat').selectOption(kind);
+      await start();
+      await page.locator('#previewAudio').evaluate(async a=>{ a.playbackRate=8; await a.play(); });
+      await page.waitForFunction(()=>!document.querySelector('#approve').disabled);
+      await page.locator('#approve').click();
+      await page.waitForFunction(()=>!document.querySelector('#downloadRow').hidden ||
+        document.querySelector('#status').textContent.startsWith('Rendu impossible'),{},{timeout:90000});
+      assert(await page.locator('#download').isVisible(), await page.locator('#status').textContent());
+      const dl = page.waitForEvent('download');
+      await page.locator('#download').click();
+      const download = await dl;
+      const output = await fs.readFile(await download.path());
+      if (process.env.NIKO_TEST_EXPORTS) await fs.writeFile(process.env.NIKO_TEST_EXPORTS + '/niko-' + kind,output);
+      return output;
+    }
+
+    await start();
+    await page.locator('#autoStyle').selectOption({label:'Acidcore'});
+    assert(await page.locator('#previewAudio').isHidden());
+    assert.equal(await page.locator('#inspiration').inputValue(),'');
+    for (const [kind,bits] of [['wav24',24],['wav',16]]) {
+      const file = await render(kind);
+      assert.equal(file.toString('ascii', 0, 4), 'RIFF');
+      assert.equal(file.readUInt32LE(4), file.length-8);
+      assert.equal(file.readUInt16LE(22), 2);
+      assert.equal(file.readUInt32LE(24), 44100);
+      assert.equal(file.readUInt16LE(34), bits);
+      assert(file.subarray(44, 44 + file.readUInt32LE(40)).some(x=>x!==0));
+      assert.match(file.subarray(44 + file.readUInt32LE(40)).toString('ascii'), /INFOIART....Niko Studio Design/);
+    }
+    assert.deepEqual(external,[]);
+    const mp3 = await render('mp3');
+    assert.equal(mp3.toString('ascii',0,3),'ID3');
+    assert.equal(mp3.toString('ascii',10,14),'TPE1');
+    assert.equal(mp3.toString('ascii',21,10+mp3[9]),'Niko Studio Design');
+    assert.equal(mp3[10+mp3[9]],255);
+    assert(mp3.length>100000);
+    assert.deepEqual(errors,[]);
+    console.log('Mobile Chromium : recherche, préécoute, WAV 16/24, MP3 et métadonnées vérifiés.');
+  } finally { await browser.close(); }
+})().catch(err=>{console.error(err);process.exit(1);});

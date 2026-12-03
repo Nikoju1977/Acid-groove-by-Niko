@@ -1,4 +1,4 @@
-name: Sound Design Lab validation
+name: ACID GROOVE generator validation
 on:
   pull_request:
   push:
@@ -22,86 +22,4 @@ jobs:
           /tmp/acid-smoke/node_modules/.bin/playwright install --with-deps chromium
           python3 -m http.server 8765 > /tmp/acid-server.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
-          node <<'JS'
-          const {chromium}=require('/tmp/acid-smoke/node_modules/playwright');
-          const assert=require('node:assert/strict');
-          (async()=>{
-            const browser=await chromium.launch({headless:true});
-            try {
-              const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
-              const errors=[];page.on('pageerror',e=>errors.push(e.message));
-              await page.goto('http://127.0.0.1:8765/');
-              await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===216);
-              assert.equal(await page.locator('#soundBank option').count(),28);
-              for(const name of ['Machines par style','Circuit 808 (MIT)','Circuit 606 (MIT)','Circuit 303 + 909 (MIT)','Circuit 909 (MIT)']) {
-                await page.locator('#soundBank').selectOption({value:name});
-                assert.equal(await page.locator('#soundBank').inputValue(),name);
-              }
-              assert.equal(await page.locator('#styleBankSelect option').count(),16);
-              await page.locator('#styleBankSelect').selectOption('9');
-              await page.locator('#styleBankApply').click();
-              assert.equal(await page.locator('#autoStyle').inputValue(),'Organic Afro House');
-              assert.equal(await page.locator('#soundBank').inputValue(),'Afro Organic');
-              assert((await page.locator('#acePrompt').inputValue()).includes('afro house'));
-              assert((await page.locator('#cppPrompt').inputValue()).includes('natural percussion'));
-              await page.locator('#autoStyle').selectOption('Acidcore');
-              await page.locator('#soundBank').selectOption('Studio');
-              {
-                assert.equal(await page.locator('#tripleChain').count(),1);
-                const prompt2 = page.locator('#acePrompt'), prompt3 = page.locator('#cppPrompt');
-                const initial2 = await prompt2.inputValue(), initial3 = await prompt3.inputValue();
-                for (const id of ['acePrompt', 'cppPrompt']) assert(await page.locator('#'+id+'Apply').isDisabled());
-                await page.locator('#acePromptBank').selectOption({label:'Deep Dub'});
-                assert.equal(await prompt2.inputValue(), initial2);
-                await page.locator('#acePromptApply').click();
-                assert.match(await prompt2.inputValue(), /warm dub chords/);
-                assert.equal(await prompt3.inputValue(), initial3);
-                const applied2 = await prompt2.inputValue();
-                await page.locator('#cppPromptBank').selectOption({label:'Warehouse Raw'});
-                await page.locator('#cppPromptApply').click();
-                assert.match(await prompt3.inputValue(), /Clarify transients/);
-                assert.equal(await prompt2.inputValue(), applied2);
-                for (const bank of ['Deep Dub','Warehouse Raw','Tribal Organic']) await page.locator('#soundBank').selectOption({label:bank});
-                await page.locator('#soundBank').selectOption('Studio');
-                assert(await page.locator('#chainEnabled').isDisabled());
-              }
-              await page.locator('#labAdvanced summary').click();
-              await page.locator('#labEnable').check();
-              await page.locator('#labLinkAcid').selectOption('A');
-              await page.locator('#labName').fill('CI patch');
-              await page.locator('#labSave').click();
-              await page.locator('#labNeutral').click();
-              await page.locator('#labLoad').click();
-              assert(await page.locator('#labEnable').isChecked());
-              assert.equal(await page.locator('#labLinkAcid').inputValue(),'A');
-              await page.locator('#labVoice').selectOption('acid');
-              await page.locator('#labPreview').click();
-              await page.waitForFunction(()=>!document.querySelector('#labExport').disabled,{},{timeout:90000});
-              const downloadPromise=page.waitForEvent('download');
-              await page.locator('#labExport').click();
-              const download=await downloadPromise;
-              assert(download.suggestedFilename().endsWith('.wav'));
-              await page.locator('#labVoice').selectOption('manualA');
-              await page.locator('#labPreview').click();
-              await page.waitForFunction(()=>!document.querySelector('#labExport').disabled,{},{timeout:90000});
-              await page.locator('#soundBank').selectOption('Machines par style');
-              await page.locator('#autoLength').selectOption('60');
-              await page.locator('#autoWav24').click();
-              await page.waitForFunction(()=>!document.querySelector('#approvalAudio').hidden,{},{timeout:90000});
-              assert(await page.locator('#approvalAccept').isDisabled());
-              assert(await page.locator('#autoDownload').isDisabled());
-              await page.locator('#autoSeed').fill('12345');
-              await page.locator('#approvalAudio').dispatchEvent('ended');
-              assert(await page.locator('#approvalAccept').isDisabled());
-              await page.locator('#approvalRetry').click();
-              await page.waitForFunction(()=>!document.querySelector('#approvalAudio').hidden,{},{timeout:90000});
-              await page.locator('#approvalAudio').dispatchEvent('ended');
-              assert(await page.locator('#approvalAccept').isEnabled());
-              await page.locator('#approvalAccept').click();
-              assert(await page.locator('#autoCancel').isEnabled());
-              await page.locator('#autoCancel').click();
-              assert.deepEqual(errors,[]);
-            } finally {await browser.close();}
-          })().catch(e=>{console.error(e);process.exit(1)});
-          JS
-          NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/post-master-browser.cjs
+          NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/generator-browser.cjs
