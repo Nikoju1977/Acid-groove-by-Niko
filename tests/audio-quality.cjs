@@ -258,3 +258,13 @@ test('clarity changes pads but not isolated kick, bass or lead',()=>{
  assert.notEqual(calc('pads',undefined),calc('pads',enabled));
  for(const stem of ['kick','bass','lead'])assert.equal(calc(stem,undefined),calc(stem,enabled));
 });
+
+test('oversampled saturation reduces 18 kHz alias from a 10 kHz sine at 48 kHz',()=>{
+ const calc=factor=>{context.osFactorTest=factor;return evaluate(`(()=>{const o=osFactorTest>1?singularityOversample(osFactorTest):null;let ar=0,ai=0,fr=0,fi=0,peak=0;for(let i=0;i<9600;i++){const x=2*Math.sin(tau*10000*i/48000),y=o?o.run(x):Math.tanh(x);if(!Number.isFinite(y))throw Error('invalid oversampling PCM');if(i>=4800){ar+=y*Math.cos(tau*18000*i/48000);ai+=y*Math.sin(tau*18000*i/48000);fr+=y*Math.cos(tau*10000*i/48000);fi+=y*Math.sin(tau*10000*i/48000);peak=Math.max(peak,Math.abs(y)*(o?o.headroom:1));}}return {alias:Math.hypot(ar,ai)/2400,fund:Math.hypot(fr,fi)/2400,peak};})()`);};
+ const a=calc(1);for(const factor of [2,4]){const b=calc(factor);assert(b.alias<a.alias*.25);assert(Math.abs(b.fund-a.fund)<.05);assert(b.peak<=1);assert.deepEqual(b,calc(factor));}
+});
+test('oversampling is optional and keeps isolated stems unchanged',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,factor)=>{context.fidelityOpts={...base,stem,fidelity:{factor}};return evaluate(`(()=>{const e=makeEngine(fidelityOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j])||Math.abs(l[j])>1||Math.abs(r[j])>1)throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return {hash,total:e.total};})()`);};
+ const a=calc(null,1),b=calc(null,2);assert.equal(a.total,b.total);assert.notEqual(a.hash,b.hash);assert.deepEqual(calc('kick',1),calc('kick',4));assert.deepEqual(calc('bass',1),calc('bass',4));
+});
