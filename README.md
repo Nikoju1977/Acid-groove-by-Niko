@@ -10,6 +10,10 @@
 
 Le catalogue local compte 216 styles et 28 banques, dont les machines 303/606/808/909 adaptées au style. Les cinq inspirations initiales sont des interprétations musicales. Les noms techno et house de l’index [Wikidata CC0](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/Copyright) suggèrent seulement un réglage de genre, pas un profil individuel. L’extrait n’est pas exhaustif ; [requête source](docs/artist-index.rq). Aucun enregistrement ni catalogue Beatport n’est utilisé. Aucun artiste n’est crédité sur le fichier exporté à la place du studio.
 
+## Placement du groove du PAD
+
+Après avoir chargé un groove, choisis **Tout le morceau**, **Drops seulement** ou **Breaks seulement**. Dans un placement ciblé, la boucle reprend sur le premier temps de chaque section et ses entrées/sorties sont adoucies pour éviter le clic. La préécoute compare **A sans PAD** et **B avec PAD** sur le même passage. Écoute B jusqu’à la fin pour approuver le mix. Si un morceau trop court ne contient pas la section choisie, augmente sa durée ou sélectionne **Tout le morceau**.
+
 ## NIKO PAD 16
 
 Le [sampler](sampler/) est un écran séparé : 16 pads, import audio local, REC quantifié, 4 patterns et export WAV. L’accueil reste consacré au générateur WAV/MP3. Les sources du sampler sont sous [MIT](sampler/LICENSE.txt), sans affiliation Akai. Pour les commandes et les limites, voir [le guide du sampler](sampler/README.md).

@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
 const seed = $('autoSeed'), bank = $('soundBank'), format = $('exportFormat');
-const preview = $('previewAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
+const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
 const settings = [style, length, bpm, seed, bank, format, $('newSeed')];
 const inspiration = $('inspiration');
 const artistSearch = $('artistSearch');
@@ -74,6 +74,22 @@ const freeNote = $('inspirationNote').textContent;
 const tempos = new Map();
 let engine, job = null, loaded = false, approval = null, fileName = '';
 const patchStore=globalThis.NikoAudioPatch;
+const localText=(text,vars)=>globalThis.NikoLocale?.t(text,vars)??text.replace(/\{(\w+)\}/g,(_,k)=>vars?.[k]??'');
+let variant='B';
+function selectVariant(next){
+  if(variant===next||!dryPreview.getAttribute('src'))return;
+  const from=variant==='A'?dryPreview:preview, to=next==='A'?dryPreview:preview;
+  const position=from.ended?0:from.currentTime, playing=!from.paused&&!from.ended;
+  from.pause();
+  variant=next;
+  from.hidden=true;to.hidden=false;
+  to.currentTime=Number.isFinite(to.duration)?Math.min(position,Math.max(0,to.duration-.08)):position;
+  $('previewDry').setAttribute('aria-pressed',String(next==='A'));
+  $('previewWet').setAttribute('aria-pressed',String(next==='B'));
+  if(playing)to.play().catch(()=>{});
+}
+$('previewDry').onclick=()=>selectVariant('A');
+$('previewWet').onclick=()=>selectVariant('B');
 let offeredGroove, groovePatch, offeredPreview, patchBusy=false;
 function refreshPatch(){
   // Do not approve a stale dry preview while a local patch is being read.
@@ -84,9 +100,10 @@ function refreshPatch(){
   $('patchLoad').disabled=!loaded||!!job||patchBusy;
   $('patchRemove').hidden=!groovePatch;$('patchRemove').disabled=!!job||patchBusy;
   $('patchLevelWrap').hidden=!groovePatch;$('patchLevel').disabled=!!job;
+  $('patchPlacementWrap').hidden=!groovePatch;$('patchPlacement').disabled=!!job||patchBusy;
   const item=groovePatch||offeredGroove;
   $('patchStatus').textContent=!item?'':groovePatch
-    ? item.name+' · '+item.bars+' mesure(s) à '+item.bpm+' BPM · boucle dans le mix.'
+    ? localText('{name} · {bars} mesure(s) à {bpm} BPM · {placement}.',{...item,placement:$('patchPlacement').selectedOptions[0].textContent})
     : item.name+' · '+item.bars+' mesure(s) à '+item.bpm+' BPM · prêt à charger.';
   $('sendPreviewRow').hidden=!offeredPreview;
   $('sendPreview').disabled=!!job||patchBusy;
@@ -111,6 +128,7 @@ $('patchLoad').onclick=async()=>{
 $('patchRemove').onclick=()=>{
   if(job)return;groovePatch=null;changed();refreshPatch();
 };
+$('patchPlacement').onchange=()=>{changed();refreshPatch();};
 $('patchLevel').oninput=()=>{
   $('patchLevelRead').textContent=$('patchLevel').value+' %';changed();
 };
@@ -139,7 +157,9 @@ function clearPlayer(player) {
 
 function clearAudio() {
   approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
-  clearPlayer(preview);
+  clearPlayer(preview);clearPlayer(dryPreview);
+  variant='B';$('previewCompare').hidden=true;$('previewPassage').hidden=true;
+  $('previewDry').setAttribute('aria-pressed','false');$('previewWet').setAttribute('aria-pressed','true');
   clearPlayer(result);
   $('approve').disabled = true;
   $('downloadRow').hidden = true;
@@ -194,8 +214,15 @@ function connect() {
       offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
       preview.hidden = false;
+      if(message.dryBlob){
+        dryPreview.src=URL.createObjectURL(message.dryBlob);
+        $('previewCompare').hidden=false;
+        $('previewPassage').textContent=localText('Même passage pour A et B : {section}.',{section:message.section});
+        $('previewPassage').hidden=false;
+      }
       job = null;
-      status.textContent = 'Écoute cet extrait jusqu’à la fin pour valider la génération.';
+      status.textContent = message.dryBlob?localText('Compare A et B, puis écoute B avec le PAD jusqu’à la fin pour valider.')
+        :'Écoute cet extrait jusqu’à la fin pour valider la génération.';
       refresh();
     }
     if (message.type === 'done' && job.type === 'render') {
@@ -265,21 +292,21 @@ $('preview').onclick = () => {
   const opts = {energy:85, complexity:80, emotion:70, analog:90, variations:75,
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
     soundBank:bank.value, masterpiece:true, master:'Club', exactDuration:true};
-  if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value};}
+  if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
   refresh();
   engine.postMessage({type:'approvalPreview', opts});
 };
 preview.onended = () => {
-  if (!approval || job) return;
+  if (!approval || job || variant!=='B') return;
   approval.listened = true;
   status.textContent = 'Extrait écouté. Génère le fichier ou change les réglages.';
   refresh();
 };
 $('approve').onclick = () => {
   if (job || patchBusy || !approval?.listened) return;
-  preview.pause();
+  preview.pause();dryPreview.pause();
   job = {type:'render', opts:approval.opts, format:approval.format};
   approval = null;
   progress.value = 0;
@@ -300,8 +327,10 @@ $('download').onclick = () => {
   link.download = fileName;
   link.click();
 };
-preview.onplay = () => result.pause();
-result.onplay = () => preview.pause();
+dryPreview.onended=()=>{if(approval&&!approval.listened)status.textContent=localText('Passe à B avec le PAD pour valider le morceau.');};
+preview.onplay=()=>{result.pause();dryPreview.pause();};
+dryPreview.onplay=()=>{result.pause();preview.pause();};
+result.onplay=()=>{preview.pause();dryPreview.pause();};
 
 connect();
 checkGroove();
