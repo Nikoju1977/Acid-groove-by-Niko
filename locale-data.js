@@ -159,6 +159,15 @@ Génération|Rendering|Generación|Rendering
 Analyse du mix|Analyzing the mix|Analizando la mezcla|Mix wird analysiert
 Choisis tes réglages puis appuie sur Préécouter.|Choose your settings, then press Preview.|Elige los ajustes y pulsa Preescuchar.|Wähle deine Einstellungen und drücke dann Vorhören.
 Réglages mis à jour. Lance une nouvelle préécoute.|Settings updated. Start a new preview.|Ajustes actualizados. Inicia otra preescucha.|Einstellungen aktualisiert. Starte eine neue Vorschau.
+Instruments mélodiques|Melodic instruments|Instrumentos melódicos|Melodische Instrumente
+Palette d’origine|Original palette|Paleta original|Ursprüngliche Klangpalette
+Warehouse · Sub, FM et nappe|Warehouse · Sub, FM and pad|Warehouse · Subgrave, FM y pad|Warehouse · Subbass, FM und Pad
+Acid · Basse 303 et arpèges|Acid · 303 bass and arps|Acid · Bajo 303 y arpegios|Acid · 303-Bass und Arpeggios
+Psy · Basse roulante et lead|Psy · Rolling bass and lead|Psy · Bajo rodante y lead|Psy · Rollender Bass und Lead
+Piano à queue|Grand piano|Piano de cola|Konzertflügel
+Marimba|Marimba|Marimba|Marimba
+Vibraphone|Vibraphone|Vibráfono|Vibraphon
+Banque d’instruments indisponible : recharge la page.|Instrument bank unavailable: reload the page.|Banco de instrumentos no disponible: recarga la página.|Instrumentenbank nicht verfügbar: Lade die Seite neu.
 Niko Techno · Hypnotique|Niko Techno · Hypnotic|Niko Techno · Hipnótica|Niko Techno · Hypnotisch
 Niko Techno Essentials : kicks, charleys, claps et percussions CC0.|Niko Techno Essentials: CC0 kicks, hats, claps and percussion.|Niko Techno Essentials: bombos, charles, palmas y percusión CC0.|Niko Techno Essentials: CC0-Kicks, Hi-Hats, Claps und Percussion.
 Banque Niko Techno indisponible : recharge la page.|Niko Techno bank unavailable: reload the page.|Banco Niko Techno no disponible: recarga la página.|Niko Techno nicht verfügbar: Lade die Seite neu.
