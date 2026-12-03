@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate static application
         run: |
+          node --check locale.js && node --check locale-data.js
           node --check audio-patch.js
           node --check track-ui.js
           node --check track-worker.js
@@ -34,7 +35,7 @@ jobs:
           node --check sampler/recorder-worklet.js
           test -s index.html
           mkdir -p public
-          cp index.html artist-index.js audio-patch.js track-ui.js track-worker.js machine-dsp.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
+          cp index.html artist-index.js audio-patch.js locale.js locale-data.js track-ui.js track-worker.js machine-dsp.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
           cp -R sampler public/sampler
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

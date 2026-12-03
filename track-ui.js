@@ -74,7 +74,10 @@ const freeNote = $('inspirationNote').textContent;
 const tempos = new Map();
 let engine, job = null, loaded = false, approval = null, fileName = '';
 const patchStore=globalThis.NikoAudioPatch;
-const localText=(text,vars)=>globalThis.NikoLocale?.t(text,vars)??text.replace(/\{(\w+)\}/g,(_,k)=>vars?.[k]??'');
+// Keep the French source; the live locale observer can then retranslate
+// the same playing preview on any subsequent language switch.
+const localText=(text,vars)=>text.replace(/\{(\w+)\}/g,(_,k)=>vars?.[k]??'');
+const patchPlaceLabel={all:'Tout le morceau',drops:'Drops seulement',breaks:'Breaks seulement'};
 let variant='B';
 function selectVariant(next){
   if(variant===next||!dryPreview.getAttribute('src'))return;
@@ -103,7 +106,7 @@ function refreshPatch(){
   $('patchPlacementWrap').hidden=!groovePatch;$('patchPlacement').disabled=!!job||patchBusy;
   const item=groovePatch||offeredGroove;
   $('patchStatus').textContent=!item?'':groovePatch
-    ? localText('{name} · {bars} mesure(s) à {bpm} BPM · {placement}.',{...item,placement:$('patchPlacement').selectedOptions[0].textContent})
+    ? localText('{name} · {bars} mesure(s) à {bpm} BPM · {placement}.',{...item,placement:patchPlaceLabel[$('patchPlacement').value]})
     : item.name+' · '+item.bars+' mesure(s) à '+item.bpm+' BPM · prêt à charger.';
   $('sendPreviewRow').hidden=!offeredPreview;
   $('sendPreview').disabled=!!job||patchBusy;

@@ -33,13 +33,18 @@ audio,progress{width:100%;margin-top:.65rem}
 details{margin-top:.8rem}
 summary{cursor:pointer;padding:.4rem 0}
 .hint{font-size:.875rem}
+.locale-selector{display:flex;align-items:center;gap:.45rem;justify-content:flex-end;margin-bottom:.6rem;font-size:.85rem}.locale-selector select{width:auto;min-width:8rem}
+#previewCompare button[aria-pressed=true]{color:#11180a;background:#c7fa67;border-color:#c7fa67;font-weight:700}
 </style>
+<script src="./locale-data.js" defer></script>
+<script src="./locale.js" defer></script>
 <script src="./audio-patch.js" defer></script>
 <script defer src="./artist-index.js"></script>
 <script defer src="./track-ui.js"></script>
 </head>
 <body>
 <main>
+<label class="locale-selector"><span>Langue</span> <select data-niko-lang aria-label="Langue"><option value="fr" lang="fr">Français</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option><option value="de" lang="de">Deutsch</option></select></label>
 <header>
 <div class="eyebrow">Studio Niko Design</div>
 <h1>ACID GROOVE <span>by NIKO</span></h1>
