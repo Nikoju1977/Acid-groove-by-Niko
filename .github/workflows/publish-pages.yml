@@ -29,6 +29,7 @@ jobs:
           node --check sampler/app.js
           node --check sampler/fx.js
           node --check sampler/samples.js
+          node --check sampler/kits.js
           node --check sampler/recorder-worklet.js
           test -s index.html
           mkdir -p public

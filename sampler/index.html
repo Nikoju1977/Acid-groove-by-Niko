@@ -10,6 +10,7 @@
 <script src="core.js" defer></script>
 <script src="fx.js" defer></script>
 <script src="samples.js" defer></script>
+<script src="kits.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -45,6 +46,10 @@
 <label>Pan <output id="panValue"></output><input type="range" id="pan" min="-100" max="100"></label>
 <label>Accord <output id="tuneValue"></output><input type="range" id="tune" min="-24" max="24"></label>
 </div>
+<div class="fx-choice"><label for="choke">Coupure charley <select id="choke" aria-describedby="chokeHint">
+<option value="off">Désactivée</option><option value="cut">Coupe les sons ouverts</option><option value="tail">Coupé par les sons fermés</option>
+</select></label></div>
+<p class="hint" id="chokeHint">Par défaut, pad 04 ferme le pad 05. Fonctionne en jeu direct et à l’export.</p>
 <button id="resetPad" type="button" class="secondary">Rétablir le son du kit</button>
 <details id="trimPanel" class="fx-panel">
 <summary>Découper le sample</summary>
@@ -54,6 +59,22 @@
 <label class="toggle"><input id="reverse" type="checkbox"> À l’envers</label>
 </div>
 <div class="sequence-actions"><button id="auditionClip" class="secondary" type="button">Écouter la découpe</button><button id="resetTrim" class="secondary" type="button">Réinitialiser la découpe</button></div>
+<div class="slice-bank">
+<label>Tranches <select id="sliceCount"><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option></select></label>
+<label>Premier pad de destination <select id="sliceFirst"></select></label>
+<button id="assignSlices" class="secondary" type="button">Répartir sur les pads</button>
+<p class="hint" id="sliceHint">La zone sélectionnée est découpée en parts égales. Le pad source reste intact.</p>
+</div>
+</details>
+<details id="bpmPanel" class="fx-panel">
+<summary>Caler une boucle au BPM</summary>
+<p class="hint">Indique le tempo de la boucle découpée. Le calage conserve sa hauteur ; l’accord du pad reste indépendant.</p>
+<div class="fx-choice">
+<label>Tempo source (BPM) <input id="loopSourceBpm" type="number" min="45" max="240" step="0.1" inputmode="decimal" placeholder="ex. 124"></label>
+<span>Tempo du projet : <strong id="loopTargetBpm"></strong> BPM</span>
+</div>
+<div class="sequence-actions"><button id="alignLoop" type="button" class="secondary">Caler au BPM</button><button id="unwarpLoop" type="button" class="secondary" disabled>Annuler le calage</button></div>
+<p id="loopAlignState" class="hint">L’original reste intact. Le calage est conservé jusqu’au rechargement.</p>
 </details>
 <details id="fxPanel" class="fx-panel">
 <summary>Effets du pad <span id="fxBadge"></span></summary>
@@ -111,6 +132,18 @@
 <button id="recordAudio" class="rec" aria-pressed="false" type="button">● REC audio</button>
 <div id="take" class="take" hidden><audio id="takeAudio" controls preload="metadata" aria-label="Écouter la dernière prise"></audio><a id="takeDownload" download="niko-pad16-prise.wav">Télécharger le WAV</a></div>
 </section>
+<details class="deck" id="kitPanel">
+<summary>Sauvegarder ou restaurer un kit</summary>
+<p class="hint">Emporte tes quatre patterns, tes réglages et tes samples dans un fichier local. Le WAV de la dernière prise est séparé.</p>
+<div class="kit-actions">
+<button id="kitSave" type="button">Télécharger le kit</button>
+<label class="file-label">Ouvrir un fichier .nikokit <input id="kitFile" type="file" accept=".nikokit"></label>
+</div>
+<div id="kitPreview" hidden>
+<p id="kitSummary"></p><p class="hint">La restauration remplacera le kit en cours sur cet appareil. Télécharge-le d’abord pour conserver une copie.</p>
+<button id="kitRestore" type="button" disabled>Remplacer le kit en cours</button> <button id="kitCancel" type="button">Annuler</button>
+</div>
+</details>
 <p id="status" role="status" aria-live="polite">Prêt. Appuie sur un pad ou lance le groove de démo.</p>
 <footer>Projet indépendant, non affilié à Akai. Kit d’origine synthétisé, sans sample propriétaire. <a href="LICENSE.txt">Licence MIT</a>.</footer>
 </main>

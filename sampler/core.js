@@ -9,7 +9,7 @@
   function timeFor(n,bpm,swing) { const dt=step(bpm); return dt*(n+(n%2===1?clamp(swing,0,55)/100:0)); }
   function blank(){return Array.from({length:16},()=>Array(16).fill(0));}
   function demo(){
-    const m=blank(), data={0:[0,4,8,12],1:[4,12],2:[12],3:[2,6,10,14],4:[6,14],5:[3,11],8:[1,5,9,13],11:[2,6,10,14],13:[7,15]};
+    const m=blank(), data={0:[0,4,8,12],1:[4,12],2:[12],3:[2,6,10,14],4:[5,13],5:[3,11],8:[1,5,9,13],11:[2,6,10,14],13:[7,15]};
     for (const [pad,steps] of Object.entries(data)) for(const [i,t] of steps.entries()) m[pad][t]=i%2===0?1:0.72;
     return m;
   }
@@ -49,7 +49,7 @@
     }
     return events;
   }
-  function pcmWav(channels,rate,artist='Niko Studio Design'){
+  function pcmWav(channels,rate,artist='Niko Studio Design',peakLimit=.95){
     const n=channels[0].length, ch=channels.length, bytes=n*ch*2;
     const tag=artist.replace(/[^\x20-\x7e]/g,'')+'\0', pad=tag.length%2, info=12+tag.length+pad;
     const a=new ArrayBuffer(44+bytes+8+info),v=new DataView(a);
@@ -58,7 +58,7 @@
     txt(0,'RIFF');u32(4,a.byteLength-8);txt(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,ch);u32(24,rate);
     u32(28,rate*ch*2);u16(32,ch*2);u16(34,16);txt(36,'data');u32(40,bytes);
     let peak=0;for(const c of channels)for(const x of c)if(Number.isFinite(x))peak=Math.max(peak,Math.abs(x));
-    const scale=peak>.95?.95/peak:1;
+    const scale=peak>peakLimit?peakLimit/peak:1;
     for(let j=0;j<n;j++)for(let c=0;c<ch;c++){
       const x=channels[c][j], clean=Number.isFinite(x)?clamp(x*scale,-1,1):0;
       v.setInt16(44+2*(j*ch+c),Math.round(clean*(clean<0?32768:32767)),true);

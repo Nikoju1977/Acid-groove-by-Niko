@@ -134,6 +134,21 @@ const base=process.env.NIKO_BASE||'http://127.0.0.1:8765/';
    assert(await page.locator('#reverse').isChecked());
    await page.locator('#patterns button').nth(1).click();await page.locator('#bars').selectOption('1');
    assert.equal(magnitude(await getWav('#export')),magnitude(clipped),'same processed imported sample after reload');
+   const sourceBefore=await page.locator('#sampleName').textContent();
+   await page.locator('#sliceCount').selectOption('4');
+   await page.locator('#sliceFirst').selectOption('1'); // Destinations 2–5, source pad 1 excluded.
+   page.once('dialog',dialog=>dialog.dismiss());
+   await page.locator('#assignSlices').click();
+   await page.getByRole('button',{name:'Jouer Snare · pad 2'}).waitFor();
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('#assignSlices').click();
+   await page.getByText('4 tranches sur les pads 2 à 5. Pad source inchangé.',{exact:true}).waitFor();
+   assert.equal(await page.locator('#sampleName').textContent(),sourceBefore);
+   assert.equal(await page.locator('#trimEnd').inputValue(),'160','source trim is preserved');
+   for(let j=1;j<=4;j++)await page.getByRole('button',{name:'Jouer Test-local · '+j+' · pad '+(j+1)}).waitFor();
+   await page.reload();
+   await page.getByRole('button',{name:'Jouer Test-local · 2 · pad 3'}).waitFor();
+   await page.getByRole('button',{name:'Jouer Test-local · pad 1'}).waitFor();
    await page.locator('#resetPad').click();await page.getByText('Son d’origine rétabli.',{exact:true}).waitFor();
    await page.reload();await page.getByRole('button',{name:'Jouer Kick · pad 1'}).waitFor();
 

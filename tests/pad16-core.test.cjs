@@ -62,3 +62,21 @@ test('découpe non destructive : limites, inversion stéréo et fondu',()=>{
   assert.equal(clipped.getChannelData(0)[0],0);assert.equal(clipped.getChannelData(0)[39],0);
   assert.equal(original.getChannelData(0)[59],59);
 });
+
+test('répartition de la zone sélectionnée : tranches stéréo égales, inversion et source intacte',()=>{
+  const S=require('../sampler/samples.js');
+  const context={createBuffer:(channels,length,rate)=>{
+    const data=Array.from({length:channels},()=>new Float32Array(length));
+    return {numberOfChannels:channels,length,sampleRate:rate,getChannelData:i=>data[i]};
+  }};
+  const source=context.createBuffer(2,100,1000);
+  source.getChannelData(0).set(Array.from({length:100},(_,i)=>i/100));
+  source.getChannelData(1).set(Array.from({length:100},(_,i)=>-i/100));
+  const clips=S.split(context,source,{trimStart:200,trimEnd:800,reverse:true},4);
+  assert.deepEqual(clips.map(x=>x.length),[15,15,15,15]);
+  assert(Math.abs(clips[0].getChannelData(0)[7]-.72)<1e-6);
+  assert(Math.abs(clips[3].getChannelData(1)[7]+.27)<1e-6);
+  assert.equal(clips[0].getChannelData(0)[0],0);
+  assert(Math.abs(source.getChannelData(0)[79]-.79)<1e-6);
+  assert.throws(()=>S.split(context,source,{trimStart:0,trimEnd:10},8),/trop courte/);
+});
