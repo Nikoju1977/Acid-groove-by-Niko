@@ -38,3 +38,7 @@ Application statique. En local : `python3 -m http.server 8765`, puis ouvrir `htt
 - `node --test tests/audio-quality.cjs` : tests audio et arrangements. Le contrôle navigateur utilise Chromium à largeur de téléphone. Il ne garantit pas la qualité artistique ni les rendus longs sur appareil physique.
 
 Le rack d’effets post-master, le laboratoire, le séquenceur et les moteurs neuronaux ne font plus partie de l’interface publique. Le [code avant simplification](https://github.com/Nikoju1977/Acid-groove-by-Niko/tree/b50d197d55da412ebccaa4e5abec6f7f1a53dd92) et ses documents restent dans l’historique ; les droits existants sont conservés.
+
+### Niko Techno Essentials
+
+Dans **Réglages du morceau → Banque sonore**, choisir **Niko Techno · Hypnotique**, **Acid** ou **Hard**. Les trois banques utilisent 24 one-shots CC0 (kicks, charleys, claps, caisses claires et percussions), sans compte ni logiciel externe. Les kicks associent une attaque échantillonnée et le corps synthétique du générateur ; la basse acid ou le rumble reste piloté par le style du morceau. Préécoute et export restent locaux. [Provenance des sons](THIRD_PARTY_NOTICES.md#niko-techno-essentials-audio).

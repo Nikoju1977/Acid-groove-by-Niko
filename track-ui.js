@@ -118,7 +118,7 @@ const recordedLabels={
 function showRecordedInstruments(){
  const hint=$('recordedInstruments');if(!hint)return;
  const key=(recordedByStyle.get(style.value)||[]).join(',');
- const label=bank.value==='Machines par style'?recordedLabels[key]:null;
+ const label=bank.value.startsWith('Niko Techno · ')?'Niko Techno Essentials : kicks, charleys, claps et percussions CC0.':bank.value==='Machines par style'?recordedLabels[key]:null;
  hint.hidden=!label;
  hint.textContent=label||'';
 }

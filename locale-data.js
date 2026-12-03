@@ -159,6 +159,9 @@ Génération|Rendering|Generación|Rendering
 Analyse du mix|Analyzing the mix|Analizando la mezcla|Mix wird analysiert
 Choisis tes réglages puis appuie sur Préécouter.|Choose your settings, then press Preview.|Elige los ajustes y pulsa Preescuchar.|Wähle deine Einstellungen und drücke dann Vorhören.
 Réglages mis à jour. Lance une nouvelle préécoute.|Settings updated. Start a new preview.|Ajustes actualizados. Inicia otra preescucha.|Einstellungen aktualisiert. Starte eine neue Vorschau.
+Niko Techno · Hypnotique|Niko Techno · Hypnotic|Niko Techno · Hipnótica|Niko Techno · Hypnotisch
+Niko Techno Essentials : kicks, charleys, claps et percussions CC0.|Niko Techno Essentials: CC0 kicks, hats, claps and percussion.|Niko Techno Essentials: bombos, charles, palmas y percusión CC0.|Niko Techno Essentials: CC0-Kicks, Hi-Hats, Claps und Percussion.
+Banque Niko Techno indisponible : recharge la page.|Niko Techno bank unavailable: reload the page.|Banco Niko Techno no disponible: recarga la página.|Niko Techno nicht verfügbar: Lade die Seite neu.
 Prises studio : shaker et congas.|Studio recordings: shaker and congas.|Tomas de estudio: shaker y congas.|Studioaufnahmen: Shaker und Congas.
 Prises studio : shaker et claves.|Studio recordings: shaker and claves.|Tomas de estudio: shaker y claves.|Studioaufnahmen: Shaker und Claves.
 Prises studio : shaker et caisse claire.|Studio recordings: shaker and snare.|Tomas de estudio: shaker y caja.|Studioaufnahmen: Shaker und Snare.
