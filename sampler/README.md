@@ -1,0 +1,20 @@
+# NIKO PAD 16 · v0.1
+
+Sampler et boîte à rythmes web de Niko Studio Design. Inspiré du principe des stations de production à pads ; ni produit Akai, ni clone de firmware, ni redistribution de samples propriétaires. Sources originales sous MIT. Les fichiers audio importés restent sous les droits de leurs auteurs.
+
+## Jouer
+
+1. Ouvre `sampler/index.html` dans un navigateur moderne, ou sers le dossier avec `python3 -m http.server 8765`.
+2. Joue les pads ou leurs touches : `1 2 3 4 / Q W E R / A S D F / Z X C V`. Le pattern A contient une démo ; B, C et D sont vierges.
+3. Choisis tempo et swing avant la lecture. Chaque rangée de la grille vaut un pad. Arme REC puis lance la lecture pour écrire tes frappes sur les pas les plus proches.
+4. Appuie sur un pad pour le sélectionner, puis importe un sample mono ou stéréo (12 Mo et 15 s décodées par pad, formats dépendants du navigateur). Règle son niveau, son panoramique et son accord.
+5. Sélectionne 1 à 16 mesures parmi les durées proposées, puis exporte le pattern courant en WAV PCM16 stéréo, 44,1 kHz. La longueur exacte suit le tempo, avec un fondu de sortie de 5 ms. Le seul crédit intégré est `Niko Studio Design`.
+
+Pas de serveur audio, API, dépendance tierce, micro ni téléversement. Patterns et réglages se sauvegardent dans le navigateur si le stockage local est autorisé. Les samples importés restent en mémoire, ils ne sont pas sauvegardés au rechargement. Pas encore de MIDI, de tranches de sample ou d’arrangement de morceaux.
+
+## Sources et tests
+
+- `sampler/core.js` : synthèse du kit, grille temporelle et encodage WAV.
+- `sampler/app.js` : transport Web Audio, interface, frappe quantifiée, import et export.
+- `node --test tests/pad16-core.test.cjs` : kit, tempo, swing, grille et fichier PCM.
+- `sampler/LICENSE.txt` : licence MIT.

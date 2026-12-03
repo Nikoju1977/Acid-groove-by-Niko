@@ -10,6 +10,10 @@
 
 Le catalogue local compte 216 styles et 28 banques, dont les machines 303/606/808/909 adaptées au style. Les cinq inspirations initiales sont des interprétations musicales. Les noms techno et house de l’index [Wikidata CC0](https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/Copyright) suggèrent seulement un réglage de genre, pas un profil individuel. L’extrait n’est pas exhaustif ; [requête source](docs/artist-index.rq). Aucun enregistrement ni catalogue Beatport n’est utilisé. Aucun artiste n’est crédité sur le fichier exporté à la place du studio.
 
+## NIKO PAD 16
+
+Le [sampler](sampler/) est un écran séparé : 16 pads, import audio local, REC quantifié, 4 patterns et export WAV. L’accueil reste consacré au générateur WAV/MP3. Les sources du sampler sont sous [MIT](sampler/LICENSE.txt), sans affiliation Akai. Pour les commandes et les limites, voir [le guide du sampler](sampler/README.md).
+
 ## Installation et tests
 
 Application statique. En local : `python3 -m http.server 8765`, puis ouvrir `http://localhost:8765/`. Le WAV ne requiert aucun encodeur externe. Le MP3 charge LAME.js 1.2.1 ; sans connexion à l’encodeur, reste en WAV. Les longues durées sont plus coûteuses en RAM et CPU. Les durées sont arrondies à la mesure.

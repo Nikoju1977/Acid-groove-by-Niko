@@ -1,0 +1,46 @@
+'use strict';
+const {chromium,devices}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const base=process.env.NIKO_BASE||'http://127.0.0.1:8765/';
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try {
+   const page=await browser.newPage({...devices['Galaxy S9+'],acceptDownloads:true});
+   const errors=[];page.on('pageerror',err=>errors.push(err.message));
+   await page.goto(base);
+   await page.waitForFunction(()=>document.querySelector('#autoStyle').options.length===216);
+   assert.equal(await page.locator('#pads').count(),0);
+   await page.getByRole('link',{name:'Ouvrir le sampler NIKO PAD 16'}).click();
+   await page.waitForURL('**/sampler/');
+   assert.equal(await page.locator('#pads button').count(),16);
+   assert.equal(await page.locator('.cell').count(),256);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth===document.documentElement.clientWidth));
+   await page.locator('#patterns button').nth(1).click();
+   await page.locator('#rec').click();
+   await page.locator('#play').click();
+   await page.locator('#stop:not([disabled])').waitFor({state:'visible'});
+   await page.getByRole('button',{name:'Jouer Kick · pad 1'}).click();
+   await page.locator('#stop').click();
+   assert.equal(await page.locator('.track').nth(1).locator('.cell[aria-pressed=true]').count(),1);
+   await page.locator('#bars').selectOption('1');
+   const promise=page.waitForEvent('download');
+   await page.locator('#export').click();
+   const dl=await promise, bytes=await fs.readFile(await dl.path());
+   assert.equal(bytes.toString('ascii',0,4),'RIFF');
+   assert.equal(bytes.readUInt32LE(24),44100);
+   assert.equal(bytes.readUInt16LE(22),2);
+   assert.equal(bytes.readUInt16LE(34),16);
+   const length=bytes.readUInt32LE(40);
+   assert.equal(length,Math.ceil(240/128*44100)*4);
+   assert(bytes.subarray(44,44+length).some(x=>x!==0));
+   assert(bytes.subarray(44+length).includes(Buffer.from('Niko Studio Design\0')));
+   await page.locator('#sample').setInputFiles({name:'Test-local.wav',mimeType:'audio/wav',buffer:bytes});
+   await page.getByText('Sample chargé sur le pad 1.',{exact:true}).waitFor();
+   assert.equal(await page.locator('#sampleName').textContent(),'Test-local');
+   await page.getByRole('link',{name:'Retour à ACID GROOVE'}).click();
+   await page.getByRole('button',{name:'Préécouter'}).waitFor();
+   assert.deepEqual(errors,[]);
+   console.log('Navigation aller-retour, mobile, 16 pads, REC, WAV stéréo et import validés.');
+ } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exit(1);});
