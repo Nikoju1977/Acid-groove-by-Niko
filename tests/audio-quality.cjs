@@ -432,3 +432,10 @@ test('Elite mode changes melodic output but keeps kick and bass stems',()=>{
  assert.notEqual(calc('lead',undefined),calc('lead',enabled));
  for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
 });
+
+test('Elite V2 evaluates the same voice in three registers and targets sustain',()=>{
+ const elite=require('../singularity-elite.js'),a=elite.search(42,48,.5,0),b=elite.search(42,48,.5,1);
+ assert.equal(a.best.g.length,8);assert.deepEqual(a.best.m.registers.map(x=>x.hz),[220,440,880]);assert(b.best.m.persistence>a.best.m.persistence);
+ assert(a.archive.length>=2&&a.archive.length<=36);assert(a.archive.every(x=>x.m.balance>0&&x.m.balance<=1));
+ assert.deepEqual(b,elite.search(42,48,.5,1));assert.deepEqual(a.best.m,elite.measure(a.best.g));
+});
