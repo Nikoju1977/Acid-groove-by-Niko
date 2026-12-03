@@ -39,3 +39,7 @@ References: ITU-R BS.1770 (https://www.itu.int/rec/R-REC-BS.1770), EBU R128 (htt
 
 ## SINGULARITY Granular v1
 Optional real-time grain layer in the procedural worker, before mastering. Fixed 12-voice pool, seeded harmonic sources with harmonic-limited tables, Hann windows, independent pitch drift and equal-power stereo pan. Density 4–36 grains/s, length 30–180 ms, stereo spread and mix 0–100%, Deep/Wide/Air register. Lower octave is restricted to melodic voices above 360 Hz at trigger time to avoid sub-bass congestion. Settings are frozen with the approved preview. Legacy mode remains default. No imported-sample granulation, spectral freeze, or neural generation is implemented by this module. Tests check finite deterministic output, register differences and unchanged isolated kick.
+
+
+## SINGULARITY Morph v1
+Optional additive-modal voice in the melodic bus. Six harmonic-limited wavetable levels (up to 32 partials, constrained by sample rate and pitch), six damped sinusoidal resonances, seeded phase, and continuous equal-power timbre morph with slow modulation. The four UI parameters are harmonic richness, modal resonance, organic movement and mix. It can coexist with granular synthesis; both are off by default. This is modal approximation, not a full physical simulation or FFT spectral processor. No imported-sample freeze or convolution reverb is included. Tests check deterministic finite audio, audible-signal differences and isolated kick preservation; human listening is still required.
