@@ -33,6 +33,15 @@ const base=process.env.NIKO_BASE||'http://127.0.0.1:8765/';
   await p.locator('#patchPlacement').selectOption('breaks');
   await p.locator('#preview').click();await p.locator('#previewCompare').waitFor();
   assert.match(await p.locator('#previewPassage').textContent(),/Break/);
+  const previewURL=await p.locator('#previewAudio').getAttribute('src');
+  await p.locator('[data-niko-lang]').selectOption('en');
+  await p.getByRole('button',{name:'A · Without PAD'}).waitFor();
+  await p.getByText('Same passage in A and B: Break.',{exact:true}).waitFor();
+  await p.getByText(/2 bar\(s\) at 175 BPM · Breaks only\./).waitFor();
+  assert.equal(await p.locator('#previewAudio').getAttribute('src'),previewURL,'changing language keeps the existing preview');
+  await p.locator('[data-niko-lang]').selectOption('fr');
+  await p.getByText('Même passage pour A et B : Break.',{exact:true}).waitFor();
+
   const variants=await p.evaluate(async()=>{
     const [a,b]=await Promise.all(['previewDryAudio','previewAudio'].map(async id=>new Uint8Array(await (await fetch(document.getElementById(id).src)).arrayBuffer())));
     return {equalLength:a.length===b.length,changed:a.some((x,i)=>x!==b[i])};

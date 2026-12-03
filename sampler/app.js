@@ -19,6 +19,7 @@
     current=-1, exporting=false, importing=false, kitWriting=false;
   const key='niko-pad16.pattern.v1';
   const bpm=()=>C.clamp(Number($('tempo').value)||128,45,240), swing=()=>Number($('swing').value);
+  const t=(s,vars)=>window.NikoLocale?.t(s,vars)??s;
   const say=s=>{$('status').textContent=s;};
   function recall(){
     try{
@@ -229,8 +230,8 @@
     try{
       await ready();const name=padNames[source].slice(0,37), clips=Samples.split(ctx,audio[source],settingsAtClick,count);
       const occupied=clips.map((_,i)=>first+i).filter(i=>custom[i]).map(i=>i+1);
-      if(!confirm('Remplacer les sons des pads '+(first+1)+' à '+(first+count)+' ?'+
-        (occupied.length?' Samples personnels sur les pads '+occupied.join(', ')+'.':'')+' Le pad source ne changera pas.'))return;
+      if(!confirm(t('Remplacer les sons des pads {first} à {last} ?',{first:first+1,last:first+count})+
+        (occupied.length?' '+t('Samples personnels sur les pads {pads}.',{pads:occupied.join(', ')}):'')+' '+t('Le pad source ne changera pas.')))return;
       const records=clips.map((b,k)=>({i:first+k,name:name+' · '+(k+1),
         audio:new Blob([C.pcmWav(Array.from({length:b.numberOfChannels},(_,ch)=>b.getChannelData(ch)),b.sampleRate,'Niko Studio Design',1)],{type:'audio/wav'})}));
       if(!records.every(Samples.valid))throw Error('Les tranches dépassent la taille maximale du sampler.');
@@ -385,8 +386,8 @@
       say('Son d’origine rétabli.'+(removed?'':' Le stockage local n’a pas pu être mis à jour.'));
     }catch(e){say(e.message);}finally{importing=false;}
   };
-  $('clear').onclick=()=>{if(!matrices[active].some(r=>r.some(Boolean)))return;if(!confirm('Vider le pattern '+ 'ABCD'[active]+' ?'))return;matrices[active]=C.blank();syncGrid();persist();say('Pattern vidé.');};
-  $('demo').onclick=()=>{if(matrices[active].some(r=>r.some(Boolean))&&!confirm('Remplacer ce pattern par la démo ?'))return;matrices[active]=C.demo();syncGrid();persist();say('Groove de démo chargé.');};
+  $('clear').onclick=()=>{if(!matrices[active].some(r=>r.some(Boolean)))return;if(!confirm(t('Vider le pattern {letter} ?',{letter:'ABCD'[active]})))return;matrices[active]=C.blank();syncGrid();persist();say('Pattern vidé.');};
+  $('demo').onclick=()=>{if(matrices[active].some(r=>r.some(Boolean))&&!confirm(t('Remplacer ce pattern par la démo ?')))return;matrices[active]=C.demo();syncGrid();persist();say('Groove de démo chargé.');};
   const patchStore=window.NikoAudioPatch;
   let offeredClip;
   async function checkPatchClip(){
@@ -399,7 +400,7 @@
   $('receivePreview').onclick=async()=>{
     if(importing||!offeredClip)return;
     const target=selected;
-    if(custom[target]&&!confirm('Remplacer le sample du pad '+(target+1)+' par l’extrait reçu ?'))return;
+    if(custom[target]&&!confirm(t('Remplacer le sample du pad {pad} par l’extrait reçu ?',{pad:target+1})))return;
     importing=true;$('receivePreview').disabled=true;
     try{
       const r=await patchStore.get('toPad');
