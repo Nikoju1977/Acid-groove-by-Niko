@@ -2,6 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..'),messages=[];
 const context=vm.createContext({Blob,self:{postMessage:m=>messages.push(m)}});
+vm.runInContext(fs.readFileSync(path.join(root,'machine-dsp.js'),'utf8'),context,{filename:'machine-dsp.js',timeout:10000});
 vm.runInContext(fs.readFileSync(path.join(root,'track-worker.js'),'utf8'),context,{filename:'track-worker.js',timeout:10000});
 const evaluate=source=>vm.runInContext(source,context,{timeout:60000});
 const opts={style:'Acidcore',bpm:175,seconds:10,seed:12345,masterpiece:false};
@@ -61,4 +62,75 @@ test('three new drum banks are distinct, deterministic and preserve the original
   assert.deepEqual(pcm,sample(newBanks[i]));assert.notDeepEqual(pcm,studio);
   for(let j=0;j<i;j++)assert.notDeepEqual(pcm,samples[j]);
  });
+});
+
+test('techno kick is short, deterministic and responsive at 44.1 kHz',()=>{
+ const m=evaluate(`(()=>{const mk=(seed,tail,click)=>technoKick(44100,145,
+ {hz:49,tail,drive:1.75,click,sweep:1,body:1},seed);
+ const a=mk(19,.25,1),b=mk(19,.25,1),c=mk(19,.20,.2);
+ let peak=0,first=0,last=0;
+ for(let i=0;i<a.length;i++){peak=Math.max(peak,Math.abs(a[i]));if(i<2205)first+=a[i]**2;if(i>a.length-2205)last+=a[i]**2;}
+ return {identical:a.every((x,i)=>x===b[i]),finite:a.every(Number.isFinite),n:a.length,span:c.length,
+ changed:a.some((x,i)=>i<c.length&&x!==c[i]),peak,first,last};
+ })()`);
+ assert(m.identical&&m.finite&&m.changed);
+ assert.equal(m.n,11025);assert.equal(m.span,8820);assert(m.peak>.4&&m.peak<1);
+ assert(m.last/m.first<.035);
+});
+
+test('techno phrase adds a reply without adding downbeat bass or disturbing the offbeats',()=>{
+ const m=evaluate(`(()=>{const steps=Array.from({length:16},(_,i)=>i);
+ const seq=(bar,variation,drop)=>steps.filter(s=>technoBassStep(s,bar,variation,drop)).join(',');
+ const percs=bar=>steps.filter(s=>technoPercStep(s,bar,.8)).join(',');
+ return {normal:seq(6,.8,true),fill:seq(7,.8,true),quiet:seq(7,.2,true),break:seq(7,.8,false),a:percs(0),b:percs(2)};
+ })()`);
+ assert.equal(m.normal,'2,6,10,14');
+ assert.equal(m.fill,'2,6,7,10,14,15');
+ assert.equal(m.quiet,m.normal);assert.equal(m.break,m.normal);
+ assert.notEqual(m.a,m.b);
+});
+
+test('Circuit 909 bank selects the deterministic AfterBirth-derived voice and changes PCM',()=>{
+ const r=evaluate(`(()=>{const kit=KITS.techno||KITS.acid, control=lowSettings({});
+ const bank=(name,c=control)=>drumBank(44100,199,'techno',kit,name,145,36,c).kick[0];
+ const a=bank('Circuit 909 (MIT)'), b=bank('Circuit 909 (MIT)'), base=bank('Studio');
+ const short=bank('Circuit 909 (MIT)',lowSettings({kickTail:0}));
+ return {n:a.length,max:Math.max(...a.map(Math.abs)),finite:a.every(Number.isFinite),
+ deterministic:a.every((x,i)=>x===b[i]),changed:a.some((x,i)=>i<base.length&&x!==base[i]),shorter:short.length<a.length};
+ })()`);
+ assert(r.finite&&r.deterministic&&r.changed&&r.shorter);
+ assert(r.n<44100*.42&&r.max>.4&&r.max<1);
+ assert(fs.readFileSync(path.join(root,'index.html'),'utf8').includes('value="Circuit 909 (MIT)"'));
+});
+
+test('all 216 styles route to explicit machine profiles across 14 families',()=>{
+ const r=evaluate(`(()=>{const catalog=Object.entries(STYLES),fams=new Set, ids=new Set,circuits=new Set;
+ for(const [style,p] of catalog){
+  const q=plan({style,bpm:p[0],seed:17,masterpiece:true});
+  const v=resolveMachineBank(q,{soundBank:'Machines par style'});
+  if(!v||v.style!==style||!Number.isFinite(v.tone)||!Number.isFinite(v.decay))throw Error(style);
+  fams.add(v.family);ids.add(v.fingerprint);circuits.add(v.circuit);
+ }
+ return [catalog.length,fams.size,ids.size,[...circuits].sort((a,b)=>a-b).join(',')];})()`);
+ assert.deepEqual(Array.from(r),[216,14,216,'606,808,909']);
+});
+
+test('Circuit 606/808/909 render actual, distinct voices and the 303 follows notes',()=>{
+ const r=evaluate(`(()=>{const lib=globalThis.NikoMachineDSP,c=lowSettings({});
+ const banks=['Circuit 606 (MIT)','Circuit 808 (MIT)','Circuit 303 + 909 (MIT)'].map(n=>lib.profile('Acid Techno','acid',n));
+ const sounds=banks.map(p=>lib.drum(p,22050,137,'kick',0,c,null));
+ const stats=sounds.map(x=>[x.every(Number.isFinite),x.reduce((a,b)=>a+b*b,0)]);
+ const hash=pcm=>pcm.reduce((a,v,i)=>((a*33)^Math.round(v*100000+i))|0,1);
+ const voice=note=>{const p=banks[2],v=lib.bass303(22050,p),a=new Float32Array(4096);
+   lib.note303(v,p,note,true,true,false,.5,null);v.render(a,0,a.length);return a;
+ };
+ const hi=voice(146.84),lo=voice(73.42);
+ const e=makeEngine({style:'Acid Techno',masterpiece:true,soundBank:'Machines par style',seconds:10,seed:17},22050);
+ const mixed=e.block(12000,true);
+ return {stats,unique:new Set(sounds.map(hash)).size,notes:hash(hi)!==hash(lo),
+ finite:hi.every(Number.isFinite)&&lo.every(Number.isFinite)&&mixed[0].every(Number.isFinite),
+ rack:e.machineProfile.circuit,nonzero:mixed[0].some(x=>Math.abs(x)>1e-4)};
+ })()`);
+ assert(r.stats.every(([ok,power])=>ok&&power>1));
+ assert.equal(r.unique,3); assert(r.notes&&r.finite&&r.nonzero); assert.equal(r.rack,909);
 });

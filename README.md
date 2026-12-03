@@ -132,3 +132,11 @@ Chaque nouveau rendu automatique WAV, WAV24, MP3 et stem passe par une préécou
 ### Chaîne locale à trois moteurs (expérimentale)
 
 Les 216 styles et les 16 préréglages de style sont conservés. Trois banques de percussions synthétiques supplémentaires portent le total à 23. Le pont local enchaîne les deux moteurs ACE-Step après le WAV24 NIKO, avec un prompt et une préécoute à valider à chaque étape. Les tests de contrat utilisent des moteurs simulés. L'inférence réelle des deux moteurs reste à vérifier ; le site public est statique et ne les exécute pas. Voir [installation locale et limites](engine/README.md).
+
+### Moteur techno Masterpiece
+
+Les styles de la famille techno utilisent un kick synthétisé à deux enveloppes (corps et attaque), un grave mono dérivé du kick et calé sur le tempo, et des réponses de basse et de percussion par phrases. Les commandes de kick et de basse restent actives. Aucun sample ni dépendance de synthèse n'a été ajouté. Le changement ne remplace ni ACE-Step, ni les moteurs des autres familles (dont Progressive Psy).
+
+La banque **Circuit 909 (MIT)** ajoute un kick de synthèse dérivé de la recette DSP AfterBirth. Elle se choisit dans les banques Masterpiece et ne contient aucun sample de ROM. Les attributions et la licence du composant sont dans [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+**Machines par style · Auto** sélectionne une palette locale pour chacun des 216 styles (14 familles), en mode Masterpiece. Le moteur route les timbres disponibles en fonction de la famille et calcule les réglages propres à chaque style ; il ne charge ni API, ni modèles distants, ni samples propriétaires. Les circuits 808, 606 et 909 d'AfterBirth et la voix 303 sont utilisés dans les palettes appropriées. Les coups ou synthèses natives utiles restent en place, par exemple la basse roulante psy, le Reese des styles neuro et les kicks longs des styles hardcore. Les banques Circuit 606, Circuit 808 et Circuit 303 + 909 sont aussi sélectionnables à la main. Pas de nouvel équipement physique émulé au-delà des quatre circuits annoncés.
