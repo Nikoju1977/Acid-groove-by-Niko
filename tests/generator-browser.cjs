@@ -61,9 +61,12 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
       return output;
     }
 
+    assert(await page.locator('#approveWithoutEnd').isHidden());
     await start();
+    assert(await page.locator('#approveWithoutEnd').isVisible());
     await page.locator('#autoStyle').selectOption({label:'Acidcore'});
     assert(await page.locator('#previewAudio').isHidden());
+    assert(await page.locator('#approveWithoutEnd').isHidden());
     assert.equal(await page.locator('#inspiration').inputValue(),'');
     for (const [kind,bits] of [['wav24',24],['wav',16]]) {
       const file = await render(kind);
@@ -75,6 +78,17 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
       assert(file.subarray(44, 44 + file.readUInt32LE(40)).some(x=>x!==0));
       assert.match(file.subarray(44 + file.readUInt32LE(40)).toString('ascii'), /INFOIART....Niko Studio Design/);
     }
+    await page.locator('#exportFormat').selectOption('wav24');
+    await start();
+    assert(await page.locator('#previewAudio').evaluate(audio=>audio.paused && audio.currentTime===0));
+    await page.locator('#approveWithoutEnd').click();
+    await page.locator('#download:visible').waitFor({timeout:90000});
+    const [approvedDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
+    const approvedWav=await fs.readFile(await approvedDownload.path());
+    assert.equal(approvedWav.toString('ascii',0,4),'RIFF');
+    assert.equal(approvedWav.readUInt16LE(34),24);
+    assert.equal(approvedWav.readUInt32LE(40),44100*2*3*10);
+    assert(approvedWav.subarray(44,100000).some(x=>x!==0));
     assert.deepEqual(external,[]);
     const mp3 = await render('mp3');
     assert.equal(mp3.toString('ascii',0,3),'ID3');

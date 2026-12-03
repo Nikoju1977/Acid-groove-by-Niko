@@ -126,6 +126,7 @@ function selectVariant(next){
   $('previewDry').setAttribute('aria-pressed',String(next==='A'));
   $('previewWet').setAttribute('aria-pressed',String(next==='B'));
   if(playing)to.play().catch(()=>{});
+  refreshPatch();
 }
 $('previewDry').onclick=()=>selectVariant('A');
 $('previewWet').onclick=()=>selectVariant('B');
@@ -133,7 +134,10 @@ let offeredGroove, groovePatch, offeredPreview, patchBusy=false;
 function refreshPatch(){
   // Do not approve a stale dry preview while a local patch is being read.
   $('preview').disabled=!loaded||!!job||patchBusy||assetBusy;
-  $('approve').disabled=!approval?.listened||!!job||patchBusy||assetBusy;
+  const blocked=!loaded||!!job||patchBusy||assetBusy||variant!=='B';
+  $('approve').disabled=blocked||!approval?.listened;
+  const manual=$('approveWithoutEnd');
+  if(manual){manual.hidden=blocked||!approval||approval.listened;manual.disabled=manual.hidden;}
   $('patchPanel').hidden=!offeredGroove&&!groovePatch;
   $('patchLoad').hidden=!!groovePatch||!offeredGroove;
   $('patchLoad').disabled=!loaded||!!job||patchBusy;
@@ -260,8 +264,8 @@ function connect() {
         $('previewPassage').hidden=false;
       }
       job = null;
-      status.textContent = message.dryBlob?localText('Compare A et B, puis écoute B avec le PAD jusqu’à la fin pour valider.')
-        :'Écoute cet extrait jusqu’à la fin pour valider la génération.';
+      status.textContent = message.dryBlob?localText('Compare A et B. En B, écoute l’extrait ou valide sans attendre.')
+        :'Extrait prêt. Écoute-le ou valide sans attendre.';
       refresh();
     }
     if (message.type === 'done' && job.type === 'render') {
@@ -345,15 +349,17 @@ preview.onended = () => {
   status.textContent = 'Extrait écouté. Génère le fichier ou change les réglages.';
   refresh();
 };
-$('approve').onclick = () => {
-  if (job || patchBusy || assetBusy || !approval?.listened) return;
+function beginRender(requireEnded) {
+  if (!loaded || job || patchBusy || assetBusy || variant!=='B' || !approval || (requireEnded && !approval.listened)) return;
   preview.pause();dryPreview.pause();
   job = {type:'render', opts:approval.opts, format:approval.format};
   approval = null;
   progress.value = 0;
   refresh();
   engine.postMessage({type:'render',opts:job.opts,format:job.format,publicExport:true});
-};
+}
+$('approve').onclick = () => beginRender(true);
+$('approveWithoutEnd')?.addEventListener('click',()=>beginRender(false));
 $('cancel').onclick = () => {
   if (!job) return;
   engine.terminate();
