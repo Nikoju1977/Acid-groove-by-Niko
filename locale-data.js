@@ -345,4 +345,10 @@ Durée des grains (ms)|Grain duration (ms)|Duración de grano (ms)|Grain-Dauer (
 Dispersion stéréo (%)|Stereo spread (%)|Dispersión estéreo (%)|Stereobreite (%)
 Mélange granulaire (%)|Granular mix (%)|Mezcla granular (%)|Granular-Mix (%)
 Grains superposés issus d’une source harmonique synthétique, avec enveloppes de Hann et transposition par octave. Le mode historique reste disponible.|Overlapping grains from a synthetic harmonic source with Hann envelopes and octave transposition. The legacy mode remains available.|Granos superpuestos de una fuente armónica sintética con ventanas Hann y transposición por octavas. El modo anterior sigue disponible.|Überlappende Grains aus einer synthetischen harmonischen Quelle mit Hann-Fenstern und Oktavtransposition. Der bisherige Modus bleibt verfügbar.
+SINGULARITY · Morph|SINGULARITY · Morph|SINGULARITY · Morph|SINGULARITY · Morph
+Activer le morphing sonore|Enable timbre morphing|Activar morphing sonoro|Klangmorphing aktivieren
+Richesse harmonique (%)|Harmonic richness (%)|Riqueza armónica (%)|Obertonreichtum (%)
+Résonance modale (%)|Modal resonance (%)|Resonancia modal (%)|Modalresonanz (%)
+Mouvement organique (%)|Organic movement (%)|Movimiento orgánico (%)|Organische Bewegung (%)
+Mélange morphing (%)|Morph mix (%)|Mezcla morphing (%)|Morph-Mix (%)
 `;
