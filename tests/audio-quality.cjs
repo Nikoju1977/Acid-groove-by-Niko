@@ -346,3 +346,27 @@ test('three Techno Essentials banks use all 24 unique CC0 hits and render distin
   assert(pcm('Studio','drums').some(x=>Math.abs(x)>1e-5));
  }finally{context.NikoTechnoHits=data;}
 });
+
+test('Techno kit sidechain gives attacks room without suppressing the acidic return',()=>{
+ const sr=24000;
+ const trace=(id,depth)=>{
+  context.mixId=id;context.testDepth=depth;
+  return JSON.parse(evaluate(`JSON.stringify((()=>{
+   const sr=24000,mix=TECHNO_MIX['Niko Techno · '+mixId],p=lowEndProcessor(sr,lowSettings({duckDepth:testDepth}),mix);
+   let minimum=1,returnGain=0;
+   for(let i=0;i<sr/2;i++){
+    const t=i/sr;
+    const kick=t<.11?.80*Math.sin(tau*52*t)*Math.exp(-t*15):0;
+    p.run(kick,.12*Math.sin(tau*56*t),.2);
+    minimum=Math.min(minimum,p.duck);
+    if(i===Math.round(sr*.17))returnGain=p.duck;
+   }
+   return {minimum,returnGain,tail:p.duck};
+  })())`));
+ };
+ const hypo=trace('Hypnotic',65), acid=trace('Acid',65), hard=trace('Hard',65);
+ assert(hard.minimum<hypo.minimum&&hypo.minimum<acid.minimum,[hard,hypo,acid]);
+ assert(acid.returnGain>hypo.returnGain+.04 && acid.returnGain>hard.returnGain+.04);
+ assert(hypo.tail>.97 && acid.tail>.97 && hard.tail>.97,JSON.stringify({hypo,acid,hard}));
+ assert.deepEqual(trace('Hard',0),{minimum:1,returnGain:1,tail:1});
+});
