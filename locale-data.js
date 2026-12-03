@@ -368,4 +368,19 @@ Amortissement (%)|Damping (%)|Amortiguación (%)|Dämpfung (%)
 Largeur acoustique (%)|Acoustic width (%)|Anchura acústica (%)|Akustische Breite (%)
 Pré-délai (ms)|Pre-delay (ms)|Retardo previo (ms)|Vorverzögerung (ms)
 Mélange convolution (%)|Convolution mix (%)|Mezcla de convolución (%)|Faltungsmischung (%)
+Réponse impulsionnelle personnelle|Personal impulse response|Respuesta impulsional personal|Eigene Impulsantwort
+Importer une réponse WAV (2 s max.)|Import WAV response (2 s max.)|Importar respuesta WAV (2 s máx.)|WAV-Impulsantwort importieren (max. 2 s)
+SINGULARITY · Sample Grains|SINGULARITY · Sample Grains|SINGULARITY · Granos de muestras|SINGULARITY · Sample-Grains
+Importer un sample WAV (10 s max.)|Import WAV sample (10 s max.)|Importar muestra WAV (10 s máx.)|WAV-Sample importieren (max. 10 s)
+Granulation du sample|Sample granulation|Granulación de muestra|Sample-Granulation
+Transposition (demi-tons)|Transpose (semitones)|Transposición (semitonos)|Transposition (Halbtöne)
+Mélange du sample (%)|Sample mix (%)|Mezcla de muestra (%)|Sample-Mix (%)
+Les grains utilisent la densité, la durée et la dispersion du moteur granulaire. Les fichiers restent dans le navigateur.|Grains use the density, duration and spread of the granular engine. Files stay in the browser.|Los granos usan la densidad, duración y dispersión del motor granular. Los archivos permanecen en el navegador.|Grains nutzen Dichte, Dauer und Streuung der Granularsynthese. Dateien bleiben im Browser.
+Importe le WAV correspondant avant la préécoute.|Import the corresponding WAV before preview.|Importa el WAV correspondiente antes de la preescucha.|Importiere die passende WAV-Datei vor der Vorschau.
+WAV PCM requis.|PCM WAV required.|Se requiere WAV PCM.|PCM-WAV erforderlich.
+WAV incomplet.|Incomplete WAV.|WAV incompleto.|Unvollständige WAV-Datei.
+WAV PCM 16/24/32 bits mono ou stéréo requis.|16/24/32-bit mono or stereo PCM WAV required.|Se requiere WAV PCM mono o estéreo de 16/24/32 bits.|Mono- oder Stereo-PCM-WAV mit 16/24/32 Bit erforderlich.
+Durée WAV hors limite.|WAV duration outside limit.|Duración WAV fuera del límite.|WAV-Dauer außerhalb des Limits.
+WAV silencieux.|Silent WAV.|WAV silencioso.|Stille WAV-Datei.
+Fichier WAV trop volumineux.|WAV file too large.|Archivo WAV demasiado grande.|WAV-Datei zu groß.
 `;
