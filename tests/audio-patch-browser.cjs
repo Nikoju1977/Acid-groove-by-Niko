@@ -30,6 +30,26 @@ const base=process.env.NIKO_BASE||'http://127.0.0.1:8765/';
   await p.locator('#patchLoad').click();
   assert(await p.locator('#preview').isDisabled(),'no dry preview while the local groove is loading');
   await p.locator('#patchRemove').waitFor();await p.locator('#autoLength').selectOption('10');await p.locator('#exportFormat').selectOption('wav');
+  await p.locator('#patchPlacement').selectOption('breaks');
+  await p.locator('#preview').click();await p.locator('#previewCompare').waitFor();
+  assert.match(await p.locator('#previewPassage').textContent(),/Break/);
+  const variants=await p.evaluate(async()=>{
+    const [a,b]=await Promise.all(['previewDryAudio','previewAudio'].map(async id=>new Uint8Array(await (await fetch(document.getElementById(id).src)).arrayBuffer())));
+    return {equalLength:a.length===b.length,changed:a.some((x,i)=>x!==b[i])};
+  });
+  assert(variants.equalLength&&variants.changed);
+  await p.locator('#previewWet').waitFor();await p.locator('#previewDry').click();
+  await p.locator('#previewDryAudio').evaluate(async a=>{a.playbackRate=8;await a.play();});
+  await p.getByText('Passe à B avec le PAD pour valider le morceau.',{exact:true}).waitFor();
+  assert(await p.locator('#approve').isDisabled());
+  await p.locator('#previewWet').click();
+  assert.equal(await p.locator('#previewAudio').evaluate(a=>a.currentTime),0);
+  await p.locator('#previewAudio').evaluate(a=>{a.currentTime=.24;});
+  await p.locator('#previewDry').click();
+  assert(Math.abs(await p.locator('#previewDryAudio').evaluate(a=>a.currentTime)-.24)<.07,'A and B keep the playback position');
+
+  await p.locator('#patchPlacement').selectOption('drops');assert(await p.locator('#previewCompare').isHidden());
+
   const render=async()=>{
     await p.locator('#preview').click();await p.locator('#previewAudio').waitFor();
     assert(await p.locator('#approve').isDisabled());
@@ -42,8 +62,16 @@ const base=process.env.NIKO_BASE||'http://127.0.0.1:8765/';
   await p.locator('#patchRemove').click();const dry=await render();
   assert.equal(wet.toString('ascii',0,4),'RIFF');assert.equal(dry.toString('ascii',0,4),'RIFF');
   assert.equal(wet.readUInt32LE(40),dry.readUInt32LE(40));
-  let sum=0;for(let i=44;i<44+44100*4;i+=2)sum+=Math.abs(wet.readInt16LE(i)-dry.readInt16LE(i));
-  assert(sum/88200>150,'the PAD layer must audibly change PCM');
+  const dropFrame=await p.evaluate(()=>new Promise((resolve,reject)=>{
+    const w=new Worker('./track-worker.js');
+    w.onerror=reject;w.onmessage=({data:{plan}})=>{
+      w.terminate();resolve(Math.round(44100*240*plan.sections.find(s=>s.name==='Drop I').start/plan.bpm));
+    };
+    w.postMessage({type:'plan',opts:{style:'Acidcore',bpm:175,seconds:10,seed:1,masterpiece:true,exactDuration:true,form:'Club'}});
+  }));
+  let sum=0;const start=44+dropFrame*4;
+  for(let i=start;i<start+44100*4;i+=2)sum+=Math.abs(wet.readInt16LE(i)-dry.readInt16LE(i));
+  assert(sum/88200>150,'the PAD layer must audibly change PCM in the drop');
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
   console.log('Patch aller-retour : extrait assigné au pad 16, groove PAD transféré à 175 BPM, WAV différent au-dessus du seuil, aucune requête externe.');
  }finally{await browser.close();}
