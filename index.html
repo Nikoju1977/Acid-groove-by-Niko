@@ -104,14 +104,22 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Mélange spectral (%)<input id="spectralMix" type="range" min="0" max="100" value="30"></label>
 </div></fieldset>
 <fieldset><legend>SINGULARITY · Acoustic Space</legend>
-<label>Espace convolutionnel<select id="convRoom"><option value="off">Désactivé</option><option value="Studio">Studio</option><option value="Warehouse">Warehouse</option><option value="Hall">Hall</option><option value="Cathedral">Cathédrale</option></select></label>
+<label>Espace convolutionnel<select id="convRoom"><option value="off">Désactivé</option><option value="Studio">Studio</option><option value="Warehouse">Warehouse</option><option value="Hall">Hall</option><option value="Cathedral">Cathédrale</option><option value="Imported">Réponse impulsionnelle personnelle</option></select></label>
 <div class="grid">
 <label>Taille de la salle (%)<input id="convSize" type="range" min="0" max="100" value="60"></label>
 <label>Amortissement (%)<input id="convDamping" type="range" min="0" max="100" value="60"></label>
 <label>Largeur acoustique (%)<input id="convWidth" type="range" min="0" max="100" value="70"></label>
 <label>Pré-délai (ms)<input id="convDelay" type="number" min="0" max="80" step="1" value="20"></label>
 <label>Mélange convolution (%)<input id="convMix" type="range" min="0" max="100" value="30"></label>
-</div></fieldset>
+</div><label>Importer une réponse WAV (2 s max.)<input type="file" id="convAsset" accept=".wav,audio/wav"></label><p class="hint" id="convAssetStatus" role="status"></p></fieldset>
+<fieldset><legend>SINGULARITY · Sample Grains</legend>
+<label>Importer un sample WAV (10 s max.)<input type="file" id="sampleAsset" accept=".wav,audio/wav"></label>
+<p class="hint" id="sampleAssetStatus" role="status"></p>
+<label>Granulation du sample<select id="sampleEnabled"><option value="off">Désactivé</option><option value="on">Activé</option></select></label>
+<div class="grid">
+<label>Transposition (demi-tons)<input id="samplePitch" type="number" min="-12" max="12" value="0" step="1"></label>
+<label>Mélange du sample (%)<input id="sampleMix" type="range" min="0" max="100" value="35"></label>
+</div><p class="hint">Les grains utilisent la densité, la durée et la dispersion du moteur granulaire. Les fichiers restent dans le navigateur.</p></fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
