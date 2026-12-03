@@ -19,3 +19,11 @@ label{display:block;color:var(--muted);font-size:.875rem;min-width:0}output{colo
 .take:not([hidden]){display:grid;grid-column:1/-1;gap:.75rem;min-width:0}
 .take audio{width:100%;max-width:28rem}
 .take a{color:#ffca73}
+
+.fx-choice{display:flex;flex-wrap:wrap;gap:.55rem .85rem}
+.fx-choice label{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.fx-group{margin:.65rem 0;padding:.15rem .65rem .45rem;border:1px solid #49534f;border-radius:.65rem;min-width:0}
+.fx-group legend{padding:0 .35rem;font-size:.8rem;color:#d9b786}
+.fx-group .fx-controls{margin:.3rem 0}
+.fx-group select{max-width:100%}
+.toggle{display:flex;align-items:center;gap:.45rem;min-height:44px}

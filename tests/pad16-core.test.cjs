@@ -31,10 +31,34 @@ test('WAV PCM16 stéréo valide, crédit unique, atténuation des pics et rejet 
 
 test('FX : réglages rétrocompatibles, fréquence logarithmique et feedback borné',()=>{
   const F=require('../sampler/fx.js');
-  assert.deepEqual(F.normalize({level:75}),{filterType:'off',cutoff:75,resonance:15,drive:0,delayMix:0,delayTime:250,feedback:30});
+  const d=F.normalize({level:75});
+  assert.equal(d.filterType,'off');
+  for(const k of ['drive','crush','delayMix','verbMix','tremDepth','eqGain'])assert.equal(d[k],0);
+  assert.equal(d.cutoff,75);
+  assert.equal(d.delayTime,250);
+  assert.equal(F.normalize({filterType:'lowshelf',eqGain:99,verbType:'hall'}).eqGain,18);
+  assert.equal(F.normalize({verbType:'invented'}).verbType,'room');
+  assert.equal(F.bits(100),4);
   assert.equal(F.normalize({filterType:'allpass',feedback:100}).filterType,'off');
   assert.equal(F.normalize({feedback:100}).feedback,65);
   assert.equal(F.normalize({cutoff:NaN,delayTime:-2}).delayTime,40);
   assert.equal(F.cutoffHz(0),30);
   assert.equal(F.cutoffHz(100),18000);
+});
+
+test('découpe non destructive : limites, inversion stéréo et fondu',()=>{
+  const S=require('../sampler/samples.js');
+  const ctx={createBuffer(numberOfChannels,length,sampleRate){
+    const data=Array.from({length:numberOfChannels},()=>new Float32Array(length));
+    return {length,sampleRate,numberOfChannels,getChannelData:i=>data[i]};
+  }};
+  const original=ctx.createBuffer(2,100,1000);
+  for(let i=0;i<100;i++){original.getChannelData(0)[i]=i;original.getChannelData(1)[i]=-i;}
+  assert.equal(S.slice(ctx,original,{}),original);
+  assert.deepEqual(S.normalize({trimStart:1300,trimEnd:-1,reverse:true}),{trimStart:995,trimEnd:1000,reverse:true});
+  const clipped=S.slice(ctx,original,{trimStart:200,trimEnd:600,reverse:true});
+  assert.equal(clipped.length,40);
+  assert.equal(clipped.getChannelData(0)[7],52);assert.equal(clipped.getChannelData(1)[7],-52);
+  assert.equal(clipped.getChannelData(0)[0],0);assert.equal(clipped.getChannelData(0)[39],0);
+  assert.equal(original.getChannelData(0)[59],59);
 });
