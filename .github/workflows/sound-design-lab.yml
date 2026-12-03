@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check track-ui.js && node --check track-worker.js && node --check sw.js
-      - run: node --test tests/audio-quality.cjs tests/pad16-core.test.cjs
+      - run: node --test tests/audio-quality.cjs tests/pad16-core.test.cjs tests/pad16-rec.test.cjs
       - name: Browser smoke
         run: |
           npm install --prefix /tmp/acid-smoke --no-save playwright@1.51.1

@@ -297,35 +297,40 @@
       say('WAV exporté : '+bars+' mesure'+(bars===1?'':'s')+' à '+tempo+' BPM.');
     }catch(e){say('Export indisponible : '+e.message);}finally{exporting=false;$('export').disabled=false;}
   };
-  const recButton=$('recordAudio');
+  const recButton=$('recordAudio'), recTime=$('recTime'), recProgress=$('recProgress'), recMax=600;
+  const clockText=seconds=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  function drawRecordTime(frames=0){
+    const seconds=Math.min(recMax,Math.floor(frames/(ctx?.sampleRate||44100)));
+    if(recProgress.value!==seconds){recProgress.value=seconds;recTime.textContent=clockText(seconds)+' / 10:00';}
+  }
   function closeRecorder(take){
     if(recorder!==take)return false;
     recorder=null;bus.disconnect(take.node);take.node.disconnect();take.node.port.close();
     recButton.disabled=false;recButton.setAttribute('aria-pressed','false');recButton.textContent='● REC audio';
     return true;
   }
-  function finishTake(take){
+  function finishTake(take,{limited=false,partial=false}={}){
     if(!closeRecorder(take))return;
-    if(!take.frames){say('Prise trop courte. Relance REC audio puis joue quelques pads.');return;}
-    const left=new Float32Array(take.frames),right=new Float32Array(take.frames);
-    let at=0;
-    for(const chunk of take.chunks){left.set(chunk.left,at);right.set(chunk.right,at);at+=chunk.left.length;}
-    // Fade only the boundaries so stopping during a waveform does not leave a click.
-    const fade=Math.min(Math.floor(ctx.sampleRate*.005),Math.floor(take.frames/2));
-    for(const ch of [left,right])for(let i=0;i<fade;i++){ch[i]*=i/fade;ch[ch.length-1-i]*=i/fade;}
-    const wav=C.pcmWav([left,right],ctx.sampleRate);
-    const player=$('takeAudio');player.pause();
-    if(takeUrl)URL.revokeObjectURL(takeUrl);
-    takeUrl=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
-    player.src=takeUrl;$('takeDownload').href=takeUrl;$('take').hidden=false;
-    const duration=(take.frames/ctx.sampleRate).toFixed(1);
-    say('Prise WAV prête : '+duration+' s'+(take.frames>=ctx.sampleRate*120?' (limite atteinte).':'.'));
+    if(!take.frames){say(partial?'Le navigateur a interrompu la prise avant de recevoir du son.':'Prise trop courte. Relance REC audio puis joue quelques pads.');return;}
+    drawRecordTime(take.frames);
+    try{
+      const wav=new Blob(C.captureWavParts(take.chunks,ctx.sampleRate),{type:'audio/wav'});
+      const nextUrl=URL.createObjectURL(wav), player=$('takeAudio'), download=$('takeDownload');
+      player.pause();
+      if(takeUrl)URL.revokeObjectURL(takeUrl);
+      takeUrl=nextUrl;player.src=takeUrl;download.href=takeUrl;
+      download.download='niko-pad16-prise-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.wav';
+      $('take').hidden=false;
+      const duration=(take.frames/ctx.sampleRate).toFixed(1);
+      say('Prise WAV prête : '+duration+' s'+(limited?' (arrêt à 10 minutes).':partial?' (prise partielle récupérée).':'.'));
+    }catch(e){say('Impossible de préparer le WAV : '+e.message);}
   }
   recButton.onclick=async()=>{
     if(recorder){
       recButton.disabled=true;
-      try{await ready();recorder?.node.port.postMessage('stop');}
-      catch(e){if(recorder)closeRecorder(recorder);say('Enregistrement interrompu : '+e.message);}
+      const take=recorder;
+      try{await ready();if(recorder===take)take.node.port.postMessage('stop');}
+      catch(e){finishTake(take,{partial:true});}
       return;
     }
     recButton.disabled=true;
@@ -335,17 +340,18 @@
       try{await (recorderModule??=ctx.audioWorklet.addModule(recorderUrl.href));}
       catch(e){recorderModule=null;throw e;}
       const node=new AudioWorkletNode(ctx,'niko-pad-recorder',{channelCount:2,channelCountMode:'explicit',
-        outputChannelCount:[1],processorOptions:{seconds:120}});
-      const take={node,chunks:[],frames:0};recorder=take;
+        outputChannelCount:[1],processorOptions:{seconds:recMax}});
+      const take={node,chunks:[],frames:0};recorder=take;drawRecordTime();
       node.port.onmessage=({data})=>{
         if(recorder!==take)return;
-        if(data.done){finishTake(take);return;}
-        take.chunks.push(data);take.frames+=data.left.length;
+        if(data.done){finishTake(take,data);return;}
+        if(!(data.pcm instanceof ArrayBuffer)){finishTake(take,{partial:true});return;}
+        take.chunks.push(data.pcm);take.frames+=data.pcm.byteLength/4;drawRecordTime(take.frames);
       };
-      node.onprocessorerror=()=>{if(closeRecorder(take))say('Le navigateur a interrompu l’enregistrement audio.');};
-      bus.connect(node);node.connect(ctx.destination); // The worklet output stays silent; only its input is captured.
+      node.onprocessorerror=()=>finishTake(take,{partial:true});
+      bus.connect(node);node.connect(ctx.destination); // This branch captures the bus but outputs silence.
       recButton.setAttribute('aria-pressed','true');recButton.textContent='■ Arrêter la prise';
-      say('Prise audio en cours. Joue tes pads ou lance le séquenceur.');
+      say('Prise audio en cours. Garde le sampler ouvert et télécharge le WAV avant de quitter.');
     }catch(e){if(recorder)closeRecorder(recorder);say('REC audio indisponible : '+e.message);}
     finally{recButton.disabled=false;}
   };
