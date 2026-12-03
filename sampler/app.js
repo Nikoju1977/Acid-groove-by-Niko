@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: MIT */
 'use strict';
 (() => {
-  const C=window.NikoPadCore, $=id=>document.getElementById(id);
+  const C=window.NikoPadCore, FX=window.NikoPadFx, $=id=>document.getElementById(id);
   const CT=window.AudioContext||window.webkitAudioContext, OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   const colors=['#ffc864','#ffa9ab','#f4ac83','#efeca4','#d7ecac','#c3eed8','#a6ebec','#a8ddff','#b8c5ff','#bdb8f6','#e6bbec','#f5b5d5','#ffa795','#ffdda4','#c4f6c2','#a5efda'];
-  const padNames=C.names.slice(), settings=C.names.map(()=>({level:75,pan:0,tune:0}));
+  const padNames=C.names.slice(), settings=C.names.map(()=>({level:75,pan:0,tune:0,...FX.normalize()}));
+  const liveRacks=new Array(16), fxKeys=['filterType',...Object.keys(FX.ranges)];
+  const recorderUrl=new URL('recorder-worklet.js',document.currentScript.src);
+  let recorder, recorderModule, takeUrl;
   const matrices=[C.demo(),C.blank(),C.blank(),C.blank()];
   const audio=new Array(16), custom=new Array(16).fill(false), voices=new Set(), lights=[], pads=[], labels=[], patternButtons=[], cells=[];
   let ctx, bus, loading, active=0, selected=0, running=false, armed=false, timer, origin=0, next=0,
@@ -22,6 +25,7 @@
         $('swing').value=C.clamp(Number(data.swing)||0,0,55);
       }
       if(Array.isArray(data.s)&&data.s.length===16)for(let i=0;i<16;i++){
+        Object.assign(settings[i],FX.normalize(data.s[i]));
         for(const [k,min,max] of [['level',0,100],['pan',-100,100],['tune',-24,24]]){
           const n=data.s[i]?.[k]; if(Number.isFinite(n))settings[i][k]=C.clamp(n,min,max);
         }
@@ -58,6 +62,10 @@
     s.start(when);
     if(c===ctx)voices.add(s);
   }
+  function liveVoice(i,at,velocity){
+    liveRacks[i]??=FX.rack(ctx,bus,settings[i]);
+    voice(ctx,liveRacks[i].input,audio[i],settings[i],at,velocity);
+  }
   function flash(i){
     pads[i].classList.add('hit');clearTimeout(lights[i]);lights[i]=setTimeout(()=>pads[i].classList.remove('hit'),120);
   }
@@ -73,7 +81,7 @@
   async function tap(i){
     select(i);
     try{
-      await ready();voice(ctx,bus,audio[i],settings[i],ctx.currentTime,1);flash(i);
+      await ready();liveVoice(i,ctx.currentTime,1);flash(i);
       if(armed&&running){const at=recStep();matrices[active][i][at]=1;syncCell(i,at);persist();}
     }catch(e){say('Audio indisponible : '+e.message);}
   }
@@ -83,7 +91,7 @@
     while(origin+C.timeFor(next,tempo,groove)<now-.08)next++;
     while(origin+C.timeFor(next,tempo,groove)<now+.095){
       const when=Math.max(now,origin+C.timeFor(next,tempo,groove)), n=next%16;
-      for(let i=0;i<16;i++){const vel=matrices[active][i][n];if(vel)voice(ctx,bus,audio[i],settings[i],when,vel);}
+      for(let i=0;i<16;i++){const vel=matrices[active][i][n];if(vel)liveVoice(i,when,vel);}
       next++;
     }
     let at=Math.max(0,Math.floor((now-origin)/C.step(tempo)));
@@ -106,6 +114,8 @@
   function stop(announce=true){
     running=false;clearInterval(timer);
     for(const s of voices){try{s.stop();}catch{}}
+    for(const rack of liveRacks)rack?.disconnect();
+    liveRacks.fill(undefined);
     for(const row of cells)if(current>=0)row[current].classList.remove('cursor');
     current=-1;$('play').disabled=false;$('stop').disabled=true;$('clock').textContent='01';
     if(announce)say('Lecture arrêtée.');
@@ -115,11 +125,29 @@
     selected=i;pads[i].classList.add('selected'); labels[i].setAttribute('aria-pressed','true');
     $('padNumber').textContent='PAD '+String(i+1).padStart(2,'0');$('sampleName').textContent=padNames[i];
     for(const k of ['level','pan','tune']){$(k).value=settings[i][k];readout(k);}
-    drawWave();
+    renderFx();drawWave();
   }
   function readout(k){
     const n=Number($(k).value);$(k+'Value').textContent=k==='level'?n+' %':k==='tune'?(n>0?'+':'')+n+' st':n===0?'C':Math.abs(n)+(n<0?' G':' D');
   }
+  function renderFx(){
+    const p=settings[selected], hasFilter=p.filterType!=='off';
+    for(const k of fxKeys){
+      $(k).value=p[k];
+      const out=$(k+'Value');
+      if(out)out.textContent=k==='cutoff'?FX.cutoffHz(p[k])+' Hz':p[k]+(k==='delayTime'?' ms':' %');
+    }
+    $('cutoff').disabled=$('resonance').disabled=!hasFilter;
+    $('fxBadge').textContent=[hasFilter?'Filtre':'',p.drive?'Saturation':'',p.delayMix?'Écho':''].filter(Boolean).join(' · ');
+  }
+  function updateFx(){
+    liveRacks[selected]?.apply(settings[selected],true);
+    renderFx();persist();
+  }
+  for(const k of fxKeys)$(k).oninput=()=>{
+    settings[selected][k]=k==='filterType'?$(k).value:Number($(k).value);updateFx();
+  };
+  $('resetFx').onclick=()=>{Object.assign(settings[selected],FX.normalize());updateFx();say('Effets réinitialisés sur le pad '+(selected+1)+'.');};
   function drawWave(){
     const canvas=$('wave'), g=canvas.getContext('2d'), w=canvas.width,h=canvas.height;
     g.clearRect(0,0,w,h);g.fillStyle='#111719';g.fillRect(0,0,w,h);g.strokeStyle='#4b6067';g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();
@@ -182,14 +210,18 @@
   $('demo').onclick=()=>{if(matrices[active].some(r=>r.some(Boolean))&&!confirm('Remplacer ce pattern par la démo ?'))return;matrices[active]=C.demo();syncGrid();persist();say('Groove de démo chargé.');};
   $('export').onclick=async()=>{
     if(exporting)return;
-    const m=matrices[active].map(row=>row.slice()),tempo=bpm(),groove=swing(),bars=Number($('bars').value),letter='ABCD'[active];
+    const m=matrices[active].map(row=>row.slice()), snapshot=settings.map(p=>({...p})),tempo=bpm(),groove=swing(),bars=Number($('bars').value),letter='ABCD'[active];
     if(!m.some(r=>r.some(Boolean))){say('Le pattern est vide. Place au moins un pas avant l’export.');return;}
     if(!OC){say('L’export audio n’est pas disponible dans ce navigateur.');return;}
     exporting=true;$('export').disabled=true;
     try{
       await ready();const rate=44100,len=Math.ceil(C.timeFor(bars*16,tempo,groove)*rate),o=new OC(2,len,rate);
       const out=o.createDynamicsCompressor();out.threshold.value=-10;out.ratio.value=5;out.connect(o.destination);
-      for(const [at,p,vel] of C.schedule(m,tempo,groove,bars))voice(o,out,audio[p],settings[p],at,vel);
+      const racks=[];
+      for(const [at,p,vel] of C.schedule(m,tempo,groove,bars)){
+        racks[p]??=FX.rack(o,out,snapshot[p]);
+        voice(o,racks[p].input,audio[p],snapshot[p],at,vel);
+      }
       say('Rendu WAV en cours…');
       const b=await o.startRendering(), data=[b.getChannelData(0),b.getChannelData(1)];
       // Keep exactly N measures for DAW looping; soften the last 5 ms to avoid a boundary click.
@@ -199,6 +231,58 @@
       a.href=u;a.download='niko-pad16-'+letter.toLowerCase()+'-'+tempo+'bpm.wav';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);
       say('WAV exporté : '+bars+' mesure'+(bars===1?'':'s')+' à '+tempo+' BPM.');
     }catch(e){say('Export indisponible : '+e.message);}finally{exporting=false;$('export').disabled=false;}
+  };
+  const recButton=$('recordAudio');
+  function closeRecorder(take){
+    if(recorder!==take)return false;
+    recorder=null;bus.disconnect(take.node);take.node.disconnect();take.node.port.close();
+    recButton.disabled=false;recButton.setAttribute('aria-pressed','false');recButton.textContent='● REC audio';
+    return true;
+  }
+  function finishTake(take){
+    if(!closeRecorder(take))return;
+    if(!take.frames){say('Prise trop courte. Relance REC audio puis joue quelques pads.');return;}
+    const left=new Float32Array(take.frames),right=new Float32Array(take.frames);
+    let at=0;
+    for(const chunk of take.chunks){left.set(chunk.left,at);right.set(chunk.right,at);at+=chunk.left.length;}
+    // Fade only the boundaries so stopping during a waveform does not leave a click.
+    const fade=Math.min(Math.floor(ctx.sampleRate*.005),Math.floor(take.frames/2));
+    for(const ch of [left,right])for(let i=0;i<fade;i++){ch[i]*=i/fade;ch[ch.length-1-i]*=i/fade;}
+    const wav=C.pcmWav([left,right],ctx.sampleRate);
+    const player=$('takeAudio');player.pause();
+    if(takeUrl)URL.revokeObjectURL(takeUrl);
+    takeUrl=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));
+    player.src=takeUrl;$('takeDownload').href=takeUrl;$('take').hidden=false;
+    const duration=(take.frames/ctx.sampleRate).toFixed(1);
+    say('Prise WAV prête : '+duration+' s'+(take.frames>=ctx.sampleRate*120?' (limite atteinte).':'.'));
+  }
+  recButton.onclick=async()=>{
+    if(recorder){
+      recButton.disabled=true;
+      try{await ready();recorder?.node.port.postMessage('stop');}
+      catch(e){if(recorder)closeRecorder(recorder);say('Enregistrement interrompu : '+e.message);}
+      return;
+    }
+    recButton.disabled=true;
+    try{
+      await ready();
+      if(!ctx.audioWorklet||!window.AudioWorkletNode)throw Error('ouvre le sampler en HTTPS ou sur localhost dans un navigateur compatible.');
+      try{await (recorderModule??=ctx.audioWorklet.addModule(recorderUrl.href));}
+      catch(e){recorderModule=null;throw e;}
+      const node=new AudioWorkletNode(ctx,'niko-pad-recorder',{channelCount:2,channelCountMode:'explicit',
+        outputChannelCount:[1],processorOptions:{seconds:120}});
+      const take={node,chunks:[],frames:0};recorder=take;
+      node.port.onmessage=({data})=>{
+        if(recorder!==take)return;
+        if(data.done){finishTake(take);return;}
+        take.chunks.push(data);take.frames+=data.left.length;
+      };
+      node.onprocessorerror=()=>{if(closeRecorder(take))say('Le navigateur a interrompu l’enregistrement audio.');};
+      bus.connect(node);node.connect(ctx.destination); // The worklet output stays silent; only its input is captured.
+      recButton.setAttribute('aria-pressed','true');recButton.textContent='■ Arrêter la prise';
+      say('Prise audio en cours. Joue tes pads ou lance le séquenceur.');
+    }catch(e){if(recorder)closeRecorder(recorder);say('REC audio indisponible : '+e.message);}
+    finally{recButton.disabled=false;}
   };
   window.addEventListener('keydown',e=>{
     if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,textarea,[contenteditable]'))return;

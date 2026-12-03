@@ -1,4 +1,4 @@
-# NIKO PAD 16 · v0.1
+# NIKO PAD 16 · v0.2
 
 Sampler et boîte à rythmes web de Niko Studio Design. Inspiré du principe des stations de production à pads ; ni produit Akai, ni clone de firmware, ni redistribution de samples propriétaires. Sources originales sous MIT. Les fichiers audio importés restent sous les droits de leurs auteurs.
 
@@ -12,9 +12,17 @@ Sampler et boîte à rythmes web de Niko Studio Design. Inspiré du principe des
 
 Pas de serveur audio, API, dépendance tierce, micro ni téléversement. Patterns et réglages se sauvegardent dans le navigateur si le stockage local est autorisé. Les samples importés restent en mémoire, ils ne sont pas sauvegardés au rechargement. Pas encore de MIDI, de tranches de sample ou d’arrangement de morceaux.
 
+## Effets et prise audio
+
+Ouvre **Effets du pad** après avoir sélectionné un pad. Chaque pad a ses propres réglages : filtre passe-bas, passe-haut, passe-bande ou coupe-bande, fréquence, résonance, saturation et écho (dosage, temps, feedback). Ils s’appliquent aux pads joués à la main, au séquenceur et à l’export WAV. L’export du pattern garde une durée musicale exacte ; un écho actif en fin de pattern peut être coupé.
+
+**REC grille** écrit des pas dans le pattern. **REC audio** capture la sortie du sampler telle qu’elle est jouée, y compris les changements d’effets en direct et les queues d’écho tant que la prise continue. Aucun micro n’est demandé. Arrête la prise, écoute-la puis télécharge le WAV PCM16 stéréo à la fréquence du navigateur. La durée maximale est de deux minutes ; la dernière prise n’est pas sauvegardée au rechargement. Cette fonction requiert un navigateur compatible AudioWorklet, en HTTPS ou sur localhost.
+
 ## Sources et tests
 
 - `sampler/core.js` : synthèse du kit, grille temporelle et encodage WAV.
 - `sampler/app.js` : transport Web Audio, interface, frappe quantifiée, import et export.
 - `node --test tests/pad16-core.test.cjs` : kit, tempo, swing, grille et fichier PCM.
+- `sampler/fx.js` : circuit d’effets partagé entre lecture et export.
+- `sampler/recorder-worklet.js` : capture PCM locale après le bus de sortie.
 - `sampler/LICENSE.txt` : licence MIT.

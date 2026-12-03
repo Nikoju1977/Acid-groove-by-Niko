@@ -10,3 +10,12 @@ label{display:block;color:var(--muted);font-size:.875rem;min-width:0}output{colo
 @media(max-width:360px){header{align-items:flex-start}.badge{display:none}.pad span{font-size:.76rem}.patterns{gap:.2rem}.patterns button{min-width:40px;padding:.3rem}}
 
 .back a{display:inline-flex;align-items:center;min-height:44px;color:var(--aqua);text-underline-offset:.24rem;margin-bottom:.3rem}
+
+.fx-panel{margin-top:1rem;border-top:1px solid #49534f;padding-top:.7rem}
+.fx-panel summary{cursor:pointer;min-height:44px;display:list-item;padding:.6rem 0}
+#fxBadge{color:#f4c778;font-size:.78rem;margin-left:.4rem}
+.fx-panel>label{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.fx-panel .fx-controls{grid-template-columns:repeat(2,minmax(0,1fr));margin:.75rem 0}
+.take:not([hidden]){display:grid;grid-column:1/-1;gap:.75rem;min-width:0}
+.take audio{width:100%;max-width:28rem}
+.take a{color:#ffca73}
