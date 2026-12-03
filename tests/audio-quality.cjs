@@ -243,3 +243,18 @@ test('waveguide modifies lead signal while preserving isolated kick and bass',()
  assert.notEqual(calc('lead',undefined),calc('lead',enabled));
  for(const stem of ['kick','bass'])assert.equal(calc(stem,undefined),calc(stem,enabled));
 });
+
+test('perceptual clarity reduces coincident background energy and controls anti-phase ambience',()=>{
+ const calc=(foreground,opposed)=>{context.clarityArgs={foreground,opposed};return evaluate(`(()=>{const c=singularityClarity(12000,{separation:100,depth:100,transients:80});let energy=0,side=0,gain=1;for(let i=0;i<24000;i++){const t=Math.sin(tau*440*i/12000),x=.12*t,f=clarityArgs.foreground?.35*t:0;c.run(f,f,0,0,0,x,clarityArgs.opposed?-x:x,0,0);if(![c.padL,c.padR,c.fxL,c.fxR].every(Number.isFinite))throw Error('invalid clarity PCM');if(i>12000){energy+=c.padL*c.padL+c.padR*c.padR;side+=Math.abs(c.padL-c.padR);}gain=Math.min(gain,c.minGain);}return {energy,side,gain};})()`);};
+ const a=calc(false,false),b=calc(true,false),s=calc(false,true);
+ assert(b.energy<a.energy&&b.gain<1&&b.gain>=.63);assert(s.energy<a.energy*.5&&s.side>0);
+ assert.deepEqual(b,calc(true,false));
+});
+test('clarity changes pads but not isolated kick, bass or lead',()=>{
+ const base={style:'Psytrance',bpm:145,seconds:12,seed:42,masterpiece:true};
+ const calc=(stem,clarity)=>{context.clarityOpts={...base,stem,clarity};return evaluate(`(()=>{const e=makeEngine(clarityOpts,8000);let hash=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('invalid PCM');hash=(Math.imul(hash,31)+Math.round(l[j]*1e7))|0;}}return hash;})()`);};
+ const enabled={enabled:true,separation:100,depth:80,transients:90};
+ assert.equal(calc('pads',undefined),calc('pads',{enabled:false}));
+ assert.notEqual(calc('pads',undefined),calc('pads',enabled));
+ for(const stem of ['kick','bass','lead'])assert.equal(calc(stem,undefined),calc(stem,enabled));
+});
