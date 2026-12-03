@@ -34,6 +34,7 @@ details{margin-top:.8rem}
 summary{cursor:pointer;padding:.4rem 0}
 .hint{font-size:.875rem}
 </style>
+<script src="./audio-patch.js" defer></script>
 <script defer src="./artist-index.js"></script>
 <script defer src="./track-ui.js"></script>
 </head>
@@ -74,9 +75,16 @@ summary{cursor:pointer;padding:.4rem 0}
 <div class="row"><button id="newSeed" type="button">Nouvelle variation</button></div>
 </details>
 </section>
+<section aria-labelledby="patchTitle" id="patchPanel" hidden>
+<h2 id="patchTitle">Patch PAD 16</h2>
+<p id="patchStatus" class="hint" role="status"></p>
+<div class="row"><button id="patchLoad" type="button" disabled>Charger le groove du PAD</button><button id="patchRemove" type="button" hidden>Retirer du mix</button></div>
+<label id="patchLevelWrap" hidden>Niveau du groove <output id="patchLevelRead">25 %</output><input id="patchLevel" type="range" min="0" max="60" value="25"></label>
+</section>
 <section aria-labelledby="exportTitle">
 <h2 id="exportTitle">Écoute et export</h2>
-<label>Format<select id="exportFormat"><option value="wav24">WAV 24 bits</option><option value="wav">WAV 16 bits</option><option value="mp3">MP3 320 kb/s</option></select></label>
+<label>Format<select id="exportFormat" aria-describedby="trackSize"><option value="wav24">WAV 24 bits</option><option value="wav">WAV 16 bits</option><option value="mp3">MP3 320 kb/s</option></select></label>
+<p id="trackSize" class="hint"></p>
 <div class="row">
 <button id="preview" type="button" class="primary" disabled>Préécouter</button>
 <button id="approve" type="button" disabled>Générer le fichier</button>
@@ -85,6 +93,7 @@ summary{cursor:pointer;padding:.4rem 0}
 <progress id="progress" max="100" value="0" aria-label="Progression" hidden></progress>
 <p id="status" role="status">Chargement du générateur…</p>
 <audio id="previewAudio" controls preload="metadata" aria-label="Extrait du morceau" hidden></audio>
+<div id="sendPreviewRow" class="row" hidden><button type="button" id="sendPreview">Envoyer l’extrait au PAD 16</button><a href="./sampler/" class="open-sampler" id="patchVisitPad" hidden>Ouvrir le PAD 16</a></div>
 <audio id="resultAudio" controls preload="metadata" aria-label="Morceau exporté" hidden></audio>
 <div class="row" id="downloadRow" hidden><button type="button" id="download" class="primary">Télécharger</button></div>
 <p class="hint">Le son est généré sur ton appareil. Le MP3 charge son encodeur en ligne ; le WAV n’en a pas besoin.</p>

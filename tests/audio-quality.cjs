@@ -134,3 +134,17 @@ test('Circuit 606/808/909 render actual, distinct voices and the 303 follows not
  assert(r.stats.every(([ok,power])=>ok&&power>1));
  assert.equal(r.unique,3); assert(r.notes&&r.finite&&r.nonzero); assert.equal(r.rack,909);
 });
+
+test('export public : plafond de 600 s et durée exacte même à BPM impair',()=>{
+ for(const bpm of [90,127,175,300]){
+  for (const seconds of [10,420,600,601,1200]){
+   context.opts={...opts,bpm,seconds,exactDuration:true};
+   const p=evaluate('plan(opts)'), total=evaluate('makeEngine(opts,44100).total');
+   const expected=Math.min(600,seconds);
+   assert.equal(p.seconds,expected);
+   assert.equal(total,expected*44100);
+   assert(p.bars*240/bpm>=expected);
+   assert.equal(p.sections.at(-1).end,p.bars);
+  }
+ }
+});

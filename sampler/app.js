@@ -387,13 +387,41 @@
   };
   $('clear').onclick=()=>{if(!matrices[active].some(r=>r.some(Boolean)))return;if(!confirm('Vider le pattern '+ 'ABCD'[active]+' ?'))return;matrices[active]=C.blank();syncGrid();persist();say('Pattern vidé.');};
   $('demo').onclick=()=>{if(matrices[active].some(r=>r.some(Boolean))&&!confirm('Remplacer ce pattern par la démo ?'))return;matrices[active]=C.demo();syncGrid();persist();say('Groove de démo chargé.');};
-  $('export').onclick=async()=>{
-    if(kitWriting)return say('Restauration du kit en cours.');
-    if(exporting)return;
+  const patchStore=window.NikoAudioPatch;
+  let offeredClip;
+  async function checkPatchClip(){
+    try{offeredClip=await patchStore?.get('toPad');}catch{offeredClip=null;}
+    $('patchInbox').hidden=!offeredClip;
+    $('patchInboxNote').textContent=offeredClip?offeredClip.name+' · '+offeredClip.bpm+' BPM · extrait reçu.':'';
+  }
+  window.addEventListener('pageshow',checkPatchClip);window.addEventListener('focus',checkPatchClip);
+  checkPatchClip();
+  $('receivePreview').onclick=async()=>{
+    if(importing||!offeredClip)return;
+    const target=selected;
+    if(custom[target]&&!confirm('Remplacer le sample du pad '+(target+1)+' par l’extrait reçu ?'))return;
+    importing=true;$('receivePreview').disabled=true;
+    try{
+      const r=await patchStore.get('toPad');
+      if(!r)throw Error('Aucun extrait local disponible.');
+      await ready();const b=await decode(r.audio);
+      await Samples.save({i:target,name:r.name,audio:r.audio});
+      audio[target]=b;sourceAudio[target]=r.audio;custom[target]=true;padNames[target]=r.name;
+      sourceTempos[target]=r.bpm<=240?String(r.bpm):undefined;invalidateClip(target);
+      Object.assign(settings[target],Samples.normalize());persist();rename(target);
+      say('Extrait ACID GROOVE chargé sur le pad '+(target+1)+'.');
+    }catch(e){say('Réception impossible : '+e.message);}
+    finally{importing=false;$('receivePreview').disabled=false;}
+  };
+  async function renderPattern(sendToGroove){
+    if(exporting||importing)return;
     const m=matrices[active].map(row=>row.slice()), snapshot=settings.map(p=>({...p})),tempo=bpm(),groove=swing(),bars=Number($('bars').value),letter='ABCD'[active];
-    if(!m.some(r=>r.some(Boolean))){say('Le pattern est vide. Place au moins un pas avant l’export.');return;}
+    if(!m.some(row=>row.some(Boolean))){say('Ajoute des notes au pattern avant de l’exporter.');return;}
     if(!OC){say('L’export audio n’est pas disponible dans ce navigateur.');return;}
-    exporting=true;$('export').disabled=true;
+    if(sendToGroove&&(![1,2,4].includes(bars)||!Number.isInteger(tempo)||tempo<90||tempo>240)){
+      say('Pour le patch : choisis 1, 2 ou 4 mesures et un tempo entier entre 90 et 240 BPM.');return;
+    }
+    exporting=true;$('export').disabled=true;$('sendGroove').disabled=true;
     try{
       await ready();const rate=44100,len=Math.ceil(C.timeFor(bars*16,tempo,groove)*rate),o=new OC(2,len,rate);
       const out=o.createDynamicsCompressor();out.threshold.value=-10;out.ratio.value=5;out.connect(o.destination);
@@ -407,12 +435,22 @@
       const b=await o.startRendering(), data=[b.getChannelData(0),b.getChannelData(1)];
       // Keep exactly N measures for DAW looping; soften the last 5 ms to avoid a boundary click.
       for(const ch of data)for(let i=1;i<=220&&i<=ch.length;i++)ch[ch.length-i]*=(i-1)/219;
-      const wav=C.pcmWav(data,rate);
-      const u=URL.createObjectURL(new Blob([wav],{type:'audio/wav'})), a=document.createElement('a');
-      a.href=u;a.download='niko-pad16-'+letter.toLowerCase()+'-'+tempo+'bpm.wav';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);
-      say('WAV exporté : '+bars+' mesure'+(bars===1?'':'s')+' à '+tempo+' BPM.');
-    }catch(e){say('Export indisponible : '+e.message);}finally{exporting=false;$('export').disabled=false;}
-  };
+      const audioFile=new Blob([C.pcmWav(data,rate)],{type:'audio/wav'});
+      if(sendToGroove){
+        const record={direction:'toGroove',name:'PAD 16 · Pattern '+letter,bars,bpm:tempo,audio:audioFile};
+        await patchStore.readLoop(record); // Reject silence and malformed length before changing inbox.
+        await patchStore.send(record);
+        $('patchVisitGroove').hidden=false;
+        say('Groove envoyé à ACID GROOVE : '+bars+' mesure(s) à '+tempo+' BPM.');
+      }else{
+        const u=URL.createObjectURL(audioFile), a=document.createElement('a');
+        a.href=u;a.download='niko-pad16-'+letter.toLowerCase()+'-'+tempo+'bpm.wav';a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);
+        say('WAV exporté : '+bars+' mesure'+(bars===1?'':'s')+' à '+tempo+' BPM.');
+      }
+    }catch(e){say('Export indisponible : '+e.message);}
+    finally{exporting=false;$('export').disabled=false;$('sendGroove').disabled=false;}
+  }
+  $('export').onclick=()=>renderPattern(false);$('sendGroove').onclick=()=>renderPattern(true);
   const recButton=$('recordAudio'), recTime=$('recTime'), recProgress=$('recProgress'), recMax=600;
   const clockText=seconds=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
   function drawRecordTime(frames=0){

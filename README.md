@@ -16,7 +16,7 @@ Le [sampler](sampler/) est un écran séparé : 16 pads, import audio local, REC
 
 ## Installation et tests
 
-Application statique. En local : `python3 -m http.server 8765`, puis ouvrir `http://localhost:8765/`. Le WAV ne requiert aucun encodeur externe. Le MP3 charge LAME.js 1.2.1 ; sans connexion à l’encodeur, reste en WAV. Les longues durées sont plus coûteuses en RAM et CPU. Les durées sont arrondies à la mesure.
+Application statique. En local : `python3 -m http.server 8765`, puis ouvrir `http://localhost:8765/`. Le WAV ne requiert aucun encodeur externe. Le MP3 charge LAME.js 1.2.1 ; sans connexion à l’encodeur, reste en WAV. Le WAV respecte la durée choisie jusqu’à 10:00 exactement, même si le tempo fait finir le morceau entre deux mesures. Le MP3 peut ajouter une fraction de seconde pour le remplissage de l’encodeur. Une estimation du poids s’affiche avant le rendu (environ 159 Mo en WAV 24 bits, 106 Mo en WAV 16 bits ou 24 Mo en MP3 pour dix minutes). Les longues durées coûtent plus de mémoire et de calcul ; garde l’onglet ouvert jusqu’au téléchargement.
 
 - `track-ui.js` : interface, profils, validation après écoute et téléchargement.
 - `track-worker.js` : composition déterministe par seed, synthèse, mastering et encodage dans un worker.

@@ -29,3 +29,4 @@ jobs:
           NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/pad16-choke-browser.cjs
           NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/pad16-kits-browser.cjs
           NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/pad16-bpm-browser.cjs
+          NIKO_BASE=http://127.0.0.1:8765/ PLAYWRIGHT_MODULE=/tmp/acid-smoke/node_modules/playwright node tests/audio-patch-browser.cjs
