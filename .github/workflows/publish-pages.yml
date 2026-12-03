@@ -27,6 +27,8 @@ jobs:
           node --check sw.js
           node --check sampler/core.js
           node --check sampler/app.js
+          node --check sampler/fx.js
+          node --check sampler/recorder-worklet.js
           test -s index.html
           mkdir -p public
           cp index.html artist-index.js track-ui.js track-worker.js machine-dsp.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/

@@ -28,3 +28,13 @@ test('WAV PCM16 stéréo valide, crédit unique, atténuation des pics et rejet 
   assert.equal(w.readInt16LE(48),0);assert(w.readInt16LE(44)<32767);
   assert.equal(w.toString('ascii',52,56),'LIST');assert(w.includes(Buffer.from('IART')));assert(w.includes(Buffer.from('Niko Studio Design\0')));
 });
+
+test('FX : réglages rétrocompatibles, fréquence logarithmique et feedback borné',()=>{
+  const F=require('../sampler/fx.js');
+  assert.deepEqual(F.normalize({level:75}),{filterType:'off',cutoff:75,resonance:15,drive:0,delayMix:0,delayTime:250,feedback:30});
+  assert.equal(F.normalize({filterType:'allpass',feedback:100}).filterType,'off');
+  assert.equal(F.normalize({feedback:100}).feedback,65);
+  assert.equal(F.normalize({cutoff:NaN,delayTime:-2}).delayTime,40);
+  assert.equal(F.cutoffHz(0),30);
+  assert.equal(F.cutoffHz(100),18000);
+});

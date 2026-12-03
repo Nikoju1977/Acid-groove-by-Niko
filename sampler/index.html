@@ -8,6 +8,7 @@
 <title>NIKO PAD 16</title>
 <link rel="stylesheet" href="style.css">
 <script src="core.js" defer></script>
+<script src="fx.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -21,7 +22,7 @@
 <div class="transport-buttons">
 <button id="play" class="primary" type="button">▶ Lecture</button>
 <button id="stop" type="button" disabled>■ Stop</button>
-<button id="rec" class="rec" aria-pressed="false" type="button">● REC</button>
+<button id="rec" class="rec" aria-pressed="false" type="button">● REC grille</button>
 </div>
 <label>Tempo <input id="tempo" type="number" value="128" min="45" max="240" inputmode="numeric"></label>
 <label>Swing <output id="swingValue">12 %</output><input id="swing" type="range" min="0" max="55" value="12"></label>
@@ -44,6 +45,22 @@
 <label>Accord <output id="tuneValue"></output><input type="range" id="tune" min="-24" max="24"></label>
 </div>
 <button id="resetPad" type="button" class="secondary">Rétablir le son du kit</button>
+<details id="fxPanel" class="fx-panel">
+<summary>Effets du pad <span id="fxBadge"></span></summary>
+<label>Filtre <select id="filterType">
+<option value="off">Désactivé</option><option value="lowpass">Passe-bas</option>
+<option value="highpass">Passe-haut</option><option value="bandpass">Passe-bande</option><option value="notch">Coupe-bande</option>
+</select></label>
+<div class="controls fx-controls">
+<label>Fréquence <output id="cutoffValue"></output><input id="cutoff" type="range" min="0" max="100"></label>
+<label>Résonance <output id="resonanceValue"></output><input id="resonance" type="range" min="0" max="100"></label>
+<label>Saturation <output id="driveValue"></output><input id="drive" type="range" min="0" max="100"></label>
+<label>Dosage écho <output id="delayMixValue"></output><input id="delayMix" type="range" min="0" max="70"></label>
+<label>Temps d’écho <output id="delayTimeValue"></output><input id="delayTime" type="range" min="40" max="750"></label>
+<label>Répétitions <output id="feedbackValue"></output><input id="feedback" type="range" min="0" max="65"></label>
+</div>
+<button id="resetFx" type="button" class="secondary">Réinitialiser les effets</button>
+</details>
 </section>
 </div>
 <section class="deck" aria-labelledby="sequence-title">
@@ -56,6 +73,11 @@
 <div><div class="overline">04 / SORTIE</div><h2>Exporter le pattern</h2><p class="hint">WAV 16 bits · 44,1 kHz · stéréo</p></div>
 <label>Mesures <select id="bars"><option value="1">1</option><option value="2">2</option><option value="4" selected>4</option><option value="8">8</option><option value="16">16</option></select></label>
 <button id="export" class="primary" type="button">Exporter WAV</button>
+</section>
+<section class="deck bounce" aria-label="Enregistrement audio">
+<div><div class="overline">05 / PRISE AUDIO</div><h2>Enregistrer le son</h2><p class="hint">Pads, séquence et effets en direct · WAV stéréo · 2 min max · sans micro</p></div>
+<button id="recordAudio" class="rec" aria-pressed="false" type="button">● REC audio</button>
+<div id="take" class="take" hidden><audio id="takeAudio" controls preload="metadata" aria-label="Écouter la dernière prise"></audio><a id="takeDownload" download="niko-pad16-prise.wav">Télécharger le WAV</a></div>
 </section>
 <p id="status" role="status" aria-live="polite">Prêt. Appuie sur un pad ou lance le groove de démo.</p>
 <footer>Projet indépendant, non affilié à Akai. Kit d’origine synthétisé, sans sample propriétaire. <a href="LICENSE.txt">Licence MIT</a>.</footer>
