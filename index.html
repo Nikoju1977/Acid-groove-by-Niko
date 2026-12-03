@@ -135,6 +135,10 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Profondeur stéréo (%)<input id="clarityDepth" type="range" min="0" max="100" value="55"></label>
 <label>Protection des transitoires (%)<input id="clarityTransients" type="range" min="0" max="100" value="80"></label>
 </div></fieldset>
+<fieldset><legend>SINGULARITY · Ultra Fidelity</legend>
+<label>Suréchantillonnage du master<select id="fidelityFactor"><option value="1">Standard</option><option value="2">Studio 2×</option><option value="4">Ultra 4×</option></select></label>
+<p class="hint">Réduction de l’aliasing de la saturation finale. Le mode 4× augmente le temps de calcul.</p>
+</fieldset>
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
