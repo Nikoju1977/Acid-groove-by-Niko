@@ -483,3 +483,9 @@ test('Techno multisample assets produce finite nonzero chord and bass playback',
   assert.equal(r.count,count);assert(r.valid,id);
  }
 });
+
+test('Independent techno layers combine bass, lead and stabs without mutating presets',()=>{
+ const r=evaluate(`(()=>{const base=noteBank({instrumentBank:'tech-industrial-0'}),mix=resolveInstrumentLayers({instrumentBank:'tech-industrial-0',bassLayer:'latelybass',stabLayer:'txclavi'}),synth=resolveInstrumentLayers({instrumentBank:'txpiano',bassLayer:'pulse',stabLayer:'synth'}),ext=resolveInstrumentLayers({instrumentBank:'original',stabLayer:'tech-import'});return {sameHook:mix.hook===base.hook,bass:mix.bass,bassSample:mix.bassSample,stab:mix.sample,unchanged:!base.bassSample&&!base.sample,synth:!synth.sample&&synth.chord.length===3,external:ext.externalStab,auto:resolveInstrumentLayers({instrumentBank:'tech-industrial-0'})===base};})()`);
+ assert(r.sameHook&&r.unchanged&&r.synth&&r.external&&r.auto);
+ assert.equal(r.bass,'fm');assert.equal(r.bassSample,'latelybass');assert.equal(r.stab,'txclavi');
+});

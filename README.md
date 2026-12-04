@@ -117,3 +117,7 @@ redistribuée dans ce commit. Banque Sonic Memory portée à 512 génomes.
 ### Techno multisamples
 
 Trois banques CC0 (12 notes sources) sont préparées automatiquement lors du build Pages : TX81Z Clavisynth, TX81Z FM Piano, FreePats Lately Bass. Les deux premières jouent les accords; la dernière alimente le bus basse. Le script vérifie les empreintes des blobs Git avant conversion. En local, exécuter `python3 engine/build_techno_multisamples.py --output .` avec FFmpeg installé. Si le build échoue, les banques ne sont pas publiées. Les 48 presets synthétiques restent disponibles. Les WAV personnels et les stabs synthétiques sont désormais déclenchés aussi en techno.
+
+### Techno Layer Rack
+
+Choisir indépendamment le profil mélodique, 12 couches de basse et 8 couches de stabs/accords (hors Auto). Les options Auto préservent les anciens réglages. Deux mélanges règlent la part des échantillons, sans agir sur les instruments non échantillonnés. Les banques construites par Pages sont mises en cache après leur premier chargement réussi, sans augmenter le précache initial. Les combinaisons nécessitant ces banques restent soumises à la réussite du build des sources CC0.

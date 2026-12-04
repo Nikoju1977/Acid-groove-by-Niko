@@ -43,7 +43,8 @@ $('dnaExport').onclick=()=>{
  a.href=url;a.download='niko-sonic-dna.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
-const settings = [style, length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, dnaMode, dnaLibrary, $('newSeed'), ...grainControls];
+const layerControls=['bassLayer','stabLayer','sampleBassMix','sampleStabMix'].map($);
+const settings = [style, length, bpm, seed, bank, instruments, format,...layerControls, agentBudget, adaptiveMix, dnaMode, dnaLibrary, $('newSeed'), ...grainControls];
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
@@ -453,7 +454,7 @@ style.onchange = () => {
   $('inspirationNote').textContent = freeNote;
   changed();
 };
-for (const control of [length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, ...grainControls]) control.addEventListener('input', changed);
+for (const control of [length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, ...layerControls, ...grainControls]) control.addEventListener('input', changed);
 $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
@@ -472,7 +473,9 @@ $('preview').onclick = () => {
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
     soundBank:bank.value, instrumentBank:instruments.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value},elite:{enabled:+$('eliteBudget').value>0,budget:+$('eliteBudget').value,target:+$('eliteTarget').value,sustain:+$('eliteSustain').value,mix:+$('eliteMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
-  if(instruments.value==='tech-import'){if(!techSamples){status.textContent='Importe une banque WAV.';return;}opts.techSamples=techSamples;}
+  opts.bassLayer=$('bassLayer').value;opts.stabLayer=$('stabLayer').value;
+  opts.sampleBassMix=+$('sampleBassMix').value;opts.sampleStabMix=+$('sampleStabMix').value;
+  if(opts.stabLayer==='tech-import'||(instruments.value==='tech-import'&&opts.stabLayer==='auto')){if(!techSamples){status.textContent='Importe une banque WAV.';return;}opts.techSamples=techSamples;}
   opts.candidates=Number(agentBudget.value)||0;
   opts.adaptiveMix=adaptiveMix.value==='on';
   if(dnaMode.value==='recall'||dnaMode.value==='evolve'){

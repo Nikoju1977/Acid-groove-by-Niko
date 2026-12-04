@@ -17,4 +17,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: python3 engine/build_techno_multisamples.py --output .
-      - run: node --test --test-name-pattern='Techno multisample assets' tests/audio-quality.cjs
+      - run: |
+          for bank in txclavi txpiano latelybass; do test -s "instrument-$bank.js"; node --check "instrument-$bank.js"; done
+          node --test --test-name-pattern='Techno multisample assets|Independent techno layers' tests/audio-quality.cjs
