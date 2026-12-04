@@ -140,6 +140,38 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert(await page.locator('#agentReport').isHidden());
     const replay=await render('wav24');
     assert.deepEqual(replay,agentWav,'Approved agent seed must exactly reproduce in Direct mode');
+    // Real mobile UI regression: all bundled FM banks must be selectable.
+    for(const id of ['txclavi','txpiano','latelybass']) {
+      assert.equal(await page.locator('#instrumentBank option[value="'+id+'"]').isDisabled(),false,id);
+    }
+    await page.locator('#autoStyle').selectOption('Industrial Techno');
+    await page.locator('#soundBank').selectOption('Studio');
+    await page.locator('#autoSeed').fill('1977');
+    const studio={instrumentBank:'tech-industrial-0',bassLayer:'latelybass',stabLayer:'txclavi',modPreset:'mod-5',kxPreset:'hard',kxTune:'on',rxPreset:'warehouse',ixPreset:'ix-0',fgPreset:'fx-0',fgSource:'hybrid',a4Preset:'warehouse',eliteBudget:'12',adaptiveMix:'on',masterX:'on'};
+    for(const [id,value] of Object.entries(studio)) await page.locator('#'+id).selectOption(value);
+    await page.locator('#preview').click();
+    await page.waitForFunction(()=>!document.querySelector('#previewAudio').hidden||document.querySelector('#status').textContent.startsWith('Rendu impossible'),{},{timeout:240000});
+    assert(await page.locator('#previewAudio').isVisible(),await page.locator('#status').textContent());
+    for(const id of ['adaptiveMixReport','masterXReport','dnaReport'])assert(await page.locator('#'+id).isVisible(),id);
+    await page.locator('#approveWithoutEnd').click();
+    await page.locator('#download:visible').waitFor({timeout:180000});
+    const [studioDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
+    const studioWav=await fs.readFile(await studioDownload.path());
+    assert.equal(studioWav.readUInt32LE(40),44100*2*3*10);
+    assert.equal(studioWav.readUInt16LE(34),24);
+    assert(studioWav.subarray(44,100000).some(x=>x!==0));
+    assert.match(await page.locator('#finalQualityReport').textContent(),/0 trames écrêtées/);
+    // Verify the guard in a fresh context without service-worker cache.
+    const unavailable=await browser.newPage({...devices['Galaxy S9+'],serviceWorkers:'block'});
+    try {
+      await unavailable.route('**/instrument-txclavi.js',route=>route.abort());
+      await unavailable.goto(base);
+      await unavailable.waitForFunction(()=>!document.querySelector('#preview').disabled);
+      assert(await unavailable.locator('#instrumentBank option[value="txclavi"]').isDisabled());
+      assert(await unavailable.locator('#stabLayer option[value="txclavi"]').isDisabled());
+      assert.equal(await unavailable.locator('#instrumentBank option[value="txpiano"]').isDisabled(),false);
+      assert.match(await unavailable.locator('#status').textContent(),/indisponibles/);
+    } finally {await unavailable.close();}
     assert.deepEqual(errors,[]);
     console.log('Mobile Chromium : recherche, préécoute, WAV 16/24, MP3 et métadonnées vérifiés.');
   } finally { await browser.close(); }

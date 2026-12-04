@@ -474,7 +474,7 @@ test('Imported techno PCM triggers pitched chord playback',()=>{
  const r=evaluate(`(()=>{const data=Float32Array.from({length:2400},(_,i)=>.3*Math.sin(i/24000*440*2*Math.PI));const v=studioVoices('external',24000,{roots:[{note:69,data}]});v.attack([220,440,660,880],.8);const a=Array.from({length:800},()=>v.run());return a.every(Number.isFinite)&&a.some(x=>Math.abs(x)>.01);})()`);assert(r);
 });
 
-test('Techno multisample assets produce finite nonzero chord and bass playback', {skip:!fs.existsSync(path.join(root,'instrument-txclavi.js'))},()=>{
+test('Techno multisample assets produce finite nonzero chord and bass playback',()=>{
  context.atob=s=>Buffer.from(s,'base64').toString('binary');
  for(const [id,count] of [['txclavi',4],['txpiano',3],['latelybass',5]]){
   vm.runInContext(fs.readFileSync(path.join(root,'instrument-'+id+'.js'),'utf8'),context);
@@ -522,4 +522,15 @@ test('Master X spectral meter identifies presence excess and bounded cut reduces
 });
 test('Master X search renders a real proxy and preserves stem signals',()=>{
  const r=evaluate(`(()=>{const base={style:'Hypnotic Techno',bpm:145,seed:42,seconds:10,masterpiece:true,exactDuration:true},report=masterXSearch(base);const a=makeEngine({...base,stem:'kick'},8000).block(4096,true)[0],b=makeEngine({...base,stem:'kick',masterXCorrection:{sub:-3,mud:-3,presence:-3}},8000).block(4096,true)[0];return {valid:report.trials.every(t=>t.signal.valid),selected:[0,.5,1].includes(report.selectedStrength),kick:a.every((x,i)=>x===b[i])};})()`);assert(r.valid&&r.selected&&r.kick);
+});
+
+test('Bundled FM banks and all new synthesis layers render a complete WAV24 master',async()=>{
+ context.atob=s=>Buffer.from(s,'base64').toString('binary');
+ for(const id of ['txclavi','txpiano','latelybass'])vm.runInContext(fs.readFileSync(path.join(root,'instrument-'+id+'.js'),'utf8'),context);
+ for(const stabLayer of ['txclavi','txpiano']){
+  context.opts={style:'Industrial Techno',bpm:150,key:5,seconds:10,seed:1977,masterpiece:true,exactDuration:true,energy:85,complexity:80,emotion:70,analog:90,variations:75,master:'Club',soundBank:'Studio',instrumentBank:'tech-industrial-0',bassLayer:'latelybass',stabLayer,sampleBassMix:62,sampleStabMix:70,modular:{preset:'mod-5',mix:45},kickX:{preset:'hard',tune:true},rumbleX:{preset:'warehouse',mix:40},industrialX:{preset:'ix-0',target:'perc',mix:50},fusionX:{preset:'fx-0',source:'hybrid',mix:35},acoustic4D:{preset:'warehouse',mix:50},elite:{enabled:true,budget:12,target:.5,sustain:.5,mix:35}};
+  const r=evaluate(`(()=>{const o={...opts,elite:{...opts.elite,genome:resolveSonicDNA(opts,plan(opts).seed).g}};let quality=null;const blob=render(o,'wav24',m=>{if(m.type==='quality')quality=m.quality;},16000);return {blob,quality};})()`);
+  const bytes=Buffer.from(await r.blob.arrayBuffer()),q=r.quality;
+  assert.equal(bytes.readUInt32LE(40),16000*10*6);assert.equal(bytes.readUInt16LE(34),24);assert(bytes.subarray(44).some(x=>x!==0));assert.equal(q.nonfinite,0);assert.equal(q.clippedFrames,0);assert(q.monoLossDb>-2);assert(q.samplePeakDbfs<=0);assert(Number.isFinite(q.lufsEstimate));
+ }
 });
