@@ -100,3 +100,7 @@ Piano, marimba and vibraphone performed notes from [VCSL (CC0 1.0)](https://vers
 | vibes | 65 | `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F4_v2_rr1_Main.wav` | `ec0b4f8a15407cf79e943c7e895a0292947e7de1` |
 | vibes | 72 | `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C5_v2_rr1_Main.wav` | `7896c7155ca938445cf59e16c779c4504e911630` |
 | vibes | 76 | `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_E5_v2_rr1_Main.wav` | `db7d41afbd1212d374ff9ae1050dae58fced279c` |
+
+## Techno multisamples (build-time)
+
+CC0: VCSL TX81Z Clavisynth and FM Piano (hardware recordings), FreePats Lately Bass (software FM simulation). Source commits and exact Git blob hashes in [engine/techno_multisamples.json](engine/techno_multisamples.json). Conversion: mono 24 kHz PCM16, max 1.2 s, fades. https://github.com/sgossner/VCSL ; https://github.com/freepats/lately-bass.

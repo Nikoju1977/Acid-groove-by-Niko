@@ -113,3 +113,7 @@ et lecture polyphonique sur les accords ; les fichiers restent dans la session.
 Sources externes à télécharger soi-même : [Frequency 303](https://www.frequency303.com/samples/)
 (packs MS-20, TX81Z, CC0 selon l'auteur). Aucune de leurs données audio n'est
 redistribuée dans ce commit. Banque Sonic Memory portée à 512 génomes.
+
+### Techno multisamples
+
+Trois banques CC0 (12 notes sources) sont préparées automatiquement lors du build Pages : TX81Z Clavisynth, TX81Z FM Piano, FreePats Lately Bass. Les deux premières jouent les accords; la dernière alimente le bus basse. Le script vérifie les empreintes des blobs Git avant conversion. En local, exécuter `python3 engine/build_techno_multisamples.py --output .` avec FFmpeg installé. Si le build échoue, les banques ne sont pas publiées. Les 48 presets synthétiques restent disponibles. Les WAV personnels et les stabs synthétiques sont désormais déclenchés aussi en techno.

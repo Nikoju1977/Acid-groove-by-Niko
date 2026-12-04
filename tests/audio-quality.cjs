@@ -473,3 +473,13 @@ test('Techno library exposes 48 distinct synthesis patches with finite sound',()
 test('Imported techno PCM triggers pitched chord playback',()=>{
  const r=evaluate(`(()=>{const data=Float32Array.from({length:2400},(_,i)=>.3*Math.sin(i/24000*440*2*Math.PI));const v=studioVoices('external',24000,{roots:[{note:69,data}]});v.attack([220,440,660,880],.8);const a=Array.from({length:800},()=>v.run());return a.every(Number.isFinite)&&a.some(x=>Math.abs(x)>.01);})()`);assert(r);
 });
+
+test('Techno multisample assets produce finite nonzero chord and bass playback', {skip:!fs.existsSync(path.join(root,'instrument-txclavi.js'))},()=>{
+ context.atob=s=>Buffer.from(s,'base64').toString('binary');
+ for(const [id,count] of [['txclavi',4],['txpiano',3],['latelybass',5]]){
+  vm.runInContext(fs.readFileSync(path.join(root,'instrument-'+id+'.js'),'utf8'),context);
+  context.id=id;
+  const r=evaluate(`(()=>{const roots=globalThis.NikoInstrumentPCM[id],bass=id==='latelybass',v=studioVoices(id,24000,null,bass);v.attack(bass?[65.406]:[220,261.63,329.63,440],.8);const pcm=Array.from({length:2000},()=>v.run());return {count:roots.length,valid:pcm.every(Number.isFinite)&&pcm.some(x=>Math.abs(x)>.0001)}})()`);
+  assert.equal(r.count,count);assert(r.valid,id);
+ }
+});

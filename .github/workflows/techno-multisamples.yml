@@ -1,0 +1,20 @@
+name: Techno multisample validation
+on:
+  pull_request:
+    paths:
+      - 'engine/techno_multisamples.json'
+      - 'engine/build_techno_multisamples.py'
+      - 'track-worker.js'
+      - '.github/workflows/techno-multisamples.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: python3 engine/build_techno_multisamples.py --output .
+      - run: node --test --test-name-pattern='Techno multisample assets' tests/audio-quality.cjs
