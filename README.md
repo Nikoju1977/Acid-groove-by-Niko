@@ -129,3 +129,7 @@ Douze presets originaux de synthèse techno, couche mélodique optionnelle : deu
 ### Kick Designer X / Rumble Factory
 
 8 profils de kicks originaux synthétisés, réglages d'accord, durée, saturation, transient et balayage. Option d'accord sur la tonique dans un registre grave proche de la fréquence du preset. Remplace uniquement le kick de la banque sélectionnée. 6 profils de rumble mono, résonateur accordé et excité par le kick, retard lié au tempo, feedback borné, filtre et ducking. Les deux modules sont facultatifs (Off par défaut). Le rumble passe aussi par le processeur de grave existant. Tests isolés de signal et reproductibilité à 8 et 44,1 kHz ; pas de certification perceptuelle ni de mesure true peak.
+
+### INDUSTRIAL TEXTURE X
+
+Seize instruments de percussion originaux par synthèse modale : plaques, enclumes, tubes, cloches, engrenages et textures mécaniques. Chaque voix combine jusqu'à six modes amortis et une excitation bruitée déterministe, avec contrôle d'accord, matériau (écartement des modes et amortissement), impact, saturation et mélange. Quatre variations par percussion, génération à l'initialisation du moteur. Routage sur percussions ou percussions/hats/snares, sans modifier le kick. Option Off par défaut. Ce sont des modèles sonores synthétiques, pas des enregistrements physiques ni une simulation mécanique FEM.

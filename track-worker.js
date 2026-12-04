@@ -499,7 +499,48 @@ function pcmHit(key,payload,sr,gain){
  }
  return out;
 }
-function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSettings({}),design=null,machine=null,kickX=null){
+// Modal percussion: a finite bank of exponentially damped resonances plus a seeded strike.
+// All voices are generated locally, with no samples or external DSP dependencies.
+const INDUSTRIAL_X={"ix-0":[340,[1,1.58,2.14,2.76,3.8,5.1],0.22,0.16],"ix-1":[220,[1,1.41,2.31,3.07,4.31,6.1],0.34,0.1],"ix-2":[410,[1,2.05,3.02,4.15,5.23,6.9],0.25,0.07],"ix-3":[590,[1,1.31,1.92,2.74,4.02,6.2],0.14,0.28],"ix-4":[145,[1,1.46,2.17,3.2,5.1,7.2],0.19,0.4],"ix-5":[440,[1,1.2,1.5,2.05,2.83,4.9],0.52,0.04],"ix-6":[860,[1,1.38,2.51,3.4,4.25,5.7],0.07,0.35],"ix-7":[680,[1,1.63,2.3,3.63,4.21,6.8],0.12,0.38],"ix-8":[1100,[1,1.33,1.74,2.26,3.13,4.8],0.09,0.65],"ix-9":[260,[1,1.83,2.29,3.43,4.47,6.5],0.42,0.09],"ix-10":[360,[1,1.09,2.4,2.6,4.31,6.3],0.21,0.47],"ix-11":[174,[1,1.48,2.08,2.91,4.12,5.77],0.65,0.12],"ix-12":[760,[1,1.21,1.86,2.95,4.37,5.4],0.17,0.72],"ix-13":[950,[1,1.41,1.92,2.52,3.64,4.87],0.08,0.12],"ix-14":[290,[1,1.27,1.89,2.95,4.02,6.2],0.38,0.22],"ix-15":[530,[1,1.72,2.45,3.15,4.75,6.5],0.15,0.42]};
+function industrialHit(sr,bpm,seed,opts,variant=0){
+ if(!Object.hasOwn(INDUSTRIAL_X,opts?.preset))return null;
+ const [base,ratios,decay,noiseAmount]=INDUSTRIAL_X[opts.preset];
+ const get=(k,d)=>typeof opts[k]==='number'&&Number.isFinite(opts[k])?clamp(opts[k],0,100)/100:d;
+ const pitch=get('pitch',.5),material=get('material',.5),damp=get('damp',.5),drive=get('drive',.35);
+ const strength=get('strike',.65),mix=get('mix',.65),beat=60/clamp(bpm,90,300);
+ const duration=clamp(decay*2**((.5-damp)*2),.045,Math.min(1.2,beat*1.6));
+ const n=Math.max(2,Math.round(duration*sr)),out=new Float32Array(n),random=rng(seed^0x73c2fa^variant);
+ const modes=[];
+ for(let h=0;h<ratios.length;h++){
+  const hz=base*2**((pitch-.5)*2)*ratios[h]*(1+(.5-material)*.04*h)*(1+(variant-1.5)*.004);
+  if(hz>=sr*.43)continue;
+  const radius=Math.exp(-1/(sr*duration*(.20+.22/(1+h*.28))*(.75+.5*material)));
+  const theta=tau*hz/sr;
+  modes.push({c:2*radius*Math.cos(theta),r2:radius*radius,a:Math.sin(theta)*(1+random()*.2)/(1+h*.6),b:0});
+ }
+ const lp=1-Math.exp(-tau*Math.min(1400+material*3900,sr*.4)/sr);
+ const hp=1-Math.exp(-tau*180/sr),sat=1+3*drive,inv=1/Math.tanh(sat);
+ let z=0,dc=0,peak=0;
+ for(let i=0;i<n;i++){
+  const t=i/sr,noise=random()*2-1;z+=(noise-z)*lp;
+  let y=0;for(const m of modes){const v=m.c*m.a-m.r2*m.b;m.b=m.a;m.a=v;y+=v;}
+  y=y/Math.max(1,modes.length*.55)+z*noiseAmount*Math.exp(-t*(65+140*damp));
+  dc+=(y-dc)*hp;
+  const x=Math.tanh((y-dc)*sat)*inv*Math.min(1,t/.001,(n-1-i)/Math.max(1,sr*.012))*(.3+.7*strength);
+  out[i]=x;peak=Math.max(peak,Math.abs(x));
+ }
+ const scale=.32*mix/Math.max(.32,peak);for(let i=0;i<n;i++)out[i]*=scale;
+ return out;
+}
+function blendIndustrialHit(original,texture,mix){
+ const amount=clamp(Number.isFinite(mix)?mix/100:.65,0,1);
+ if(!texture||amount===0)return original;
+ const out=new Float32Array(Math.max(original.length,texture.length));
+ for(let i=0;i<out.length;i++)out[i]=(original[i]||0)*(1-amount*.65)+(texture[i]||0);
+ return out;
+}
+
+function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSettings({}),design=null,machine=null,kickX=null,industrialX=null){
  const techno=technoBank(mode);
  const recordings=mode==='Machines par style'&&machine?recordedKit(machine.style):null;
  const r=rng(seed^0x6f35e291),p=LOW_END[fam],shape=BANK_PROFILES[BANK_NAMES.includes(mode)?mode:'Studio'];
@@ -536,7 +577,7 @@ function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSett
  else{phase+=tau*((tribal?210:330)+v*53+180*Math.exp(-t*45))/sr;y=((Math.sin(phase)+.33*Math.sin(phase*1.593))*Math.exp(-t*24/shape[1])+.18*band*Math.exp(-t*55))*(tribal?.085:.055);}
  a[i]=y*attack*tail*(.94+.025*v);
  }return a;}
- function make(kind,v){
+ function makeBase(kind,v){
   if(kind==='kick'&&kickX){const custom=kickDesignerX(sr,bpm,root,seed^0x51ac9b^v,kickX);if(custom)return custom;}
   if(!techno)return native(kind,v);
   const [level,...ids]=techno[kind],id=ids[v];
@@ -554,7 +595,7 @@ function drumBank(sr,seed,fam,kit,mode='Studio',bpm=140,root=36,controls=lowSett
   }
   return out;
  }
- return Object.fromEntries(['kick','hat','snare','perc'].map(k=>[k,Array.from({length:4},(_,v)=>make(k,v))]));
+ return Object.fromEntries(['kick','hat','snare','perc'].map(k=>[k,Array.from({length:4},(_,v)=>{const a=makeBase(k,v);if(!industrialX||!(k==='perc'||(industrialX.target==='all'&&(k==='hat'||k==='snare'))))return a;return blendIndustrialHit(a,industrialHit(sr,bpm,seed,industrialX,v+(k==='hat'?4:k==='snare'?8:0)),industrialX.mix);})]));
 }
 
 
@@ -1072,7 +1113,7 @@ const acidInstrument=instruments?.circuit&&!opts.captureMidi?machineAudio.profil
 const machineVoice=acidInstrument?.acid?machineAudio.bass303(sr,acidInstrument):null;
 const machineFrame=machineVoice?new Float32Array(1):null;
 const technoMix=mp&&!opts.captureMidi&&Object.hasOwn(TECHNO_MIX,opts.soundBank)?TECHNO_MIX[opts.soundBank]:null;
-const low=LOW_END[fam],lowCtrl=lowSettings(opts.lowEnd),lowProcessor=lowEndProcessor(sr,lowCtrl,technoMix),rumbleX=mp&&!opts.captureMidi?rumbleFactory(sr,q.bpm,root,opts.rumbleX):null,rumble=rumbleX||(mp&&fam==='techno'?rumbleRoom(sr,q.bpm,technoMix):null),neuro=mp&&fam==='dnb'?neuroBand(sr):null,bank=mp&&!opts.captureMidi?drumBank(sr,q.seed,fam,kit,opts.soundBank,q.bpm,root,lowCtrl,design,machineProfile,opts.kickX):null,bankVoice={kick:null,hat:null,snare:null,perc:null};const buses=MIX_CHANNELS.map((name,i)=>productionBus(sr,i,opts.mix?.[name],opts.mixCorrection?.[name]));const leadStage=stereoStage(sr,250),padStage=stereoStage(sr,220),drumStage=stereoStage(sr,650);let designLead=0,designPad=0,designFx=0;let layerPhase=0,layerLP=0,padSide=0,hookSide=0;let macro={bass:1,acid:1,lead:1,pads:1,drums:1,fx:1,shift:0,answer:false,fill:false,stage:0};const identity=artisticIdentity(q.seed,fam,opts.interpretation),composition=composeTheme(q.seed,scale,fam,root),harmony=harmonyDirector(q.seed,scale,fam,root);let harmonyShift=0,previousVoicing=null,revision={mode:'retain'},orchestration={mode:'original',arp:0,texture:0,echo:.32,phase:0},arpVoices=Array.from({length:6},()=>({age:1e6,hz:220,ph:0,amp:0})),arpIndex=0,texturePhase=0,textureLP=0;const melodicFamily=['house','trance','hardstyle','psy','wave','electro','dnb'].includes(fam);const patterns=Array.from({length:2},(_,v)=>Array.from({length:16},(_,i)=>({note:root+12*v+scale[Math.floor(rand()*scale.length)]+(rand()<.16?12:0),gate:i===0||rand()<(v?density*.65:density),accent:i%4===0||rand()<.2,slide:rand()<.27})));
+const low=LOW_END[fam],lowCtrl=lowSettings(opts.lowEnd),lowProcessor=lowEndProcessor(sr,lowCtrl,technoMix),rumbleX=mp&&!opts.captureMidi?rumbleFactory(sr,q.bpm,root,opts.rumbleX):null,rumble=rumbleX||(mp&&fam==='techno'?rumbleRoom(sr,q.bpm,technoMix):null),neuro=mp&&fam==='dnb'?neuroBand(sr):null,bank=mp&&!opts.captureMidi?drumBank(sr,q.seed,fam,kit,opts.soundBank,q.bpm,root,lowCtrl,design,machineProfile,opts.kickX,opts.industrialX):null,bankVoice={kick:null,hat:null,snare:null,perc:null};const buses=MIX_CHANNELS.map((name,i)=>productionBus(sr,i,opts.mix?.[name],opts.mixCorrection?.[name]));const leadStage=stereoStage(sr,250),padStage=stereoStage(sr,220),drumStage=stereoStage(sr,650);let designLead=0,designPad=0,designFx=0;let layerPhase=0,layerLP=0,padSide=0,hookSide=0;let macro={bass:1,acid:1,lead:1,pads:1,drums:1,fx:1,shift:0,answer:false,fill:false,stage:0};const identity=artisticIdentity(q.seed,fam,opts.interpretation),composition=composeTheme(q.seed,scale,fam,root),harmony=harmonyDirector(q.seed,scale,fam,root);let harmonyShift=0,previousVoicing=null,revision={mode:'retain'},orchestration={mode:'original',arp:0,texture:0,echo:.32,phase:0},arpVoices=Array.from({length:6},()=>({age:1e6,hz:220,ph:0,amp:0})),arpIndex=0,texturePhase=0,textureLP=0;const melodicFamily=['house','trance','hardstyle','psy','wave','electro','dnb'].includes(fam);const patterns=Array.from({length:2},(_,v)=>Array.from({length:16},(_,i)=>({note:root+12*v+scale[Math.floor(rand()*scale.length)]+(rand()<.16?12:0),gate:i===0||rand()<(v?density*.65:density),accent:i%4===0||rand()<.2,slide:rand()<.27})));
 const phrasePatterns=patterns.map((base,v)=>Array.from({length:4},(_,k)=>base.map((p,i)=>{if(!mp)return p;let note=p.note,gate=p.gate,accent=p.accent,slide=p.slide;if(i%4===0&&v===0){note=root;gate=true;accent=i%8===0}if(k===1&&i>=8&&i%2===1&&rand()<mp.variations){note=quantize(note+7);gate=true;slide=i%4===1}if(k===2&&i%4===3){gate=rand()<.4;note=quantize(note-5)}if(k===3&&i>=12){note=quantize(i===15?root+12*v:root+12*v+scale[(i-12)%scale.length]);gate=true;accent=i===12;slide=i!==15}if(v===1&&i%4===0&&k!==3)gate=false;return {note,gate,accent,slide}})));
 const motif=Array.from({length:8},(_,i)=>scale[(i===0?0:Math.floor(rand()*scale.length))]);if(mp){motif[4]=motif[0];motif[5]=motif[1];motif[7]=0;}const progression=[0,scale.includes(5)?5:scale[3],scale.includes(3)?3:scale[2],scale.includes(7)?7:scale[4]],master=mp?({Club:{gain:1.55,ceiling:.89,threshold:.55,ratio:4},Dynamic:{gain:1.08,ceiling:.89,threshold:.75,ratio:1.6},Streaming:{gain:1.27,ceiling:.85,threshold:.62,ratio:2.5}}[mp.master]):null;let dcL=0,dcR=0,lpL=0,lpR=0,bassLow=0,subPhase=0,subFreq=55,kickTone=0,kickAmp=0,hatPhase=0,hatLP=0,snareLP=0,rideAge=1e6,riserAge=1e6,riserLength=1,crashAge=1e6,fxLP=0,acidDelayPos=0,acidHP=0,acidDelayLP=0,filterSmooth=.07,feedbackSmooth=2,leadPhase2=0,leadPhase3=0,hatVel=1,clapVel=1;const acidDelay=new Float32Array(Math.max(1,Math.floor(sr*beatSeconds*.75))),kickLP=1-Math.exp(-tau*270/sr),hatCoeff=1-Math.exp(-tau*Math.min(6000,sr*.3)/sr),snareCoeff=1-Math.exp(-tau*1700/sr),acidCoeff=1-Math.exp(-tau*450/sr),echoCoeff=1-Math.exp(-tau*Math.min(3500,sr*.35)/sr);const hp=1-Math.exp(-tau*22/sr),lp=1-Math.exp(-tau*Math.min(16000,sr*.4)/sr),bassCoeff=1-Math.exp(-tau*125/sr);let padPh=[0,0,0,0],padHz=[110,130,165,220],padTargetHz=[110,130,165,220],padDetune=[.11,.29,.47,.71],padGain=0,padTarget=0,duck=1,envMaster=0,masterGain=1,fxAge=1e6,fxStrength=0,transition=0;
 const voices=patterns.map(()=>({cut:500,g:.04,filterAge:1e6,accentEnv:0,ph:0,ph2:0,ph3:0,f:55,target:55,z:[0,0,0,0],age:1e6,gate:false,accent:false,slide:false,amp:0,held:false}));let frame=0,step=-1,next=0,kickAge=1e6,kickPhase=0,hatAge=1e6,clapAge=1e6,percAge=1e6,percPhase=0,leadPhase=0,leadFreq=220,leadAge=1e6,noisePrev=0,delayIndex=0;
