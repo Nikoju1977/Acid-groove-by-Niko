@@ -465,3 +465,11 @@ test('SONIC DNA inherits valid genomes deterministically and recalls a fixed voi
  })()`);
  assert.deepEqual(r.a,r.b);assert(r.valid);assert.deepEqual(r.recall,r.recall2);assert.deepEqual(r.recall,r.parent);assert(!r.invalid);
 });
+
+test('Techno library exposes 48 distinct synthesis patches with finite sound',()=>{
+ const r=evaluate(`(()=>{const ids=Object.keys(TECHNO_INSTRUMENTS),hashes=new Set();for(const id of ids){const p=noteBank({instrumentBank:id}),samples=Array.from({length:256},(_,i)=>synthHook(i/256,(i/256*1.003)%1,(i/256*.997)%1,220,44100,.003,p.hook,.07,.8));if(!samples.every(Number.isFinite)||!samples.some(x=>Math.abs(x)>.01))throw Error(id);hashes.add(samples.map(x=>x.toFixed(5)).join(','));}return {count:ids.length,distinct:hashes.size};})()`);
+ assert.equal(r.count,48);assert.equal(r.distinct,48);
+});
+test('Imported techno PCM triggers pitched chord playback',()=>{
+ const r=evaluate(`(()=>{const data=Float32Array.from({length:2400},(_,i)=>.3*Math.sin(i/24000*440*2*Math.PI));const v=studioVoices('external',24000,{roots:[{note:69,data}]});v.attack([220,440,660,880],.8);const a=Array.from({length:800},()=>v.run());return a.every(Number.isFinite)&&a.some(x=>Math.abs(x)>.01);})()`);assert(r);
+});

@@ -101,3 +101,15 @@ génome pour les analyses et l'export. Le mélange Elite reste réglable.
 La banque est exportable en JSON (sauvegarde externe, pas encore d'import).
 Il s'agit d'une mémoire explicite de préférences, pas d'un entraînement
 neuronal ni d'un apprentissage automatique depuis les fichiers audio.
+
+## Techno Instrument Library
+48 nouveaux presets synthétiques répartis en 12 familles : acid, FM industrielle,
+rumble, dub, rave, hypnotic, hard, tribal, Reese, mélodique, ambient et Detroit.
+Ils modifient les oscillateurs, le grave, le lead, les nappes et les stabs du moteur,
+selon les possibilités du style choisi. Ils ne sont pas 48 synthétiseurs physiques
+échantillonnés. Import facultatif de 1 à 12 notes WAV PCM de 5 s maximum
+(noms C4.wav, G4.wav, C5.wav, etc.) : conversion mono 24 kHz, transposition
+et lecture polyphonique sur les accords ; les fichiers restent dans la session.
+Sources externes à télécharger soi-même : [Frequency 303](https://www.frequency303.com/samples/)
+(packs MS-20, TX81Z, CC0 selon l'auteur). Aucune de leurs données audio n'est
+redistribuée dans ce commit. Banque Sonic Memory portée à 512 génomes.

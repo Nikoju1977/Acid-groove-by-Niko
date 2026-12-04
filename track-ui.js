@@ -12,7 +12,7 @@ let dnaBank=[],approvedDNA=null;
 const validDNA=g=>Array.isArray(g)&&g.length===8&&g.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1);
 try{
  const raw=JSON.parse(localStorage.getItem(DNA_KEY)||'[]');
- if(Array.isArray(raw))dnaBank=raw.slice(0,32).filter(x=>x&&typeof x.name==='string'&&validDNA(x.genome)).map(x=>({name:x.name.slice(0,80),genome:x.genome.slice()}));
+ if(Array.isArray(raw))dnaBank=raw.slice(0,512).filter(x=>x&&typeof x.name==='string'&&validDNA(x.genome)).map(x=>({name:x.name.slice(0,80),genome:x.genome.slice()}));
 }catch{}
 function redrawDNA(){
  const previous=dnaLibrary.value;
@@ -31,7 +31,7 @@ $('dnaSave').onclick=()=>{
  if(!approvedDNA||job)return;
  const name=approvedDNA.name;
  if(dnaBank.some(x=>x.genome.every((v,i)=>v===approvedDNA.genome[i]))){$('dnaNotice').textContent='Ce génome est déjà mémorisé.';return;}
- if(dnaBank.length>=32){$('dnaNotice').textContent='Banque pleine (32). Retire un timbre avant de continuer.';return;}
+ if(dnaBank.length>=512){$('dnaNotice').textContent='Banque pleine (512). Retire un timbre avant de continuer.';return;}
  if(persistDNA([...dnaBank,{name,genome:approvedDNA.genome.slice()}])){$('dnaNotice').textContent='Timbre mémorisé : '+name;$('dnaSave').disabled=true;}
 };
 $('dnaForget').onclick=()=>{
@@ -47,6 +47,32 @@ const settings = [style, length, bpm, seed, bank, instruments, format, agentBudg
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
+let techSamples=null;
+const techImport=$('techImport');settings.push(techImport);
+techImport.onchange=async()=>{
+ if(job||assetBusy)return;
+ const chosen=[...techImport.files];if(!chosen.length)return;
+ assetBusy=true;refresh();
+ try{
+  if(chosen.length>12)throw Error('12 notes maximum.');
+  const roots=[];
+  for(const file of chosen){
+   const m=/^([A-Ga-g])([#b]?)(-?\d)\.wav$/i.exec(file.name);
+   if(!m)throw Error('Nomme chaque note : C4.wav, G4.wav, C5.wav…');
+   const note=(Number(m[3])+1)*12+({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()])+(m[2]==='#'?1:m[2].toLowerCase()==='b'?-1:0);
+   if(note<0||note>127||roots.some(x=>x.note===note))throw Error('Notes invalides ou dupliquées.');
+   if(file.size>5*96000*8+65536)throw Error('WAV trop volumineux.');
+   const b=readSingularityWav(await file.arrayBuffer(),5),n=Math.max(2,Math.floor(b.left.length*24000/b.rate)),data=new Float32Array(n);
+   let peak=0;for(let i=0;i<n;i++){const pos=i*b.rate/24000,j=Math.min(b.left.length-1,Math.floor(pos)),k=Math.min(b.left.length-1,j+1),t=pos-j;data[i]=((b.left[j]+b.right[j])*(1-t)+(b.left[k]+b.right[k])*t)*.5;peak=Math.max(peak,Math.abs(data[i]));}
+   if(!Number.isFinite(peak)||peak<.0001)throw Error('Note silencieuse.');
+   for(let i=0;i<n;i++)data[i]*=Math.min(1,(n-1-i)/Math.max(1,Math.min(240,n/2)));
+   roots.push({note,data});
+  }
+  techSamples={roots};instruments.querySelector('option[value="tech-import"]').disabled=false;instruments.value='tech-import';
+  $('techImportStatus').textContent=roots.length+' notes WAV chargées · banque prête.';
+ }catch(e){$('techImportStatus').textContent=e.message;}finally{techImport.value='';assetBusy=false;changed();refresh();}
+};
+
 // Decode bounded RIFF PCM locally, without expanding arbitrary compressed audio.
 function readSingularityWav(buffer,maxSeconds){
  const v=new DataView(buffer),str=(p,n)=>String.fromCharCode(...new Uint8Array(buffer,p,n));
@@ -446,6 +472,7 @@ $('preview').onclick = () => {
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
     soundBank:bank.value, instrumentBank:instruments.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value},elite:{enabled:+$('eliteBudget').value>0,budget:+$('eliteBudget').value,target:+$('eliteTarget').value,sustain:+$('eliteSustain').value,mix:+$('eliteMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
+  if(instruments.value==='tech-import'){if(!techSamples){status.textContent='Importe une banque WAV.';return;}opts.techSamples=techSamples;}
   opts.candidates=Number(agentBudget.value)||0;
   opts.adaptiveMix=adaptiveMix.value==='on';
   if(dnaMode.value==='recall'||dnaMode.value==='evolve'){
