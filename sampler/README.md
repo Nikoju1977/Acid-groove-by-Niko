@@ -12,6 +12,10 @@ Sampler et boîte à rythmes web de Niko Studio Design. Inspiré du principe des
 
 Pas de serveur audio, API, micro ni téléversement. Le calage BPM utilise une bibliothèque libre intégrée localement. Patterns et réglages se sauvegardent dans le navigateur si le stockage local est autorisé. Les fichiers importés sont conservés dans le navigateur via IndexedDB si le stockage est autorisé. Ils ne sont ni synchronisés ni téléversés. Si le stockage échoue, l’import reste valable pour la session. Pas encore de MIDI ni d’arrangement de morceaux.
 
+## Jouer hors ligne
+
+Ouvre le sampler une première fois en ligne (HTTPS ou localhost) pour mettre en cache le kit et les outils. Une fois le cache installé, tu peux recharger le PAD 16, exporter un WAV et envoyer un groove au générateur sur le même site, même en mode avion. Une banque FM indisponible ne bloque pas cette installation : le générateur la désactive et garde les autres instruments. L’export MP3 peut nécessiter la connexion pour charger son encodeur.
+
 ## Découpe non destructive
 
 Dans **Découper le sample**, règle début et fin sur la forme d’onde, inverse la lecture si tu veux, puis écoute la découpe seule. La zone écartée est grisée ; l’original reste disponible. La découpe agit aussi dans le séquenceur et le WAV, avec un fondu court anti-clic. Tu peux aussi répartir la zone sélectionnée sur 2, 4 ou 8 pads consécutifs. Les tranches suivent le sens choisi, s’enregistrent dans le navigateur et laissent le pad source intact. Le remplacement des sons de destination demande confirmation et conserve leurs réglages de mix et d’effets. **Rétablir le son du kit** supprime uniquement l’affectation du sample sur le pad choisi dans ce navigateur.
