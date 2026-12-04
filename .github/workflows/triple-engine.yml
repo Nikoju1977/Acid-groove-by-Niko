@@ -16,4 +16,5 @@ jobs:
           python-version: '3.12'
       - run: python -m py_compile engine/neural_bridge.py engine/ace15_adapter.py
       - run: python -m unittest discover -s tests -p test_triple_engine.py -v
+      - run: python -m unittest discover -s tests -p test_agent_director.py -v
       - run: node --check track-ui.js
