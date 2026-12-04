@@ -125,3 +125,7 @@ Choisir indépendamment le profil mélodique, 12 couches de basse et 8 couches d
 ### MODULAR X
 
 Douze presets originaux de synthèse techno, couche mélodique optionnelle : deux oscillateurs à tables d'ondes additives multi-résolutions, morphing, modulation de phase FM, LFO lié au tempo, enveloppe, filtre passe-bas TPT résonant, saturation et mélange. Sept commandes utilisateur, calcul local déterministe. Le filtrage des harmoniques réduit le risque de repliement spectral sans garantir une FM sans aliasing. Le rack est fixe, pas encore un patchbay à câbles ni un export de banque WAV. Tests de signal 8/44,1 kHz.
+
+### Kick Designer X / Rumble Factory
+
+8 profils de kicks originaux synthétisés, réglages d'accord, durée, saturation, transient et balayage. Option d'accord sur la tonique dans un registre grave proche de la fréquence du preset. Remplace uniquement le kick de la banque sélectionnée. 6 profils de rumble mono, résonateur accordé et excité par le kick, retard lié au tempo, feedback borné, filtre et ducking. Les deux modules sont facultatifs (Off par défaut). Le rumble passe aussi par le processeur de grave existant. Tests isolés de signal et reproductibilité à 8 et 44,1 kHz ; pas de certification perceptuelle ni de mesure true peak.
