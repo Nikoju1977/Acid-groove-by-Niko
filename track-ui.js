@@ -43,7 +43,7 @@ $('dnaExport').onclick=()=>{
  a.href=url;a.download='niko-sonic-dna.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
-const layerControls=['bassLayer','stabLayer','sampleBassMix','sampleStabMix','modPreset','modMorph','modFM','modMotion','modRes','modTone','modDrive','modMix','kxPreset','kxTune','rxPreset','kxPitch','kxTail','kxDrive','kxClick','kxSweep','rxDecay','rxTone','rxMix','rxDuck','ixPreset','ixTarget','ixPitch','ixMaterial','ixDamp','ixStrike','ixDrive','ixMix','fgPreset','fgSource','fgSize','fgDensity','fgScatter','fgColor','fgMotion','fgWidth','fgMix','a4Preset','a4Motion','a4Depth','a4Width','a4Reflect','a4Mix'].map($);
+const layerControls=['bassLayer','stabLayer','sampleBassMix','sampleStabMix','modPreset','modMorph','modFM','modMotion','modRes','modTone','modDrive','modMix','kxPreset','kxTune','rxPreset','kxPitch','kxTail','kxDrive','kxClick','kxSweep','rxDecay','rxTone','rxMix','rxDuck','ixPreset','ixTarget','ixPitch','ixMaterial','ixDamp','ixStrike','ixDrive','ixMix','fgPreset','fgSource','fgSize','fgDensity','fgScatter','fgColor','fgMotion','fgWidth','fgMix','a4Preset','a4Motion','a4Depth','a4Width','a4Reflect','a4Mix','masterX'].map($);
 const settings = [style, length, bpm, seed, bank, instruments, format,...layerControls, agentBudget, adaptiveMix, dnaMode, dnaLibrary, $('newSeed'), ...grainControls];
 
 const importedAssets={convAsset:null,sampleAsset:null};
@@ -280,7 +280,7 @@ function clearPlayer(player) {
 
 function clearAudio() {
   approvedDNA=null;$('dnaReport').hidden=true;$('dnaSave').disabled=true;
-  for(const id of ['adaptiveMixReport','finalQualityReport']){$(id).hidden=true;$(id).textContent='';}
+  for(const id of ['adaptiveMixReport','finalQualityReport','masterXReport']){$(id).hidden=true;$(id).textContent='';}
   agentCandidates=[];$('agentReport').hidden=true;$('agentReport').textContent='';$('agentDownload').hidden=true;
   approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
   clearPlayer(preview);clearPlayer(dryPreview);
@@ -370,6 +370,14 @@ function connect() {
         $('adaptiveMixReport').textContent='Mix '+(report.selectedStrength===0?'original conservé':'corrigé à '+Math.round(report.selectedStrength*100)+' %')+' · Signal court : '+before.technicalScore.toFixed(1)+' → '+after.technicalScore.toFixed(1)+' / 100.';
         $('adaptiveMixReport').hidden=false;
       }
+      if(job.opts.masterX){
+        const report=message.masterXReport;
+        if(!report||![0,.5,1].includes(report.selectedStrength)||!Array.isArray(report.trials)){job=null;status.textContent='Rapport MASTER X invalide.';refresh();return;}
+        job.opts={...job.opts,masterXCorrection:report.correction};
+        const before=report.trials.find(t=>t.strength===0),after=report.trials.find(t=>t.strength===report.selectedStrength);
+        $('masterXReport').textContent='MASTER X · '+(report.selectedStrength?'Correction '+Math.round(report.selectedStrength*100)+' % · sous-grave '+report.correction.sub.toFixed(1)+' dB · bas-médiums '+report.correction.mud.toFixed(1)+' dB · présence '+report.correction.presence.toFixed(1)+' dB':'Master original conservé')+' · pénalité spectrale proxy '+before.penalty.toFixed(2)+' → '+after.penalty.toFixed(2);
+        $('masterXReport').hidden=false;
+      }
       if(job.opts.elite.enabled){
         if(!message.dna||!validDNA(message.dna.genome)){job=null;status.textContent='Génome absent ou invalide.';refresh();return;}
         job.opts={...job.opts,elite:{...job.opts.elite,genome:message.dna.genome.slice()}};
@@ -396,7 +404,7 @@ function connect() {
       const q=job.quality;
       if(q){
         const loud=Number.isFinite(q.lufsEstimate)?q.lufsEstimate.toFixed(1)+' LUFS estimés':'niveau non mesurable';
-        $('finalQualityReport').textContent='Master complet · '+loud+' · Crête '+q.samplePeakDbfs.toFixed(1)+' dBFS · Dynamique (crest) '+q.crestDb.toFixed(1)+' dB · '+q.clippedFrames+' échantillons écrêtés.';
+        $('finalQualityReport').textContent='Master complet · '+loud+' · Crête '+q.samplePeakDbfs.toFixed(1)+' dBFS · Dynamique (crest) '+q.crestDb.toFixed(1)+' dB · '+q.clippedFrames+' trames écrêtées.';
         $('finalQualityReport').hidden=false;
       }
       result.src = URL.createObjectURL(message.blob);
@@ -474,6 +482,7 @@ $('preview').onclick = () => {
     soundBank:bank.value, instrumentBank:instruments.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value},elite:{enabled:+$('eliteBudget').value>0,budget:+$('eliteBudget').value,target:+$('eliteTarget').value,sustain:+$('eliteSustain').value,mix:+$('eliteMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
   opts.bassLayer=$('bassLayer').value;opts.stabLayer=$('stabLayer').value;
+  opts.masterX=$('masterX').value==='on';
   opts.acoustic4D={preset:$('a4Preset').value,motion:+$('a4Motion').value,depth:+$('a4Depth').value,width:+$('a4Width').value,reflection:+$('a4Reflect').value,mix:+$('a4Mix').value};
   opts.fusionX={preset:$('fgPreset').value,source:$('fgSource').value,size:+$('fgSize').value,density:+$('fgDensity').value,scatter:+$('fgScatter').value,color:+$('fgColor').value,motion:+$('fgMotion').value,width:+$('fgWidth').value,mix:+$('fgMix').value};
   opts.industrialX={preset:$('ixPreset').value,target:$('ixTarget').value,pitch:+$('ixPitch').value,material:+$('ixMaterial').value,damp:+$('ixDamp').value,strike:+$('ixStrike').value,drive:+$('ixDrive').value,mix:+$('ixMix').value};

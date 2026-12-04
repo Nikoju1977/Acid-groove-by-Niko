@@ -516,3 +516,10 @@ test('Acoustic 4D six scenes preserve mono mid and reject silence',()=>{
 test('Acoustic 4D preserves kick and bass stems and changes pads',()=>{
  const r=evaluate(`(()=>{const base={style:'Hypnotic Techno',bpm:145,seed:42,seconds:10,masterpiece:true,exactDuration:true};function hash(stem,preset){const e=makeEngine({...base,stem,acoustic4D:{preset,mix:80}},8000);let h=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('nonfinite');h=(Math.imul(h,31)+Math.round(l[j]*1e7))|0;}}return h;}return {kick:hash('kick','off')===hash('kick','orbit'),bass:hash('bass','off')===hash('bass','orbit'),pads:hash('pads','off')!==hash('pads','orbit')};})()`);assert(r.kick&&r.bass&&r.pads);
 });
+
+test('Master X spectral meter identifies presence excess and bounded cut reduces it',()=>{
+ const r=evaluate(`(()=>{const sr=16000,original=masterXSpectrum(sr),after=masterXSpectrum(sr),eq=masterXEQ(sr,{presence:-3});for(let i=0;i<sr*2;i++){const x=.08*Math.sin(tau*80*i/sr)+.3*Math.sin(tau*3500*i/sr);original.add(x,x);const y=eq(x);after.add(y,y);}const a=original.value(),b=after.value();return {valid:a.valid&&b.valid,before:a.bands[4],after:b.bands[4],penalty:masterXScore(b)<masterXScore(a),proposal:masterXProposal(a,1).presence,bypass:masterXEQ(sr,null)===null};})()`);assert(r.valid&&r.penalty&&r.bypass);assert(r.after<r.before);assert(r.proposal<0&&r.proposal>=-3);
+});
+test('Master X search renders a real proxy and preserves stem signals',()=>{
+ const r=evaluate(`(()=>{const base={style:'Hypnotic Techno',bpm:145,seed:42,seconds:10,masterpiece:true,exactDuration:true},report=masterXSearch(base);const a=makeEngine({...base,stem:'kick'},8000).block(4096,true)[0],b=makeEngine({...base,stem:'kick',masterXCorrection:{sub:-3,mud:-3,presence:-3}},8000).block(4096,true)[0];return {valid:report.trials.every(t=>t.signal.valid),selected:[0,.5,1].includes(report.selectedStrength),kick:a.every((x,i)=>x===b[i])};})()`);assert(r.valid&&r.selected&&r.kick);
+});
