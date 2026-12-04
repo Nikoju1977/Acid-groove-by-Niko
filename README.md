@@ -121,3 +121,7 @@ Trois banques CC0 (12 notes sources) sont préparées automatiquement lors du bu
 ### Techno Layer Rack
 
 Choisir indépendamment le profil mélodique, 12 couches de basse et 8 couches de stabs/accords (hors Auto). Les options Auto préservent les anciens réglages. Deux mélanges règlent la part des échantillons, sans agir sur les instruments non échantillonnés. Les banques construites par Pages sont mises en cache après leur premier chargement réussi, sans augmenter le précache initial. Les combinaisons nécessitant ces banques restent soumises à la réussite du build des sources CC0.
+
+### MODULAR X
+
+Douze presets originaux de synthèse techno, couche mélodique optionnelle : deux oscillateurs à tables d'ondes additives multi-résolutions, morphing, modulation de phase FM, LFO lié au tempo, enveloppe, filtre passe-bas TPT résonant, saturation et mélange. Sept commandes utilisateur, calcul local déterministe. Le filtrage des harmoniques réduit le risque de repliement spectral sans garantir une FM sans aliasing. Le rack est fixe, pas encore un patchbay à câbles ni un export de banque WAV. Tests de signal 8/44,1 kHz.

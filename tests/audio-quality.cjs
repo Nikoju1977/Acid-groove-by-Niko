@@ -489,3 +489,7 @@ test('Independent techno layers combine bass, lead and stabs without mutating pr
  assert(r.sameHook&&r.unchanged&&r.synth&&r.external&&r.auto);
  assert.equal(r.bass,'fm');assert.equal(r.bassSample,'latelybass');assert.equal(r.stab,'txclavi');
 });
+
+test('Modular X voices are finite, deterministic and distinct at 8 and 44.1 kHz',()=>{
+ const r=evaluate(`(()=>{const ids=Object.keys(MODULAR_PRESETS);let distinct=0;for(const sr of [8000,44100]){const hashes=new Set();for(const id of ids){const make=()=>{const v=modularVoice(sr,{preset:id});return Array.from({length:4096},(_,i)=>v.run(220,i<3000?.2:0,145));};const a=make(),b=make();if(!a.every((x,i)=>Number.isFinite(x)&&Math.abs(x)<=.4&&x===b[i])||!a.some(x=>Math.abs(x)>.001))throw Error(id);hashes.add(a.map(x=>x.toFixed(5)).join(','));}if(hashes.size!==ids.length)throw Error('duplicate');distinct=hashes.size;}return {distinct,off:modularVoice(44100,{preset:'off'})===null};})()`);assert.equal(r.distinct,12);assert(r.off);
+});
