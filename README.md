@@ -46,3 +46,32 @@ Dans **Réglages du morceau → Banque sonore**, choisir **Niko Techno · Hypnot
 ### Banques d’instruments mélodiques
 
 Dans **Réglages du morceau → Instruments mélodiques**, les profils Warehouse, Acid et Psy façonnent la basse et le synthé sans changer la banque de batterie. Piano à queue, marimba et vibraphone jouent les accords du morceau avec des notes réellement enregistrées par VCSL (CC0), transposées dans la tonalité choisie. La palette d’origine reste disponible. Aucun logiciel externe ni boucle préfabriquée.
+
+## Agentic Masterpiece Studio
+
+Sur l'accueil, sélectionne Studio (4), Expert (8) ou Masterpiece (12).
+Le moteur local évalue des variantes de seed avec trois évaluateurs spécialisés :
+mesures du signal (extrait de 24 s à 12 kHz), motifs, arrangement MIDI.
+Il rejette les extraits techniquement invalides, classe les autres, puis propose
+la préécoute de la seed gagnante sur la timeline originale. L'export réutilise
+cette seed sans nouvelle sélection. Direct conserve la seed manuelle et reste
+le défaut pour limiter le coût CPU/mémoire des téléphones. Le score n'est pas
+une mesure de qualité artistique ni une validation du master complet.
+
+### Directeur neuronal facultatif (ordinateur)
+
+1. Installer [llama.cpp](https://github.com/ggml-org/llama.cpp) et un GGUF
+   compatible, par exemple [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)
+   (Apache-2.0 pour le modèle original ; vérifier la licence du GGUF).
+2. Démarrer `llama-server -m /chemin/modele.gguf --host 127.0.0.1 --port 8080 -c 4096`.
+   Ne pas activer les outils, ni exposer le serveur sur Internet.
+3. Exporter le rapport JSON après la préécoute, puis depuis le dépôt lancer
+   `python -m engine.agent_director acid-groove-agent-report.json --intent "Groove hypnotique et dynamique"`.
+4. Le directeur recommande une seed issue des variantes valides, à moins de
+   cinq points du meilleur score. Il ne reçoit pas le son et ne peut pas
+   exécuter de code. En cas d'échec, la sélection déterministe reste disponible.
+   Reporter la seed recommandée en mode Direct, puis préécouter et valider.
+   Ce module est optionnel, sans Ollama ni clé API ; le navigateur reste autonome.
+   Le téléchargement du modèle et les ressources matérielles restent nécessaires.
+
+Tests : `python -m unittest discover -s tests -p test_agent_director.py`.

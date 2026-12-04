@@ -70,6 +70,10 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Style<select id="autoStyle"><option>Acidcore</option></select></label>
 <label>Durée<select id="autoLength"><option value="10">10 secondes</option><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="420" selected>7 minutes</option><option value="600">10 minutes</option></select></label>
 </div>
+<label>Direction agentique · Masterpiece<select id="agentBudget"><option value="0">Direct · seed fixe</option><option value="4">Studio · 4 variantes</option><option value="8">Expert · 8 variantes</option><option value="12">Masterpiece · 12 variantes</option></select></label>
+<p class="hint">Les agents évaluent la structure, les motifs et le signal audio. Le mode Direct est plus rapide sur mobile. Les notes sont des indicateurs techniques, pas un jugement artistique.</p>
+<p id="agentReport" class="hint" role="status" hidden></p>
+<button id="agentDownload" type="button" hidden>Exporter le rapport agentique JSON</button>
 <p class="hint" id="recordedInstruments" role="status" hidden></p>
 <details>
 <summary>Réglages du morceau</summary>

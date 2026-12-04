@@ -5,7 +5,9 @@ const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
 const seed = $('autoSeed'), bank = $('soundBank'), instruments = $('instrumentBank'), format = $('exportFormat');
 const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
 const grainControls=['grainEnabled','grainRegister','grainDensity','grainMs','grainSpread','grainMix','morphEnabled','morphRichness','morphMaterial','morphMotion','morphMix','spectralMode','spectralBrightness','spectralHold','spectralMix','convRoom','convSize','convDamping','convWidth','convDelay','convMix','convAsset','sampleAsset','sampleEnabled','samplePitch','sampleMix','waveModel','waveMaterial','waveMotion','waveDecay','waveMix','clarityEnabled','claritySeparation','clarityDepth','clarityTransients','fidelityFactor','eliteBudget','eliteTarget','eliteSustain','eliteMix'].map($);
-const settings = [style, length, bpm, seed, bank, instruments, format, $('newSeed'), ...grainControls];
+const agentBudget=$('agentBudget');
+let agentCandidates=[];
+const settings = [style, length, bpm, seed, bank, instruments, format, agentBudget, $('newSeed'), ...grainControls];
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
@@ -214,6 +216,7 @@ function clearPlayer(player) {
 }
 
 function clearAudio() {
+  agentCandidates=[];$('agentReport').hidden=true;$('agentReport').textContent='';$('agentDownload').hidden=true;
   approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
   clearPlayer(preview);clearPlayer(dryPreview);
   variant='B';$('previewCompare').hidden=true;$('previewPassage').hidden=true;
@@ -269,7 +272,27 @@ function connect() {
       progress.value = message.value;
       status.textContent = (message.phase || 'Génération') + ' · ' + message.value + ' %';
     }
+    if(message.type==='candidate' && job.type==='preview'){
+      const c=message.candidate;
+      agentCandidates.push(Object.fromEntries(['seed','valid','score','technicalScore','structureScore','arrangementScore','peakDbfs','rmsDbfs','crestDb','monoLossDb','bassRatio','quiet','contrast'].map(k=>[k,c[k]])));
+      progress.value=Math.round(100*message.index/message.total);
+      status.textContent='Agents · '+message.index+'/'+message.total+' variantes évaluées';
+    }
     if (message.type === 'approvalPreview' && job.type === 'preview') {
+      if(job.opts.candidates){
+        if(!Number.isInteger(message.seed)||!agentCandidates.some(c=>c.valid&&c.seed===message.seed)){
+          job=null;status.textContent='Sélection agentique invalide. Relance la préécoute.';refresh();return;
+        }
+        job.opts={...job.opts,seed:message.seed};
+        seed.value=String(message.seed);
+        const best=agentCandidates.find(c=>c.seed===message.seed);
+        $('agentReport').textContent='Seed retenue : '+best.seed+' · Signal '+best.technicalScore.toFixed(1)+' / 100 · Motifs '+best.structureScore.toFixed(1)+' / 100 · Arrangement '+best.arrangementScore.toFixed(1)+' / 100 · '+agentCandidates.filter(c=>c.valid).length+'/'+agentCandidates.length+' valides.';
+        $('agentReport').hidden=false;$('agentDownload').hidden=false;
+        $('agentDownload').onclick=()=>{
+          const blob=new Blob([JSON.stringify({version:1,style:approval?.opts.style??style.value,bpm:+bpm.value,selectedSeed:best.seed,candidates:agentCandidates},null,2)],{type:'application/json'});
+          const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='acid-groove-agent-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        };
+      }
       approval = { opts: job.opts, format: job.format, listened: false };
       offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
@@ -297,6 +320,7 @@ function connect() {
     }
     if (message.type === 'error') {
       const mp3 = job.format === 'mp3';
+      $('agentDownload').hidden=true;$('agentReport').hidden=true;agentCandidates=[];
       job = null;
       status.textContent = 'Rendu impossible : ' + message.message + (mp3 ? ' Vérifie la connexion ou choisis WAV.' : '');
       refresh();
@@ -337,7 +361,7 @@ style.onchange = () => {
   $('inspirationNote').textContent = freeNote;
   changed();
 };
-for (const control of [length, bpm, seed, bank, instruments, format, ...grainControls]) control.addEventListener('input', changed);
+for (const control of [length, bpm, seed, bank, instruments, format, agentBudget, ...grainControls]) control.addEventListener('input', changed);
 $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
@@ -356,10 +380,11 @@ $('preview').onclick = () => {
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
     soundBank:bank.value, instrumentBank:instruments.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value},elite:{enabled:+$('eliteBudget').value>0,budget:+$('eliteBudget').value,target:+$('eliteTarget').value,sustain:+$('eliteSustain').value,mix:+$('eliteMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
+  opts.candidates=Number(agentBudget.value)||0;
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
   refresh();
-  engine.postMessage({type:'approvalPreview', opts});
+  engine.postMessage({type:'approvalPreview', opts, optimize:opts.candidates>0});
 };
 preview.onended = () => {
   if (!approval || job || variant!=='B') return;
