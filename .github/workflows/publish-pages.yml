@@ -25,6 +25,7 @@ jobs:
           node --check audio-patch.js
           node --check track-ui.js
           node --check track-worker.js
+          node --check singularity-elite.js
           node --check machine-dsp.js
           node --check sw.js
           node --check sampler/core.js
@@ -35,7 +36,7 @@ jobs:
           node --check sampler/recorder-worklet.js
           test -s index.html
           mkdir -p public
-          cp index.html artist-index.js audio-patch.js locale.js locale-data.js track-ui.js track-worker.js machine-dsp.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
+          cp index.html artist-index.js audio-patch.js locale.js locale-data.js track-ui.js track-worker.js machine-dsp.js singularity-elite.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
           for asset in recorded-{conga,shaker,snare,clave,techno}.js instrument-{piano,marimba,vibes}.js; do
             node --check "$asset"
             cp "$asset" public/
