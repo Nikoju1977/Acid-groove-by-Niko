@@ -5,10 +5,75 @@ const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
 const seed = $('autoSeed'), bank = $('soundBank'), instruments = $('instrumentBank'), format = $('exportFormat');
 const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
 const grainControls=['grainEnabled','grainRegister','grainDensity','grainMs','grainSpread','grainMix','morphEnabled','morphRichness','morphMaterial','morphMotion','morphMix','spectralMode','spectralBrightness','spectralHold','spectralMix','convRoom','convSize','convDamping','convWidth','convDelay','convMix','convAsset','sampleAsset','sampleEnabled','samplePitch','sampleMix','waveModel','waveMaterial','waveMotion','waveDecay','waveMix','clarityEnabled','claritySeparation','clarityDepth','clarityTransients','fidelityFactor','eliteBudget','eliteTarget','eliteSustain','eliteMix'].map($);
-const settings = [style, length, bpm, seed, bank, instruments, format, $('newSeed'), ...grainControls];
+const agentBudget=$('agentBudget'), adaptiveMix=$('adaptiveMix');
+let agentCandidates=[];
+const DNA_KEY='niko-sonic-dna-v1',dnaMode=$('dnaMode'),dnaLibrary=$('dnaLibrary');
+let dnaBank=[],approvedDNA=null;
+const validDNA=g=>Array.isArray(g)&&g.length===8&&g.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1);
+try{
+ const raw=JSON.parse(localStorage.getItem(DNA_KEY)||'[]');
+ if(Array.isArray(raw))dnaBank=raw.slice(0,512).filter(x=>x&&typeof x.name==='string'&&validDNA(x.genome)).map(x=>({name:x.name.slice(0,80),genome:x.genome.slice()}));
+}catch{}
+function redrawDNA(){
+ const previous=dnaLibrary.value;
+ dnaLibrary.replaceChildren(new Option('Aucun instrument sauvegardé',''),...dnaBank.map((x,i)=>new Option(x.name,String(i))));
+ if(previous!==''&&Number(previous)<dnaBank.length)dnaLibrary.value=previous;
+ $('dnaExport').disabled=!dnaBank.length;
+ $('dnaForget').disabled=!!job||dnaLibrary.value==='';
+}
+function persistDNA(next){
+ try{localStorage.setItem(DNA_KEY,JSON.stringify(next));dnaBank=next;redrawDNA();return true;}
+ catch{$('dnaNotice').textContent='Stockage local indisponible : banque inchangée.';return false;}
+}
+dnaMode.onchange=()=>{changed();refresh();};
+dnaLibrary.onchange=()=>{changed();refresh();};
+$('dnaSave').onclick=()=>{
+ if(!approvedDNA||job)return;
+ const name=approvedDNA.name;
+ if(dnaBank.some(x=>x.genome.every((v,i)=>v===approvedDNA.genome[i]))){$('dnaNotice').textContent='Ce génome est déjà mémorisé.';return;}
+ if(dnaBank.length>=512){$('dnaNotice').textContent='Banque pleine (512). Retire un timbre avant de continuer.';return;}
+ if(persistDNA([...dnaBank,{name,genome:approvedDNA.genome.slice()}])){$('dnaNotice').textContent='Timbre mémorisé : '+name;$('dnaSave').disabled=true;}
+};
+$('dnaForget').onclick=()=>{
+ if(job||dnaLibrary.value==='')return;
+ if(persistDNA(dnaBank.filter((_,i)=>i!==Number(dnaLibrary.value)))){dnaLibrary.value='';changed();refresh();}
+};
+$('dnaExport').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,instruments:dnaBank},null,2)],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download='niko-sonic-dna.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+const layerControls=['bassLayer','stabLayer','sampleBassMix','sampleStabMix','modPreset','modMorph','modFM','modMotion','modRes','modTone','modDrive','modMix','kxPreset','kxTune','rxPreset','kxPitch','kxTail','kxDrive','kxClick','kxSweep','rxDecay','rxTone','rxMix','rxDuck','ixPreset','ixTarget','ixPitch','ixMaterial','ixDamp','ixStrike','ixDrive','ixMix','fgPreset','fgSource','fgSize','fgDensity','fgScatter','fgColor','fgMotion','fgWidth','fgMix','a4Preset','a4Motion','a4Depth','a4Width','a4Reflect','a4Mix','masterX'].map($);
+const settings = [style, length, bpm, seed, bank, instruments, format,...layerControls, agentBudget, adaptiveMix, dnaMode, dnaLibrary, $('newSeed'), ...grainControls];
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
+let techSamples=null;
+const techImport=$('techImport');settings.push(techImport);
+techImport.onchange=async()=>{
+ if(job||assetBusy)return;
+ const chosen=[...techImport.files];if(!chosen.length)return;
+ assetBusy=true;refresh();
+ try{
+  if(chosen.length>12)throw Error('12 notes maximum.');
+  const roots=[];
+  for(const file of chosen){
+   const m=/^([A-Ga-g])([#b]?)(-?\d)\.wav$/i.exec(file.name);
+   if(!m)throw Error('Nomme chaque note : C4.wav, G4.wav, C5.wav…');
+   const note=(Number(m[3])+1)*12+({C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()])+(m[2]==='#'?1:m[2].toLowerCase()==='b'?-1:0);
+   if(note<0||note>127||roots.some(x=>x.note===note))throw Error('Notes invalides ou dupliquées.');
+   if(file.size>5*96000*8+65536)throw Error('WAV trop volumineux.');
+   const b=readSingularityWav(await file.arrayBuffer(),5),n=Math.max(2,Math.floor(b.left.length*24000/b.rate)),data=new Float32Array(n);
+   let peak=0;for(let i=0;i<n;i++){const pos=i*b.rate/24000,j=Math.min(b.left.length-1,Math.floor(pos)),k=Math.min(b.left.length-1,j+1),t=pos-j;data[i]=((b.left[j]+b.right[j])*(1-t)+(b.left[k]+b.right[k])*t)*.5;peak=Math.max(peak,Math.abs(data[i]));}
+   if(!Number.isFinite(peak)||peak<.0001)throw Error('Note silencieuse.');
+   for(let i=0;i<n;i++)data[i]*=Math.min(1,(n-1-i)/Math.max(1,Math.min(240,n/2)));
+   roots.push({note,data});
+  }
+  techSamples={roots};instruments.querySelector('option[value="tech-import"]').disabled=false;instruments.value='tech-import';
+  $('techImportStatus').textContent=roots.length+' notes WAV chargées · banque prête.';
+ }catch(e){$('techImportStatus').textContent=e.message;}finally{techImport.value='';assetBusy=false;changed();refresh();}
+};
+
 // Decode bounded RIFF PCM locally, without expanding arbitrary compressed audio.
 function readSingularityWav(buffer,maxSeconds){
  const v=new DataView(buffer),str=(p,n)=>String.fromCharCode(...new Uint8Array(buffer,p,n));
@@ -214,6 +279,9 @@ function clearPlayer(player) {
 }
 
 function clearAudio() {
+  approvedDNA=null;$('dnaReport').hidden=true;$('dnaSave').disabled=true;
+  for(const id of ['adaptiveMixReport','finalQualityReport','masterXReport']){$(id).hidden=true;$(id).textContent='';}
+  agentCandidates=[];$('agentReport').hidden=true;$('agentReport').textContent='';$('agentDownload').hidden=true;
   approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
   clearPlayer(preview);clearPlayer(dryPreview);
   variant='B';$('previewCompare').hidden=true;$('previewPassage').hidden=true;
@@ -240,6 +308,8 @@ function refresh() {
   $('cancel').hidden = !job;
   progress.hidden = !job;
   settings.forEach(control => { control.disabled = !!job || !loaded || assetBusy; });
+  $('dnaSave').disabled=!!job||!approvedDNA;
+  $('dnaForget').disabled=!!job||dnaLibrary.value==='';
   refreshPatch();
 }
 
@@ -269,7 +339,51 @@ function connect() {
       progress.value = message.value;
       status.textContent = (message.phase || 'Génération') + ' · ' + message.value + ' %';
     }
+    if(message.type==='candidate' && job.type==='preview'){
+      const c=message.candidate;
+      agentCandidates.push(Object.fromEntries(['seed','valid','score','technicalScore','structureScore','arrangementScore','peakDbfs','rmsDbfs','crestDb','monoLossDb','bassRatio','quiet','contrast'].map(k=>[k,c[k]])));
+      progress.value=Math.round(100*message.index/message.total);
+      status.textContent='Agents · '+message.index+'/'+message.total+' variantes évaluées';
+    }
     if (message.type === 'approvalPreview' && job.type === 'preview') {
+      if(job.opts.candidates){
+        if(!Number.isInteger(message.seed)||!agentCandidates.some(c=>c.valid&&c.seed===message.seed)){
+          job=null;status.textContent='Sélection agentique invalide. Relance la préécoute.';refresh();return;
+        }
+        job.opts={...job.opts,seed:message.seed};
+        seed.value=String(message.seed);
+        const best=agentCandidates.find(c=>c.seed===message.seed);
+        $('agentReport').textContent='Seed retenue : '+best.seed+' · Signal '+best.technicalScore.toFixed(1)+' / 100 · Motifs '+best.structureScore.toFixed(1)+' / 100 · Arrangement '+best.arrangementScore.toFixed(1)+' / 100 · '+agentCandidates.filter(c=>c.valid).length+'/'+agentCandidates.length+' valides.';
+        $('agentReport').hidden=false;$('agentDownload').hidden=false;
+        $('agentDownload').onclick=()=>{
+          const blob=new Blob([JSON.stringify({version:1,style:approval?.opts.style??style.value,bpm:+bpm.value,selectedSeed:best.seed,candidates:agentCandidates},null,2)],{type:'application/json'});
+          const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='acid-groove-agent-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        };
+      }
+      if(job.opts.adaptiveMix){
+        const report=message.mixReport;
+        if(!report||![0,.5,1].includes(report.selectedStrength)){
+          job=null;status.textContent='Rapport de mix invalide.';refresh();return;
+        }
+        job.opts={...job.opts,mixCorrection:report.correction};
+        const before=report.trials.find(t=>t.strength===0), after=report.trials.find(t=>t.strength===report.selectedStrength);
+        $('adaptiveMixReport').textContent='Mix '+(report.selectedStrength===0?'original conservé':'corrigé à '+Math.round(report.selectedStrength*100)+' %')+' · Signal court : '+before.technicalScore.toFixed(1)+' → '+after.technicalScore.toFixed(1)+' / 100.';
+        $('adaptiveMixReport').hidden=false;
+      }
+      if(job.opts.masterX){
+        const report=message.masterXReport;
+        if(!report||![0,.5,1].includes(report.selectedStrength)||!Array.isArray(report.trials)){job=null;status.textContent='Rapport MASTER X invalide.';refresh();return;}
+        job.opts={...job.opts,masterXCorrection:report.correction};
+        const before=report.trials.find(t=>t.strength===0),after=report.trials.find(t=>t.strength===report.selectedStrength);
+        $('masterXReport').textContent='MASTER X · '+(report.selectedStrength?'Correction '+Math.round(report.selectedStrength*100)+' % · sous-grave '+report.correction.sub.toFixed(1)+' dB · bas-médiums '+report.correction.mud.toFixed(1)+' dB · présence '+report.correction.presence.toFixed(1)+' dB':'Master original conservé')+' · pénalité spectrale proxy '+before.penalty.toFixed(2)+' → '+after.penalty.toFixed(2);
+        $('masterXReport').hidden=false;
+      }
+      if(job.opts.elite.enabled){
+        if(!message.dna||!validDNA(message.dna.genome)){job=null;status.textContent='Génome absent ou invalide.';refresh();return;}
+        job.opts={...job.opts,elite:{...job.opts.elite,genome:message.dna.genome.slice()}};
+        $('dnaReport').textContent='SONIC DNA · 8 paramètres · brillance '+Math.round(message.dna.metrics.brightness*100)+' % · persistance '+Math.round(message.dna.metrics.persistence*100)+' %.';
+        $('dnaReport').hidden=false;
+      }
       approval = { opts: job.opts, format: job.format, listened: false };
       offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
@@ -285,11 +399,21 @@ function connect() {
         :'Extrait prêt. Écoute-le ou valide sans attendre.';
       refresh();
     }
+    if(message.type==='quality'&&job.type==='render')job.quality=message.quality;
     if (message.type === 'done' && job.type === 'render') {
+      const q=job.quality;
+      if(q){
+        const loud=Number.isFinite(q.lufsEstimate)?q.lufsEstimate.toFixed(1)+' LUFS estimés':'niveau non mesurable';
+        $('finalQualityReport').textContent='Master complet · '+loud+' · Crête '+q.samplePeakDbfs.toFixed(1)+' dBFS · Dynamique (crest) '+q.crestDb.toFixed(1)+' dB · '+q.clippedFrames+' trames écrêtées.';
+        $('finalQualityReport').hidden=false;
+      }
       result.src = URL.createObjectURL(message.blob);
       const slug = job.opts.style.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       fileName = 'niko-' + slug + '-' + job.opts.seed + '.' + message.format;
       result.hidden = false;
+      if(job.opts.elite.enabled&&validDNA(job.opts.elite.genome)){
+        approvedDNA={name:job.opts.style+' · '+job.opts.seed+' · DNA',genome:job.opts.elite.genome.slice()};
+      }
       $('downloadRow').hidden = false;
       job = null;
       status.textContent = 'Ton morceau est prêt : ' + fileSize(message.blob.size) + '.';
@@ -297,6 +421,7 @@ function connect() {
     }
     if (message.type === 'error') {
       const mp3 = job.format === 'mp3';
+      $('agentDownload').hidden=true;$('agentReport').hidden=true;agentCandidates=[];
       job = null;
       status.textContent = 'Rendu impossible : ' + message.message + (mp3 ? ' Vérifie la connexion ou choisis WAV.' : '');
       refresh();
@@ -337,7 +462,7 @@ style.onchange = () => {
   $('inspirationNote').textContent = freeNote;
   changed();
 };
-for (const control of [length, bpm, seed, bank, instruments, format, ...grainControls]) control.addEventListener('input', changed);
+for (const control of [length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, ...layerControls, ...grainControls]) control.addEventListener('input', changed);
 $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
@@ -356,10 +481,29 @@ $('preview').onclick = () => {
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
     soundBank:bank.value, instrumentBank:instruments.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value},elite:{enabled:+$('eliteBudget').value>0,budget:+$('eliteBudget').value,target:+$('eliteTarget').value,sustain:+$('eliteSustain').value,mix:+$('eliteMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
+  opts.bassLayer=$('bassLayer').value;opts.stabLayer=$('stabLayer').value;
+  opts.masterX=$('masterX').value==='on';
+  opts.acoustic4D={preset:$('a4Preset').value,motion:+$('a4Motion').value,depth:+$('a4Depth').value,width:+$('a4Width').value,reflection:+$('a4Reflect').value,mix:+$('a4Mix').value};
+  opts.fusionX={preset:$('fgPreset').value,source:$('fgSource').value,size:+$('fgSize').value,density:+$('fgDensity').value,scatter:+$('fgScatter').value,color:+$('fgColor').value,motion:+$('fgMotion').value,width:+$('fgWidth').value,mix:+$('fgMix').value};
+  opts.industrialX={preset:$('ixPreset').value,target:$('ixTarget').value,pitch:+$('ixPitch').value,material:+$('ixMaterial').value,damp:+$('ixDamp').value,strike:+$('ixStrike').value,drive:+$('ixDrive').value,mix:+$('ixMix').value};
+  opts.kickX={preset:$('kxPreset').value,tune:$('kxTune').value==='on',pitch:+$('kxPitch').value,tail:+$('kxTail').value,drive:+$('kxDrive').value,click:+$('kxClick').value,sweep:+$('kxSweep').value};
+  opts.rumbleX={preset:$('rxPreset').value,decay:+$('rxDecay').value,tone:+$('rxTone').value,mix:+$('rxMix').value,duck:+$('rxDuck').value};
+  opts.modular={preset:$('modPreset').value,morph:+$('modMorph').value,fm:+$('modFM').value,motion:+$('modMotion').value,resonance:+$('modRes').value,tone:+$('modTone').value,drive:+$('modDrive').value,mix:+$('modMix').value};
+  opts.sampleBassMix=+$('sampleBassMix').value;opts.sampleStabMix=+$('sampleStabMix').value;
+  if(opts.stabLayer==='tech-import'||(instruments.value==='tech-import'&&opts.stabLayer==='auto')){if(!techSamples){status.textContent='Importe une banque WAV.';return;}opts.techSamples=techSamples;}
+  opts.candidates=Number(agentBudget.value)||0;
+  opts.adaptiveMix=adaptiveMix.value==='on';
+  if(dnaMode.value==='recall'||dnaMode.value==='evolve'){
+    const parent=dnaLibrary.value===''?null:dnaBank[Number(dnaLibrary.value)];
+    if(!parent){status.textContent='Choisis un instrument mémorisé.';return;}
+    opts.elite={...opts.elite,enabled:true,budget:opts.elite.budget||12};
+    if(dnaMode.value==='recall')opts.elite.genome=parent.genome.slice();
+    else opts.elite.parents=[parent,...dnaBank.filter(x=>x!==parent).slice(-7)].map(x=>x.genome.slice());
+  }
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
   refresh();
-  engine.postMessage({type:'approvalPreview', opts});
+  engine.postMessage({type:'approvalPreview', opts, optimize:opts.candidates>0});
 };
 preview.onended = () => {
   if (!approval || job || variant!=='B') return;
@@ -397,6 +541,7 @@ preview.onplay=()=>{result.pause();dryPreview.pause();};
 dryPreview.onplay=()=>{result.pause();preview.pause();};
 result.onplay=()=>{preview.pause();dryPreview.pause();};
 
+redrawDNA();
 connect();
 checkGroove();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -118,6 +118,28 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert.equal(mp3.toString('ascii',21,10+mp3[9]),'Niko Studio Design');
     assert.equal(mp3[10+mp3[9]],255);
     assert(mp3.length>100000);
+    // Real candidate screening, report and exact approved seed replay.
+    await page.locator('#autoStyle').selectOption('Acidcore');
+    await page.locator('#instrumentBank').selectOption('original');
+    await page.locator('#exportFormat').selectOption('wav24');
+    await page.locator('#agentBudget').selectOption('4');
+    await page.locator('#preview').click();
+    await page.locator('#agentReport').waitFor({timeout:180000});
+    const winner=Number(await page.locator('#autoSeed').inputValue());
+    const [reportDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#agentDownload').click()]);
+    const report=JSON.parse(await fs.readFile(await reportDownload.path(),'utf8'));
+    assert.equal(report.selectedSeed,winner);
+    assert.equal(report.candidates.length,4);
+    assert(report.candidates.some(c=>c.seed===winner&&c.valid));
+    await page.locator('#approveWithoutEnd').click();
+    await page.locator('#download:visible').waitFor({timeout:90000});
+    const [agentWavDownload]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);
+    assert(agentWavDownload.suggestedFilename().endsWith('-'+winner+'.wav'));
+    const agentWav=await fs.readFile(await agentWavDownload.path());
+    await page.locator('#agentBudget').selectOption('0');
+    assert(await page.locator('#agentReport').isHidden());
+    const replay=await render('wav24');
+    assert.deepEqual(replay,agentWav,'Approved agent seed must exactly reproduce in Direct mode');
     assert.deepEqual(errors,[]);
     console.log('Mobile Chromium : recherche, préécoute, WAV 16/24, MP3 et métadonnées vérifiés.');
   } finally { await browser.close(); }

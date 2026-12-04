@@ -6,6 +6,7 @@ function eliteFactory(){
  const cos=Array.from({length:32},(_,h)=>Float32Array.from({length:n},(_,i)=>Math.cos(tau*(h+1)*i/n)));
  function rng(seed){let s=seed>>>0||1;return ()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return(s>>>0)/4294967296;};}
  function genome(g){return Array.from({length:8},(_,i)=>clamp(Number.isFinite(g?.[i])?g[i]:.5,0,1));}
+ function validGenome(g){return Array.isArray(g)&&g.length===8&&g.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1);}
  function spectrum(g){const a=new Float64Array(32);let sum=0;for(let i=0;i<32;i++){const h=i+1;a[i]=h**(-.75-2*g[0])*(h%2?1:.1+.9*g[1])*(.3+.7*Math.exp(-((h-(1+g[2]*18))**2)/(2*(1+g[3]*5)**2)))*(1-.8*g[7]*(.5+.5*Math.cos(tau*h/3)));sum+=a[i];}for(let i=0;i<32;i++)a[i]/=sum;return a;}
  function voice(sr,g,mix=35){g=genome(g);const weights=spectrum(g),acc=new Float32Array(n),tables=[];let next=0;
   for(let h=0;h<32;h++){const phase=g[6]*Math.PI*((h*h)%7)/7,sa=Math.sin(phase)*weights[h],ca=Math.cos(phase)*weights[h];for(let i=0;i<n;i++)acc[i]+=sin[h][i]*ca+cos[h][i]*sa;if(h+1===levels[next]){tables.push(acc.slice());next++;}}
@@ -22,11 +23,11 @@ function eliteFactory(){
   const balance=Math.min(...registers.map(x=>x.rms))/Math.max(1e-12,...registers.map(x=>x.rms)),score=clamp(1-Math.abs(rms-.18)*1.5-Math.max(0,crest-5)*.1-.2*(1-balance),0,1);
   return {rms,peak,crest,brightness,persistence,balance,score,registers,valid:Number.isFinite(score)&&registers.every(x=>x.rms>.01&&x.peak<=1.00001)};
  }
- function search(seed,budget=24,target=.5,sustain=.5){budget=[12,24,48].includes(+budget)?+budget:24;const random=rng(seed^0x9f4ab123),cells=new Map();
-  for(let i=0;i<budget;i++){let g;if(i<6||!cells.size)g=Array.from({length:8},random);else{const list=[...cells.values()],p=list[Math.floor(random()*list.length)].g,q=list[Math.floor(random()*list.length)].g;g=p.map((v,j)=>clamp((random()<.3?q[j]:v)+(random()*2-1)*.25,0,1));}g=genome(g);const m=measure(g);if(!m.valid)continue;const key=Math.min(5,Math.floor(m.brightness*6))+':'+Math.min(5,Math.floor(m.persistence*6));const old=cells.get(key);if(!old||m.score>old.m.score)cells.set(key,{g,m,key});}
+ function search(seed,budget=24,target=.5,sustain=.5,parents=[]){budget=[12,24,48].includes(+budget)?+budget:24;const random=rng(seed^0x9f4ab123),cells=new Map(),heritage=Array.isArray(parents)?parents.slice(0,8).filter(validGenome).map(g=>g.slice()):[];
+  for(let i=0;i<budget;i++){let g;if(i<heritage.length)g=heritage[i];else if(heritage.length&&i<heritage.length+4){const p=heritage[(i-heritage.length)%heritage.length],q=heritage[(i-heritage.length+1)%heritage.length];g=p.map((v,j)=>clamp((random()<.5?v:q[j])+(random()*2-1)*.18,0,1));}else if(i<6||!cells.size)g=Array.from({length:8},random);else{const list=[...cells.values()],p=list[Math.floor(random()*list.length)].g,q=list[Math.floor(random()*list.length)].g;g=p.map((v,j)=>clamp((random()<.3?q[j]:v)+(random()*2-1)*.25,0,1));}g=genome(g);const m=measure(g);if(!m.valid)continue;const key=Math.min(5,Math.floor(m.brightness*6))+':'+Math.min(5,Math.floor(m.persistence*6));const old=cells.get(key);if(!old||m.score>old.m.score)cells.set(key,{g,m,key});}
   const archive=[...cells.values()];target=clamp(Number.isFinite(target)?target:.5,0,1);sustain=clamp(Number.isFinite(sustain)?sustain:.5,0,1);const rank=x=>x.m.score-.7*Math.abs(x.m.brightness-target)-.45*Math.abs(x.m.persistence-sustain);archive.sort((a,b)=>rank(b)-rank(a));if(!archive.length)throw Error('No valid elite instrument');return {best:archive[0],archive,evaluations:budget};
  }
- return {search,measure,voice};
+ return {search,measure,voice,validGenome};
 }
 globalThis.NikoElite=eliteFactory();
 if(typeof module!=='undefined'&&module.exports)module.exports=globalThis.NikoElite;

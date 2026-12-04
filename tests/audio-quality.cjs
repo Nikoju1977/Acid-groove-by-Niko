@@ -439,3 +439,87 @@ test('Elite V2 evaluates the same voice in three registers and targets sustain',
  assert(a.archive.length>=2&&a.archive.length<=36);assert(a.archive.every(x=>x.m.balance>0&&x.m.balance<=1));
  assert.deepEqual(b,elite.search(42,48,.5,1));assert.deepEqual(a.best.m,elite.measure(a.best.g));
 });
+
+test('SINGULARITY X rejects unsafe or insignificant adaptive corrections',()=>{
+ const result=evaluate(`(()=>{
+  const correction=Object.fromEntries(MIX_CHANNELS.map(k=>[k,{gainDb:2,lowDb:-2}]));
+  const signal=(score,mono=-.5,valid=true)=>({valid,technicalScore:score,crestDb:10,monoLossDb:mono,bassRatio:.3,quiet:0,peakDbfs:-4,rmsDbfs:-14});
+  const run=(signals)=>{let i=0;return adaptiveMixSearch({style:'Acidcore'},()=>{},{analyze:()=>({correction,rows:[],conflict:.2}),screen:()=>signals[i++]});};
+  return {safe:run([signal(80),signal(82),signal(95,-3)]),
+          unchanged:run([signal(80),signal(80.1),signal(80.2)]),
+          invalid:run([signal(80),signal(99,-.5,false),signal(79)])};
+ })()`);
+ assert.equal(result.safe.selectedStrength,.5);
+ assert.equal(result.safe.correction.bass.gainDb,1);
+ assert.equal(result.unchanged.selectedStrength,0);
+ assert.equal(result.unchanged.correction,null);
+ assert.equal(result.invalid.selectedStrength,0);
+});
+
+test('SONIC DNA inherits valid genomes deterministically and recalls a fixed voice',()=>{
+ const r=evaluate(`(()=>{
+  const lib=globalThis.NikoElite,parent=Array(8).fill(.5);
+  const a=lib.search(77,12,.5,.5,[parent]),b=lib.search(77,12,.5,.5,[parent]);
+  const fixed=resolveSonicDNA({elite:{genome:parent}},42),fixed2=resolveSonicDNA({elite:{genome:parent}},99);
+  return {a:a.best.g,b:b.best.g,valid:a.best.m.valid,recall:fixed.g,recall2:fixed2.g,invalid:lib.validGenome([NaN]),parent};
+ })()`);
+ assert.deepEqual(r.a,r.b);assert(r.valid);assert.deepEqual(r.recall,r.recall2);assert.deepEqual(r.recall,r.parent);assert(!r.invalid);
+});
+
+test('Techno library exposes 48 distinct synthesis patches with finite sound',()=>{
+ const r=evaluate(`(()=>{const ids=Object.keys(TECHNO_INSTRUMENTS),hashes=new Set();for(const id of ids){const p=noteBank({instrumentBank:id}),samples=Array.from({length:256},(_,i)=>synthHook(i/256,(i/256*1.003)%1,(i/256*.997)%1,220,44100,.003,p.hook,.07,.8));if(!samples.every(Number.isFinite)||!samples.some(x=>Math.abs(x)>.01))throw Error(id);hashes.add(samples.map(x=>x.toFixed(5)).join(','));}return {count:ids.length,distinct:hashes.size};})()`);
+ assert.equal(r.count,48);assert.equal(r.distinct,48);
+});
+test('Imported techno PCM triggers pitched chord playback',()=>{
+ const r=evaluate(`(()=>{const data=Float32Array.from({length:2400},(_,i)=>.3*Math.sin(i/24000*440*2*Math.PI));const v=studioVoices('external',24000,{roots:[{note:69,data}]});v.attack([220,440,660,880],.8);const a=Array.from({length:800},()=>v.run());return a.every(Number.isFinite)&&a.some(x=>Math.abs(x)>.01);})()`);assert(r);
+});
+
+test('Techno multisample assets produce finite nonzero chord and bass playback', {skip:!fs.existsSync(path.join(root,'instrument-txclavi.js'))},()=>{
+ context.atob=s=>Buffer.from(s,'base64').toString('binary');
+ for(const [id,count] of [['txclavi',4],['txpiano',3],['latelybass',5]]){
+  vm.runInContext(fs.readFileSync(path.join(root,'instrument-'+id+'.js'),'utf8'),context);
+  context.id=id;
+  const r=evaluate(`(()=>{const roots=globalThis.NikoInstrumentPCM[id],bass=id==='latelybass',v=studioVoices(id,24000,null,bass);v.attack(bass?[65.406]:[220,261.63,329.63,440],.8);const pcm=Array.from({length:2000},()=>v.run());return {count:roots.length,valid:pcm.every(Number.isFinite)&&pcm.some(x=>Math.abs(x)>.0001)}})()`);
+  assert.equal(r.count,count);assert(r.valid,id);
+ }
+});
+
+test('Independent techno layers combine bass, lead and stabs without mutating presets',()=>{
+ const r=evaluate(`(()=>{const base=noteBank({instrumentBank:'tech-industrial-0'}),mix=resolveInstrumentLayers({instrumentBank:'tech-industrial-0',bassLayer:'latelybass',stabLayer:'txclavi'}),synth=resolveInstrumentLayers({instrumentBank:'txpiano',bassLayer:'pulse',stabLayer:'synth'}),ext=resolveInstrumentLayers({instrumentBank:'original',stabLayer:'tech-import'});return {sameHook:mix.hook===base.hook,bass:mix.bass,bassSample:mix.bassSample,stab:mix.sample,unchanged:!base.bassSample&&!base.sample,synth:!synth.sample&&synth.chord.length===3,external:ext.externalStab,auto:resolveInstrumentLayers({instrumentBank:'tech-industrial-0'})===base};})()`);
+ assert(r.sameHook&&r.unchanged&&r.synth&&r.external&&r.auto);
+ assert.equal(r.bass,'fm');assert.equal(r.bassSample,'latelybass');assert.equal(r.stab,'txclavi');
+});
+
+test('Modular X voices are finite, deterministic and distinct at 8 and 44.1 kHz',()=>{
+ const r=evaluate(`(()=>{const ids=Object.keys(MODULAR_PRESETS);let distinct=0;for(const sr of [8000,44100]){const hashes=new Set();for(const id of ids){const make=()=>{const v=modularVoice(sr,{preset:id});return Array.from({length:4096},(_,i)=>v.run(220,i<3000?.2:0,145));};const a=make(),b=make();if(!a.every((x,i)=>Number.isFinite(x)&&Math.abs(x)<=.4&&x===b[i])||!a.some(x=>Math.abs(x)>.001))throw Error(id);hashes.add(a.map(x=>x.toFixed(5)).join(','));}if(hashes.size!==ids.length)throw Error('duplicate');distinct=hashes.size;}return {distinct,off:modularVoice(44100,{preset:'off'})===null};})()`);assert.equal(r.distinct,12);assert(r.off);
+});
+
+test('Kick Designer X and Rumble Factory are deterministic and bounded',()=>{
+ const r=evaluate(`(()=>{const results=[];for(const sr of [8000,44100]){const hashes=new Set();for(const preset of Object.keys(KICK_X_PRESETS)){const a=kickDesignerX(sr,145,36,42,{preset,tune:true}),b=kickDesignerX(sr,145,36,42,{preset,tune:true});if(!a.every((x,i)=>Number.isFinite(x)&&Math.abs(x)<=.861&&x===b[i])||!a.some(x=>Math.abs(x)>.1)||a.at(-1)!==0)throw Error(preset);hashes.add(a.map(x=>x.toFixed(5)).join(','));}const rumbles=new Set();for(const preset of Object.keys(RUMBLE_X_PRESETS)){const v=rumbleFactory(sr,145,36,{preset}),a=Array.from({length:sr*2},(_,i)=>v(i<sr*.05?Math.sin(i/sr*2*Math.PI*54)*.6:0));if(!a.every(x=>Number.isFinite(x)&&Math.abs(x)<=.261)||!a.some(x=>Math.abs(x)>.0001))throw Error(preset);rumbles.add(a.map(x=>x.toFixed(5)).join(','));}results.push([hashes.size,rumbles.size]);}return results;})()`);
+ for(const [k,rn] of r){assert.equal(k,8);assert.equal(rn,6);}
+});
+
+test('Industrial Texture X has 16 distinct modal percussion voices, deterministic and bounded',()=>{
+ const r=evaluate(`(()=>{const results=[];for(const sr of [8000,44100]){const hashes=new Set();for(const preset of Object.keys(INDUSTRIAL_X)){const a=industrialHit(sr,145,42,{preset},0),b=industrialHit(sr,145,42,{preset},0);if(!a.every((x,i)=>Number.isFinite(x)&&Math.abs(x)<=.321&&x===b[i])||!a.some(x=>Math.abs(x)>.001)||a.at(-1)!==0)throw Error(preset);hashes.add(a.map(x=>x.toFixed(5)).join(','));}results.push(hashes.size);}const a=new Float32Array([.1,.2]),b=industrialHit(8000,145,42,{preset:'ix-0'});return {results,bypass:blendIndustrialHit(a,b,0)===a,off:industrialHit(8000,145,42,{preset:'off'})===null};})()`);assert.deepEqual(Array.from(r.results),[16,16]);assert(r.bypass&&r.off);
+});
+
+test('Fusion X consumes real PCM, emits no sound for silence, and is bounded',()=>{
+ const r=evaluate(`(()=>{const result=[];for(const sr of [8000,44100]){const hashes=new Set();for(const preset of Object.keys(FUSION_X)){const make=(silent=false)=>{const v=neuroGranularFusion(sr,145,42,{preset});let hash=0,peak=0;for(let i=0;i<sr*3;i++){v.run(silent?0:.18*Math.sin(tau*220*i/sr)+.06*Math.sin(tau*331*i/sr),.8,.9);if(!Number.isFinite(v.left)||!Number.isFinite(v.right))throw Error('nonfinite');peak=Math.max(peak,Math.abs(v.left),Math.abs(v.right));hash=(Math.imul(hash,31)+Math.round(v.left*1e7))|0;}return {hash,peak};};const a=make(),b=make();if(a.hash!==b.hash||a.peak!==b.peak||a.peak<=.0001||a.peak>.221||make(true).peak!==0)throw Error(preset);hashes.add(a.hash);}result.push(hashes.size);}return result;})()`);assert.deepEqual(Array.from(r),[8,8]);
+});
+test('Fusion X changes the actual FX stem without changing the dry kick stem',()=>{
+ const r=evaluate(`(()=>{const base={style:'Hypnotic Techno',bpm:145,seed:42,seconds:10,masterpiece:true,exactDuration:true};function hash(stem,preset){const e=makeEngine({...base,stem,fusionX:{preset,source:'perc',mix:75}},8000);let h=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('nonfinite');h=(Math.imul(h,31)+Math.round(l[j]*1e7))|0;}}return h;}return {kick:hash('kick','off')===hash('kick','fx-0'),fx:hash('fx','off')!==hash('fx','fx-0')};})()`);assert(r.kick&&r.fx);
+});
+
+test('Acoustic 4D six scenes preserve mono mid and reject silence',()=>{
+ const r=evaluate(`(()=>{const results=[];for(const sr of [8000,44100]){const hashes=new Set();let err=0;for(const preset of Object.keys(ACOUSTIC_4D)){const v=acoustic4D(sr,145,{preset,mix:80}),silent=acoustic4D(sr,145,{preset}),v2=acoustic4D(sr,145,{preset,mix:80});let hash=0,side=0;for(let i=0;i<sr*3;i++){const m=.15*Math.sin(tau*440*i/sr)+.06*Math.sin(tau*880*i/sr);v.run(m,m,.8,1);v2.run(m,m,.8,1);silent.run(0,0);if(!Number.isFinite(v.left)||v.left!==v2.left||silent.left!==0||silent.right!==0)throw Error(preset);err=Math.max(err,Math.abs((v.left+v.right)*.5-m));side+=Math.abs(v.left-v.right);hash=(Math.imul(hash,31)+Math.round(v.left*1e7))|0;}if(side<.001)throw Error('no motion');hashes.add(hash);}results.push({count:hashes.size,err});}return results;})()`);for(const x of r){assert.equal(x.count,6);assert(x.err<1e-10);}
+});
+test('Acoustic 4D preserves kick and bass stems and changes pads',()=>{
+ const r=evaluate(`(()=>{const base={style:'Hypnotic Techno',bpm:145,seed:42,seconds:10,masterpiece:true,exactDuration:true};function hash(stem,preset){const e=makeEngine({...base,stem,acoustic4D:{preset,mix:80}},8000);let h=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('nonfinite');h=(Math.imul(h,31)+Math.round(l[j]*1e7))|0;}}return h;}return {kick:hash('kick','off')===hash('kick','orbit'),bass:hash('bass','off')===hash('bass','orbit'),pads:hash('pads','off')!==hash('pads','orbit')};})()`);assert(r.kick&&r.bass&&r.pads);
+});
+
+test('Master X spectral meter identifies presence excess and bounded cut reduces it',()=>{
+ const r=evaluate(`(()=>{const sr=16000,original=masterXSpectrum(sr),after=masterXSpectrum(sr),eq=masterXEQ(sr,{presence:-3});for(let i=0;i<sr*2;i++){const x=.08*Math.sin(tau*80*i/sr)+.3*Math.sin(tau*3500*i/sr);original.add(x,x);const y=eq(x);after.add(y,y);}const a=original.value(),b=after.value();return {valid:a.valid&&b.valid,before:a.bands[4],after:b.bands[4],penalty:masterXScore(b)<masterXScore(a),proposal:masterXProposal(a,1).presence,bypass:masterXEQ(sr,null)===null};})()`);assert(r.valid&&r.penalty&&r.bypass);assert(r.after<r.before);assert(r.proposal<0&&r.proposal>=-3);
+});
+test('Master X search renders a real proxy and preserves stem signals',()=>{
+ const r=evaluate(`(()=>{const base={style:'Hypnotic Techno',bpm:145,seed:42,seconds:10,masterpiece:true,exactDuration:true},report=masterXSearch(base);const a=makeEngine({...base,stem:'kick'},8000).block(4096,true)[0],b=makeEngine({...base,stem:'kick',masterXCorrection:{sub:-3,mud:-3,presence:-3}},8000).block(4096,true)[0];return {valid:report.trials.every(t=>t.signal.valid),selected:[0,.5,1].includes(report.selectedStrength),kick:a.every((x,i)=>x===b[i])};})()`);assert(r.valid&&r.selected&&r.kick);
+});

@@ -1,0 +1,83 @@
+[
+  {
+    "id": "txclavi",
+    "repo": "sgossner/VCSL",
+    "ref": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+    "roots": [
+      [
+        60,
+        "Electrophones/TX81Z/Clavisynth/Clavisynth_C4_vl2.wav",
+        "9f90ff30b5ce7a5fc9292d7d82c4c313df0723df"
+      ],
+      [
+        64,
+        "Electrophones/TX81Z/Clavisynth/Clavisynth_E4_vl2.wav",
+        "d41ac03818766421d2672810367dc1d689c63596"
+      ],
+      [
+        72,
+        "Electrophones/TX81Z/Clavisynth/Clavisynth_C5_vl2.wav",
+        "908883776afb49cf840f4c8b5e7a509a7793a0cb"
+      ],
+      [
+        84,
+        "Electrophones/TX81Z/Clavisynth/Clavisynth_C6_vl2.wav",
+        "425fda87ec158e8a09fe12fd039d563dbe7b44cb"
+      ]
+    ]
+  },
+  {
+    "id": "txpiano",
+    "repo": "sgossner/VCSL",
+    "ref": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+    "roots": [
+      [
+        60,
+        "Electrophones/TX81Z/FM Piano/FMPiano_C4_vl2.wav",
+        "5786a9fa63713f56bb2b945053331169a6c9fdaf"
+      ],
+      [
+        64,
+        "Electrophones/TX81Z/FM Piano/FMPiano_E4_vl2.wav",
+        "d11a389a6073bf488b0af2a8fa77be738e6c2d81"
+      ],
+      [
+        72,
+        "Electrophones/TX81Z/FM Piano/FMPiano_C5_vl2.wav",
+        "50ad32e5b8fdfb4d142fe24f61a2762d2c320a74"
+      ]
+    ]
+  },
+  {
+    "id": "latelybass",
+    "repo": "freepats/lately-bass",
+    "ref": "e27530dec05161ec3b661e86f4feb2065e0675aa",
+    "roots": [
+      [
+        24,
+        "samples/C1.wav",
+        "7b0651610b87a92a549acbbeac2789d8cc4ec5bf"
+      ],
+      [
+        30,
+        "samples/F#1.wav",
+        "a41c0d40a0f9f8ce2faaf81ea9430e9e81bc6952"
+      ],
+      [
+        36,
+        "samples/C2.wav",
+        "1a0c1af6f1cd0608e7685381cc1b84f4adf367ad"
+      ],
+      [
+        42,
+        "samples/F#2.wav",
+        "8002f8f3659b7bd952371e2a44e6b449ea5eefa8"
+      ],
+      [
+        48,
+        "samples/C3.wav",
+        "0b0a3240eb160e83eb55cfb776d1974b7a00c4e4"
+      ]
+    ]
+  }
+]

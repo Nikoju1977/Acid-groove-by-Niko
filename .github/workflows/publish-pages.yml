@@ -43,6 +43,11 @@ jobs:
           done
           cp -R sampler public/sampler
           node -e "const fs=require('node:fs'); const source=fs.readFileSync('sw.js','utf8'); const list=source.match(/ASSETS=\\[([^\\]]+)\\]/); if(!list) throw Error('Service worker asset list not found'); for(const name of JSON.parse('['+list[1].replaceAll(String.fromCharCode(39),String.fromCharCode(34))+']')) if(!fs.existsSync('public/'+name)) throw Error('Missing published offline asset: '+name);"
+      - name: Build verified CC0 techno multisamples
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python3 engine/build_techno_multisamples.py --output public
+          for file in public/instrument-{txclavi,txpiano,latelybass}.js; do node --check "$file"; done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

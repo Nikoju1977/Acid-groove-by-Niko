@@ -46,3 +46,102 @@ Dans **Réglages du morceau → Banque sonore**, choisir **Niko Techno · Hypnot
 ### Banques d’instruments mélodiques
 
 Dans **Réglages du morceau → Instruments mélodiques**, les profils Warehouse, Acid et Psy façonnent la basse et le synthé sans changer la banque de batterie. Piano à queue, marimba et vibraphone jouent les accords du morceau avec des notes réellement enregistrées par VCSL (CC0), transposées dans la tonalité choisie. La palette d’origine reste disponible. Aucun logiciel externe ni boucle préfabriquée.
+
+## Agentic Masterpiece Studio
+
+Sur l'accueil, sélectionne Studio (4), Expert (8) ou Masterpiece (12).
+Le moteur local évalue des variantes de seed avec trois évaluateurs spécialisés :
+mesures du signal (extrait de 24 s à 12 kHz), motifs, arrangement MIDI.
+Il rejette les extraits techniquement invalides, classe les autres, puis propose
+la préécoute de la seed gagnante sur la timeline originale. L'export réutilise
+cette seed sans nouvelle sélection. Direct conserve la seed manuelle et reste
+le défaut pour limiter le coût CPU/mémoire des téléphones. Le score n'est pas
+une mesure de qualité artistique ni une validation du master complet.
+
+### Directeur neuronal facultatif (ordinateur)
+
+1. Installer [llama.cpp](https://github.com/ggml-org/llama.cpp) et un GGUF
+   compatible, par exemple [Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)
+   (Apache-2.0 pour le modèle original ; vérifier la licence du GGUF).
+2. Démarrer `llama-server -m /chemin/modele.gguf --host 127.0.0.1 --port 8080 -c 4096`.
+   Ne pas activer les outils, ni exposer le serveur sur Internet.
+3. Exporter le rapport JSON après la préécoute, puis depuis le dépôt lancer
+   `python -m engine.agent_director acid-groove-agent-report.json --intent "Groove hypnotique et dynamique"`.
+4. Le directeur recommande une seed issue des variantes valides, à moins de
+   cinq points du meilleur score. Il ne reçoit pas le son et ne peut pas
+   exécuter de code. En cas d'échec, la sélection déterministe reste disponible.
+   Reporter la seed recommandée en mode Direct, puis préécouter et valider.
+   Ce module est optionnel, sans Ollama ni clé API ; le navigateur reste autonome.
+   Le téléchargement du modèle et les ressources matérielles restent nécessaires.
+
+Tests : `python -m unittest discover -s tests -p test_agent_director.py`.
+
+## SINGULARITY X — Adaptive Mix Intelligence
+
+Option facultative, sans dépendance externe : mesure des sept bus, proposition
+de corrections de niveau et de grave, puis comparaison du mix original et de
+deux intensités de correction sur une version courte de 24 secondes.
+Le moteur conserve l'original si l'amélioration du score technique est
+inférieure à 0,5 point ou si la correction dégrade excessivement les indicateurs
+de mono, de dynamique ou de silence. La correction retenue est transportée
+avec les réglages approuvés jusqu'au rendu final. Le rapport du master affiche
+les mesures calculées sur le morceau complet (LUFS et crête interpolée non certifiés).
+Le proxy court ne garantit ni l'amélioration de chaque section du morceau
+ni la préférence artistique. L'option reste désactivée par défaut pour mobile.
+
+## SONIC DNA / SONIC MEMORY
+
+Le moteur Elite produit un génome de huit paramètres de synthèse additive
+(harmoniques, résonance, enveloppe et phase), mesuré sur trois registres.
+Après validation et export d'un morceau, le timbre peut être mémorisé dans
+une banque locale de 32 génomes. Rejouer conserve le génome exact ; Évoluer
+utilise le timbre sélectionné et jusqu'à sept autres parents dans une
+recherche déterministe par mutation et croisement. La préécoute fixe le
+génome pour les analyses et l'export. Le mélange Elite reste réglable.
+La banque est exportable en JSON (sauvegarde externe, pas encore d'import).
+Il s'agit d'une mémoire explicite de préférences, pas d'un entraînement
+neuronal ni d'un apprentissage automatique depuis les fichiers audio.
+
+## Techno Instrument Library
+48 nouveaux presets synthétiques répartis en 12 familles : acid, FM industrielle,
+rumble, dub, rave, hypnotic, hard, tribal, Reese, mélodique, ambient et Detroit.
+Ils modifient les oscillateurs, le grave, le lead, les nappes et les stabs du moteur,
+selon les possibilités du style choisi. Ils ne sont pas 48 synthétiseurs physiques
+échantillonnés. Import facultatif de 1 à 12 notes WAV PCM de 5 s maximum
+(noms C4.wav, G4.wav, C5.wav, etc.) : conversion mono 24 kHz, transposition
+et lecture polyphonique sur les accords ; les fichiers restent dans la session.
+Sources externes à télécharger soi-même : [Frequency 303](https://www.frequency303.com/samples/)
+(packs MS-20, TX81Z, CC0 selon l'auteur). Aucune de leurs données audio n'est
+redistribuée dans ce commit. Banque Sonic Memory portée à 512 génomes.
+
+### Techno multisamples
+
+Trois banques CC0 (12 notes sources) sont préparées automatiquement lors du build Pages : TX81Z Clavisynth, TX81Z FM Piano, FreePats Lately Bass. Les deux premières jouent les accords; la dernière alimente le bus basse. Le script vérifie les empreintes des blobs Git avant conversion. En local, exécuter `python3 engine/build_techno_multisamples.py --output .` avec FFmpeg installé. Si le build échoue, les banques ne sont pas publiées. Les 48 presets synthétiques restent disponibles. Les WAV personnels et les stabs synthétiques sont désormais déclenchés aussi en techno.
+
+### Techno Layer Rack
+
+Choisir indépendamment le profil mélodique, 12 couches de basse et 8 couches de stabs/accords (hors Auto). Les options Auto préservent les anciens réglages. Deux mélanges règlent la part des échantillons, sans agir sur les instruments non échantillonnés. Les banques construites par Pages sont mises en cache après leur premier chargement réussi, sans augmenter le précache initial. Les combinaisons nécessitant ces banques restent soumises à la réussite du build des sources CC0.
+
+### MODULAR X
+
+Douze presets originaux de synthèse techno, couche mélodique optionnelle : deux oscillateurs à tables d'ondes additives multi-résolutions, morphing, modulation de phase FM, LFO lié au tempo, enveloppe, filtre passe-bas TPT résonant, saturation et mélange. Sept commandes utilisateur, calcul local déterministe. Le filtrage des harmoniques réduit le risque de repliement spectral sans garantir une FM sans aliasing. Le rack est fixe, pas encore un patchbay à câbles ni un export de banque WAV. Tests de signal 8/44,1 kHz.
+
+### Kick Designer X / Rumble Factory
+
+8 profils de kicks originaux synthétisés, réglages d'accord, durée, saturation, transient et balayage. Option d'accord sur la tonique dans un registre grave proche de la fréquence du preset. Remplace uniquement le kick de la banque sélectionnée. 6 profils de rumble mono, résonateur accordé et excité par le kick, retard lié au tempo, feedback borné, filtre et ducking. Les deux modules sont facultatifs (Off par défaut). Le rumble passe aussi par le processeur de grave existant. Tests isolés de signal et reproductibilité à 8 et 44,1 kHz ; pas de certification perceptuelle ni de mesure true peak.
+
+### INDUSTRIAL TEXTURE X
+
+Seize instruments de percussion originaux par synthèse modale : plaques, enclumes, tubes, cloches, engrenages et textures mécaniques. Chaque voix combine jusqu'à six modes amortis et une excitation bruitée déterministe, avec contrôle d'accord, matériau (écartement des modes et amortissement), impact, saturation et mélange. Quatre variations par percussion, génération à l'initialisation du moteur. Routage sur percussions ou percussions/hats/snares, sans modifier le kick. Option Off par défaut. Ce sont des modèles sonores synthétiques, pas des enregistrements physiques ni une simulation mécanique FEM.
+
+### NEURO-GRANULAR FUSION X
+
+Huit transformations granulaires du signal PCM effectivement joué : leads (incluant Modular X et Elite), nappes et accords, percussions sans kick, acid, ou source hybride. Mémoire circulaire mono de 2 s, 16 grains simultanés maximum, fenêtres de Hann, lecture inverse et transposition selon le preset, modulation du tempo et de l'énergie, filtre passe-haut et passe-bas, spatialisation stéréo. Les grains sont ajoutés au bus FX avant Clarity, sans écraser le signal source. Off par défaut, mix 0 équivalent au bypass. Aucun modèle neuronal : 'Neuro' est le nom de la technologie DSP. Le filtre d'entrée réduit les aigus lors de la transposition, sans garantie d'absence totale d'aliasing.
+
+### ACOUSTIC 4D
+
+Six scènes stéréo dynamiques pour les leads et nappes : Orbit, Warehouse, Intimate, Cinematic, Hypnotic, Dub Space. Mouvement lié au tempo, filtrage de distance sur la composante latérale, réflexions précoces à retard interpolé, et contrôle de l'énergie latérale. Le module conserve exactement la moyenne L/R avant le traitement des bus suivants ; il ne touche pas aux bus kick et basse. Cinq commandes utilisateur. Off par défaut, mix 0 équivalent au bypass. Il ne s'agit pas d'un moteur binaural/HRTF, d'un rendu Atmos ni d'une simulation de distance physique calibrée. La compatibilité mono du master complet reste à mesurer.
+
+### PERCEPTUAL MASTER X
+
+Option d'analyse FFT 2048 points sur proxy 12 s à 16 kHz, six bandes et indicateurs de transitoires, crest, RMS et mono. Jusqu'à deux corrections de sous-grave, bas-médiums et présence, limitées à -3 dB par bande, comparées au rendu original. Le candidat doit réduire une pénalité spectrale heuristique et respecter des limites de dynamique, niveau, transitoires et mono. Sinon conservation de l'original. Les paramètres sélectionnés avant préécoute sont réutilisés à l'export avant compression/limitation existantes. Pas de modèle neuronal, mesure psychoacoustique certifiée ou prédiction de fatigue auditive. Les stems ne sont pas modifiés; analyse du master complet toujours réalisée par le moteur de loudness existant.
