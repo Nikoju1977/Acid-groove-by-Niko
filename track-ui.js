@@ -330,8 +330,10 @@ function connect() {
         style.add(new Option(name, name));
       }
       style.value = tempos.has(current) ? current : 'Acidcore';
+      const available=new Set(message.sampleBanks||[]),ids=['piano','marimba','vibes','txclavi','txpiano','latelybass'];
+      let missing=false;for(const control of [instruments,$('bassLayer'),$('stabLayer')]){for(const opt of control.options){if(ids.includes(opt.value)){opt.disabled=!available.has(opt.value);missing||=opt.disabled;}}if(control.selectedOptions[0]?.disabled)control.value=control===instruments?'original':'auto';}
       loaded = true;
-      status.textContent = 'Choisis tes réglages puis appuie sur Préécouter.';
+      status.textContent = missing?'Certaines banques enregistrées sont indisponibles. Les synthétiseurs restent utilisables.':'Choisis tes réglages puis appuie sur Préécouter.';
       refresh();
     }
     if (!job) return;

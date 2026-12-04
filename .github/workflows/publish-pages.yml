@@ -37,17 +37,12 @@ jobs:
           test -s index.html
           mkdir -p public
           cp index.html artist-index.js audio-patch.js locale.js locale-data.js track-ui.js track-worker.js machine-dsp.js singularity-elite.js THIRD_PARTY_NOTICES.md sw.js manifest.webmanifest icon.svg studio-niko-project-cover.svg .nojekyll public/
-          for asset in recorded-{conga,shaker,snare,clave,techno}.js instrument-{piano,marimba,vibes}.js; do
+          for asset in recorded-{conga,shaker,snare,clave,techno}.js instrument-{piano,marimba,vibes,txclavi,txpiano,latelybass}.js; do
             node --check "$asset"
             cp "$asset" public/
           done
           cp -R sampler public/sampler
           node -e "const fs=require('node:fs'); const source=fs.readFileSync('sw.js','utf8'); const list=source.match(/ASSETS=\\[([^\\]]+)\\]/); if(!list) throw Error('Service worker asset list not found'); for(const name of JSON.parse('['+list[1].replaceAll(String.fromCharCode(39),String.fromCharCode(34))+']')) if(!fs.existsSync('public/'+name)) throw Error('Missing published offline asset: '+name);"
-      - name: Build verified CC0 techno multisamples
-        run: |
-          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          python3 engine/build_techno_multisamples.py --output public
-          for file in public/instrument-{txclavi,txpiano,latelybass}.js; do node --check "$file"; done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
