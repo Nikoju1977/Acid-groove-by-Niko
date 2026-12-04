@@ -803,6 +803,50 @@ function patchLoop(raw,q,sr,total){
 // SINGULARITY: seeded granular synthesis from a generated harmonic source.
 // A fixed-size grain pool bounds memory. Each grain has an independent phase,
 // pitch drift, Hann envelope and equal-power stereo pan.
+// Causal granular resampling of the actual instrument PCM, not a second oscillator.
+const FUSION_X={"fx-0":[0.1,8,0.08,0],"fx-1":[0.12,12,0.9,0],"fx-2":[0.045,16,0.22,12],"fx-3":[0.18,4,0.15,0],"fx-4":[0.14,8,0.4,-12],"fx-5":[0.035,16,0.1,0],"fx-6":[0.2,6,0.35,7],"fx-7":[0.065,12,0.6,0]};
+function neuroGranularFusion(sr,bpm,seed,opts){
+ if(!Object.hasOwn(FUSION_X,opts?.preset))return null;
+ const [baseLength,divisions,reverse,shift]=FUSION_X[opts.preset];
+ const get=(k,d)=>typeof opts[k]==='number'&&Number.isFinite(opts[k])?clamp(opts[k],0,100)/100:d;
+ const amount=get('mix',.35);if(amount===0)return null;
+ const size=get('size',.5),density=get('density',.5),scatter=get('scatter',.5),color=get('color',.5),motion=get('motion',.6),width=get('width',.7);
+ const source=['lead','pads','perc','acid','hybrid'].includes(opts.source)?opts.source:'lead';
+ const random=rng(seed^0x7f31af98),N=Math.ceil(sr*2),buffer=new Float32Array(N);
+ const voices=Array.from({length:16},()=>({age:0,len:0,at:0,rate:1,l:0,r:0}));
+ const beat=60/clamp(bpm,90,300),hop=sr*beat/(divisions*(.5+density));
+ const hp=1-Math.exp(-tau*180/sr),lp=1-Math.exp(-tau*Math.min(1400+color*7000,sr*.37)/sr);
+ const pre=1-Math.exp(-tau*Math.min(3500,sr*.28)/sr);
+ let write=0,frames=0,next=0,inputLP=0,env=0,loL=0,loR=0,dcL=0,dcR=0,wetGain=0;
+ const smooth=1-Math.exp(-1/(sr*.035));
+ const level=1/Math.max(1,baseLength*sr/hop*.75);
+ return {source,left:0,right:0,run(input,energy=1,sectionMotion=1){
+  input=Number.isFinite(input)?clamp(input,-1,1):0;energy=clamp(Number.isFinite(energy)?energy:0,0,1);sectionMotion=clamp(Number.isFinite(sectionMotion)?sectionMotion:0,0,1);
+  inputLP+=(input-inputLP)*pre;buffer[write]=inputLP;write=(write+1)%N;frames++;
+  env+=(Math.abs(inputLP)-env)*smooth;
+  wetGain+=(amount*(.35+.65*energy)*(.5+.5*sectionMotion)-wetGain)*smooth;
+  if(--next<=0){next=Math.max(1,Math.round(hop*(1+(random()*2-1)*motion*.14)));
+   if(frames>sr*.75&&env>.0003){const g=voices.find(v=>v.age>=v.len);
+    if(g){g.age=0;g.len=Math.round(sr*clamp(baseLength*(.55+size*.9)*(.85+random()*.3),.02,.28));
+     const rate=clamp(2**((shift+(random()*2-1)*scatter*2)/12),.45,2);
+     g.rate=random()<reverse?-rate:rate;
+     // Keep the entire grain in previously written audio. Its distance from the advancing head
+     // stays between roughly 20 ms and 1.8 s, including reverse and double-speed playback.
+     const lag=Math.round(sr*(.36+scatter*random()*.25));
+     g.at=(write-lag+N)%N;
+     const pan=(random()*2-1)*width;g.l=Math.sqrt((1-pan)*.5);g.r=Math.sqrt((1+pan)*.5);
+    }
+   }
+  }
+  let l=0,r=0;
+  for(const g of voices){if(g.age>=g.len)continue;const i=Math.floor(g.at),frac=g.at-i,w=.5-.5*Math.cos(tau*g.age/g.len),sample=(buffer[i]+(buffer[(i+1)%N]-buffer[i])*frac)*w;
+   l+=sample*g.l;r+=sample*g.r;g.at=(g.at+g.rate+N)%N;g.age++;
+  }
+  loL+=(l-loL)*lp;loR+=(r-loR)*lp;dcL+=(loL-dcL)*hp;dcR+=(loR-dcR)*hp;
+  this.left=clamp((loL-dcL)*level*wetGain,-.22,.22);this.right=clamp((loR-dcR)*level*wetGain,-.22,.22);
+ }};
+}
+
 function singularityGranular(sr,seed,controls={}){
  const random=rng(seed^0x9feae451),bound=(v,a,b,d)=>Number.isFinite(+v)?clamp(+v,a,b):d;
  const density=bound(controls.density,4,36,16),ms=bound(controls.ms,30,180,90),spread=bound(controls.spread,0,100,65)/100;
@@ -1096,6 +1140,7 @@ const sampleBassMix=clamp(Number.isFinite(opts.sampleBassMix)?opts.sampleBassMix
 const sampleStabMix=clamp(Number.isFinite(opts.sampleStabMix)?opts.sampleStabMix:100,0,100)/100;
 const fam=family(profile,mode),patch=instruments?.hook??hookPatch(fam),kit=KITS[fam],beatSeconds=60/q.bpm,heavy=fam==='hardcore'||fam==='hardstyle',smooth=1-Math.exp(-1/(sr*.025));
 const labPatch=mp?soundPatch(opts.acidPatch):null,design=mp?designControls(opts.soundDesign):null;
+const fusionX=mp&&!opts.captureMidi?neuroGranularFusion(sr,q.bpm,q.seed,opts.fusionX):null;
 const grain=mp&&!opts.captureMidi&&opts.granular?.enabled?singularityGranular(sr,q.seed,opts.granular):null;
 const morph=mp&&!opts.captureMidi&&opts.morph?.enabled?singularityMorph(sr,q.seed,opts.morph):null;
 const sampleGrains=mp&&!opts.captureMidi&&opts.sampleGrains?.enabled?singularitySampleGrains(sr,q.seed,opts.sampleGrains):null;
@@ -1156,7 +1201,7 @@ let hook=0,counter=0,chord=0;hookSide=0;padSide=0;if(mp){let ht=hookAge++/sr,ct=
 let pad=0,fx=0;if(mp){padGain+=(padTarget-padGain)*Math.min(1,12/sr);for(let z=0;z<4;z++){padHz[z]+=(padTargetHz[z]-padHz[z])*Math.min(1,45/sr);padPh[z]=(padPh[z]+padHz[z]/sr)%1;padDetune[z]=(padDetune[z]+padHz[z]*1.004/sr)%1;const a=padPh[z],b=padDetune[z];const ip=instruments?.pad;pad+=(ip?.[0]??.68)*Math.sin(tau*a)+(ip?.[1]??.20)*Math.sin(tau*b)+(ip?.[2]??.12)*Math.sin(tau*a*2);padSide+=(Math.sin(tau*a)-Math.sin(tau*b))*(z%2===0?1:-1)*.25;}texturePhase=(texturePhase+(.08+.06*mp.analog)/sr)%1;textureLP+=(pad/4-textureLP)*Math.min(1,360/sr);const texture=textureLP*(.5+.5*Math.sin(tau*texturePhase))*orchestration.texture*.045*mp.emotion*identity.space;pad=pad*padGain/4+chord+texture;padSide*=padGain*.25;let ft=fxAge++/sr;if(ft<1.6)fx=high*fxStrength*Math.exp(-ft*3.4);duck+=(Math.min(1,(fam==='psy'?.48:heavy?.24:.34)+kt*(fam==='psy'||fam==='dnb'||fam==='jungle'?15:heavy?5:9))-duck)*Math.min(1,100/sr);bass0*=.65+.35*duck;bass1*=duck;pad*=.6+.4*duck;lead*=.72+.28*duck}
 let extraFX=0,acidWet=0,spaceL=0,spaceR=0;if(mp){let rt=rideAge++/sr,cr=crashAge++/sr,rs=riserAge++/sr;fxLP+=(n-fxLP)*hatCoeff;if(rt<.8)extraFX+=(n-fxLP)*Math.exp(-rt*8)*.04;if(cr<2)extraFX+=(n-fxLP)*Math.exp(-cr*2.8)*.095;if(rs<riserLength){let z=rs/riserLength;extraFX+=(n-fxLP)*z*z*.075}const ts=transitionAge++/sr;if(ts<transitionLength){const z=ts/transitionLength,coef=Math.min(.85,1-Math.exp(-tau*(180+6200*z*z)/sr));sweepLP+=(n-sweepLP)*coef;sweepHP+=(sweepLP-sweepHP)*Math.min(.5,400/sr);extraFX+=(sweepLP-sweepHP)*z*z*transitionAmp*Math.min(1,(transitionLength-ts)*35);}const it=impactAge++/sr;if(it<1.6){impactPhase+=tau*(48+90*Math.exp(-it*11))/sr;extraFX+=(Math.sin(impactPhase)*.07+(n-fxLP)*.06)*Math.exp(-it*4)*Math.min(1,it*500);}acidHP+=(bass1-acidHP)*acidCoeff;let tap=acidDelay[acidDelayPos];acidDelayLP+=(tap-acidDelayLP)*echoCoeff;acidDelay[acidDelayPos]=(bass1-acidHP)*.35+acidDelayLP*.38;acidDelayPos=(acidDelayPos+1)%acidDelay.length;acidWet=acidDelayLP*kit[8];const send=(lead*.30+pad*.26+clap*.09+perc*.10+bass1*.07)*(.35+mp.emotion*.65)*identity.space;roomL=0;roomR=0;for(let k=0;k<room.length;k++){const d=room[k],tap=d.buf[d.pos];d.lp+=(tap-d.lp)*roomTone;d.buf[d.pos]=send+d.lp*d.feedback;d.pos=(d.pos+1)%d.buf.length;if(k%2===0)roomL+=d.lp;else roomR+=d.lp}spaceL=(roomL*.65+roomR*.15)*.37;spaceR=(roomR*.65+roomL*.15)*.37;}let echo=delay[delayIndex];delay[delayIndex]=lead+echo*(mp?Math.min(.72,(orchestration.echo+(dub?.08:0))*identity.space):(dub?.65:.36));delayIndex=(delayIndex+1)%delay.length;let sub=0,mid=kick+hat+clap+perc+extraFX;if(mp){bassLow+=(bass0-bassLow)*bassCoeff;bass0-=bassLow*.55;sub=bassLow*.68;subFreq+=(voices[0].f*.5-subFreq)*.002;subPhase=(subPhase+subFreq/sr)%1;if(voices[0].gate&&energy>.4){let envelope=Math.min(1,voices[0].age/sr*180)*Math.exp(-voices[0].age/sr*5);sub+=Math.sin(tau*subPhase)*kit[6]*envelope*mp.energy*(lowCtrl.bassSub*2)}}if(rumbleX){sub+=rumbleX(kick)*(.32+.68*energy);}else if(rumble){sub+=rumble(kick)*(.29+.78*lowCtrl.bassSub)*(.32+.68*energy)*(technoMix?.room??1)*clamp((kt-(technoMix?.reveal??.035))*10,0,1);}if(mp){lowProcessor.run(kick,bass0,sub);bass0=lowProcessor.bass;sub=lowProcessor.sub;}mid+=sub;let fade=Math.min(1,frame/(sr*.02),Math.max(0,(total-frame)/(sr*.12)));let l,r;
 let a=mid+bass0+bass1*.65+lead+echo*.28+pad+fx+acidWet+spaceL,b=mid+bass0*.78+bass1+lead+echo*.45+pad-fx*.6+acidWet*.55+spaceR;
-if(design){const shape=(x,z,k)=>{const a=1-Math.exp(-tau*Math.min(sr*.4,500*2**(7*k))/sr);return z+(x-z)*a;};designLead=shape(lead,designLead,design.leadTone);designPad=shape(pad,designPad,design.padTone);designFx=shape(extraFX,designFx,design.fxTone);lead=designLead;pad=designPad;extraFX=designFx;lead*=1+(design.motion-.5)*.8*Math.sin(tau*frame/sr*q.bpm/240);}if(mp||stem){buses[0].run(kick,kick);drumStage.run(hat+clap+perc,(hat-perc)*.6,.24);buses[1].run(drumStage.l,drumStage.r,macro.drums);buses[2].run(bass0+sub,bass0+sub,macro.bass);buses[3].run(bass1*.65+acidWet,bass1+acidWet*.55,macro.acid);leadStage.run(lead+echo*.365,hookSide-echo*.17,clamp(identity.pan*2+.18,.25,.65));padStage.run(pad,padSide,clamp(identity.space*.32,.2,.65));buses[4].run(leadStage.l,leadStage.r,macro.lead);if(convolution){convolution.run((lead*.65+pad*.55));spaceL+=convolution.left*convolution.mix;spaceR+=convolution.right*convolution.mix;}if(clarity){clarity.run(buses[4].l,buses[4].r,kick,bass0+sub,hat+clap+perc,padStage.l,padStage.r,extraFX+fx+spaceL,extraFX-fx*.6+spaceR);buses[5].run(clarity.padL,clarity.padR,macro.pads);buses[6].run(clarity.fxL,clarity.fxR,macro.fx);}else{buses[5].run(padStage.l,padStage.r,macro.pads);buses[6].run(extraFX+fx+spaceL,extraFX-fx*.6+spaceR,macro.fx);}a=0;b=0;for(let i=0;i<7;i++){a+=buses[i].l;b+=buses[i].r}if(opts.busProbe)opts.busProbe(buses,bar,section)}
+if(design){const shape=(x,z,k)=>{const a=1-Math.exp(-tau*Math.min(sr*.4,500*2**(7*k))/sr);return z+(x-z)*a;};designLead=shape(lead,designLead,design.leadTone);designPad=shape(pad,designPad,design.padTone);designFx=shape(extraFX,designFx,design.fxTone);lead=designLead;pad=designPad;extraFX=designFx;lead*=1+(design.motion-.5)*.8*Math.sin(tau*frame/sr*q.bpm/240);}if(mp||stem){buses[0].run(kick,kick);drumStage.run(hat+clap+perc,(hat-perc)*.6,.24);buses[1].run(drumStage.l,drumStage.r,macro.drums);buses[2].run(bass0+sub,bass0+sub,macro.bass);buses[3].run(bass1*.65+acidWet,bass1+acidWet*.55,macro.acid);leadStage.run(lead+echo*.365,hookSide-echo*.17,clamp(identity.pan*2+.18,.25,.65));padStage.run(pad,padSide,clamp(identity.space*.32,.2,.65));buses[4].run(leadStage.l,leadStage.r,macro.lead);if(convolution){convolution.run((lead*.65+pad*.55));spaceL+=convolution.left*convolution.mix;spaceR+=convolution.right*convolution.mix;}if(fusionX){const src=fusionX.source;fusionX.run(src==='pads'?pad:src==='perc'?hat*.35+clap*.35+perc:src==='acid'?bass1:src==='hybrid'?lead*.4+pad*.3+perc*.3:lead,energy,macro.fx);spaceL+=fusionX.left;spaceR+=fusionX.right;}if(clarity){clarity.run(buses[4].l,buses[4].r,kick,bass0+sub,hat+clap+perc,padStage.l,padStage.r,extraFX+fx+spaceL,extraFX-fx*.6+spaceR);buses[5].run(clarity.padL,clarity.padR,macro.pads);buses[6].run(clarity.fxL,clarity.fxR,macro.fx);}else{buses[5].run(padStage.l,padStage.r,macro.pads);buses[6].run(extraFX+fx+spaceL,extraFX-fx*.6+spaceR,macro.fx);}a=0;b=0;for(let i=0;i<7;i++){a+=buses[i].l;b+=buses[i].r}if(opts.busProbe)opts.busProbe(buses,bar,section)}
 if(loop){
  let anchor=0, amount=loop.gain;
  if(loop.windows){

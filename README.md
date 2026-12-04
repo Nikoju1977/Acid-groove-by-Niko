@@ -133,3 +133,7 @@ Douze presets originaux de synthèse techno, couche mélodique optionnelle : deu
 ### INDUSTRIAL TEXTURE X
 
 Seize instruments de percussion originaux par synthèse modale : plaques, enclumes, tubes, cloches, engrenages et textures mécaniques. Chaque voix combine jusqu'à six modes amortis et une excitation bruitée déterministe, avec contrôle d'accord, matériau (écartement des modes et amortissement), impact, saturation et mélange. Quatre variations par percussion, génération à l'initialisation du moteur. Routage sur percussions ou percussions/hats/snares, sans modifier le kick. Option Off par défaut. Ce sont des modèles sonores synthétiques, pas des enregistrements physiques ni une simulation mécanique FEM.
+
+### NEURO-GRANULAR FUSION X
+
+Huit transformations granulaires du signal PCM effectivement joué : leads (incluant Modular X et Elite), nappes et accords, percussions sans kick, acid, ou source hybride. Mémoire circulaire mono de 2 s, 16 grains simultanés maximum, fenêtres de Hann, lecture inverse et transposition selon le preset, modulation du tempo et de l'énergie, filtre passe-haut et passe-bas, spatialisation stéréo. Les grains sont ajoutés au bus FX avant Clarity, sans écraser le signal source. Off par défaut, mix 0 équivalent au bypass. Aucun modèle neuronal : 'Neuro' est le nom de la technologie DSP. Le filtre d'entrée réduit les aigus lors de la transposition, sans garantie d'absence totale d'aliasing.
