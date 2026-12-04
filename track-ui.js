@@ -5,7 +5,7 @@ const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
 const seed = $('autoSeed'), bank = $('soundBank'), instruments = $('instrumentBank'), format = $('exportFormat');
 const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
 const grainControls=['grainEnabled','grainRegister','grainDensity','grainMs','grainSpread','grainMix','morphEnabled','morphRichness','morphMaterial','morphMotion','morphMix','spectralMode','spectralBrightness','spectralHold','spectralMix','convRoom','convSize','convDamping','convWidth','convDelay','convMix','convAsset','sampleAsset','sampleEnabled','samplePitch','sampleMix','waveModel','waveMaterial','waveMotion','waveDecay','waveMix','clarityEnabled','claritySeparation','clarityDepth','clarityTransients','fidelityFactor','eliteBudget','eliteTarget','eliteSustain','eliteMix'].map($);
-const settings = [style, length, bpm, seed, bank, instruments, format, $('newSeed'), ...grainControls];
+const settings = [style, length, bpm, seed, bank, instruments, format, $('newSeed'), ...grainControls, ...['eliteProfile','eliteCompute','eliteAutoRender','eliteStart','eliteReset'].map($)];
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
@@ -124,6 +124,9 @@ function showRecordedInstruments(){
 }
 
 let engine, job = null, loaded = false, approval = null, fileName = '';
+let eliteStage=0;
+function setEliteStage(stage){eliteStage=stage;for(let i=1;i<=3;i++){const el=$('eliteStep'+i);el.dataset.done=String(stage>i);if(stage===i)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');}}
+
 const patchStore=globalThis.NikoAudioPatch;
 // Keep the French source; the live locale observer can then retranslate
 // the same playing preview on any subsequent language switch.
@@ -149,6 +152,7 @@ let offeredGroove, groovePatch, offeredPreview, patchBusy=false;
 function refreshPatch(){
   // Do not approve a stale dry preview while a local patch is being read.
   $('preview').disabled=!loaded||!!job||patchBusy||assetBusy;
+  $('eliteStart').disabled=$('preview').disabled;$('eliteReset').disabled=$('preview').disabled;
   const blocked=!loaded||!!job||patchBusy||assetBusy||variant!=='B';
   $('approve').disabled=blocked||!approval?.listened;
   const manual=$('approveWithoutEnd');
@@ -214,6 +218,7 @@ function clearPlayer(player) {
 }
 
 function clearAudio() {
+  setEliteStage(0);$('eliteReport').hidden=true;
   approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
   clearPlayer(preview);clearPlayer(dryPreview);
   variant='B';$('previewCompare').hidden=true;$('previewPassage').hidden=true;
@@ -265,12 +270,16 @@ function connect() {
       refresh();
     }
     if (!job) return;
+    if(message.type==='candidate'&&job.auto){progress.value=Math.round(100*message.index/message.total);status.textContent='Recherche de compositions · '+message.index+'/'+message.total;$('eliteStatus').textContent=status.textContent;}
+    if(message.type==='quality'&&job.type==='render'){const q=message.quality;const val=x=>Number.isFinite(x)?x.toFixed(1):'—';$('eliteLufs').textContent=val(q.lufsEstimate)+' LUFS (est.)';$('elitePeak').textContent=val(q.interSampleEstimateDbfs)+' dBFS (est.)';$('eliteMono').textContent=val(q.monoLossDb)+' dB';$('eliteReport').hidden=false;}
     if (message.type === 'progress') {
       progress.value = message.value;
       status.textContent = (message.phase || 'Génération') + ' · ' + message.value + ' %';
     }
     if (message.type === 'approvalPreview' && job.type === 'preview') {
-      approval = { opts: job.opts, format: job.format, listened: false };
+      const automatic=job.auto,autoRender=job.autoRender;
+      if(automatic){job.opts={...job.opts,seed:message.seed};seed.value=String(message.seed);setEliteStage(2);$('eliteStatus').textContent='Composition sélectionnée · seed '+message.seed;}
+      approval = { opts: job.opts, format: job.format, listened: false, auto:automatic };
       offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
       preview.hidden = false;
@@ -284,6 +293,7 @@ function connect() {
       status.textContent = message.dryBlob?localText('Compare A et B. En B, écoute l’extrait ou valide sans attendre.')
         :'Extrait prêt. Écoute-le ou valide sans attendre.';
       refresh();
+      if(automatic&&autoRender)beginRender(false);
     }
     if (message.type === 'done' && job.type === 'render') {
       result.src = URL.createObjectURL(message.blob);
@@ -293,11 +303,13 @@ function connect() {
       $('downloadRow').hidden = false;
       job = null;
       status.textContent = 'Ton morceau est prêt : ' + fileSize(message.blob.size) + '.';
+      if(eliteStage===3){setEliteStage(4);$('eliteStatus').textContent='Master terminé. Téléchargement disponible.';}
       refresh();
     }
     if (message.type === 'error') {
       const mp3 = job.format === 'mp3';
       job = null;
+      setEliteStage(0);$('eliteReport').hidden=true;
       status.textContent = 'Rendu impossible : ' + message.message + (mp3 ? ' Vérifie la connexion ou choisis WAV.' : '');
       refresh();
     }
@@ -342,7 +354,12 @@ $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
 };
-$('preview').onclick = () => {
+const eliteProfiles={balanced:{target:.5,sustain:.5,mix:55,grain:'off',morph:'on',space:'off',clarity:'on'},club:{target:.85,sustain:0,mix:60,grain:'off',morph:'off',space:'off',clarity:'on'},cinematic:{target:.15,sustain:1,mix:55,grain:'on',morph:'on',space:'Studio',clarity:'on'}};
+function applyElitePreset(){const p=eliteProfiles[$('eliteProfile').value]||eliteProfiles.balanced,mode=$('eliteCompute').value,budget=mode==='light'?12:mode==='deep'?48:24;for(const [id,value] of Object.entries({eliteBudget:budget,eliteTarget:p.target,eliteSustain:p.sustain,eliteMix:p.mix,grainEnabled:p.grain,morphEnabled:p.morph,convRoom:p.space,clarityEnabled:p.clarity,fidelityFactor:mode==='deep'?2:1}))$(id).value=String(value);return mode==='deep'?8:4;}
+$('eliteReset').onclick=()=>{if(job||!loaded)return;$('eliteBudget').value='0';$('eliteAutoRender').checked=false;changed();$('eliteStatus').textContent='Elite désactivé. Les autres réglages restent inchangés.';};
+$('eliteStart').onclick=()=>{if(job||!loaded||assetBusy||patchBusy)return;const candidates=applyElitePreset();changed();startPreview({auto:true,candidates,autoRender:$('eliteAutoRender').checked});};
+$('preview').onclick = () => startPreview();
+function startPreview({auto=false,candidates=4,autoRender=false}={}){
   if (!loaded || job || patchBusy || assetBusy || !bpm.reportValidity() || !seed.reportValidity()) return;
   if(grainControls.some(control=>!control.reportValidity()))return;
   if(($('convRoom').value==='Imported'&&!importedAssets.convAsset)||($('sampleEnabled').value==='on'&&!importedAssets.sampleAsset)){status.textContent='Importe le WAV correspondant avant la préécoute.';return;}
@@ -356,11 +373,12 @@ $('preview').onclick = () => {
     form:'Club', interpretation:'Signature', ...direction, style:style.value, bpm:+bpm.value, seconds:+length.value, seed:+seed.value,
     soundBank:bank.value, instrumentBank:instruments.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value},elite:{enabled:+$('eliteBudget').value>0,budget:+$('eliteBudget').value,target:+$('eliteTarget').value,sustain:+$('eliteSustain').value,mix:+$('eliteMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
-  job = {type:'preview', opts, format:format.value};
+  if(auto){opts.candidates=candidates;setEliteStage(1);$('eliteStatus').textContent='Recherche automatique des instruments et compositions…';}
+  job = {type:'preview', opts, format:format.value,auto,autoRender};
   progress.value = 0;
   refresh();
-  engine.postMessage({type:'approvalPreview', opts});
-};
+  engine.postMessage({type:'approvalPreview', opts,optimize:auto});
+}
 preview.onended = () => {
   if (!approval || job || variant!=='B') return;
   approval.listened = true;
@@ -370,6 +388,7 @@ preview.onended = () => {
 function beginRender(requireEnded) {
   if (!loaded || job || patchBusy || assetBusy || variant!=='B' || !approval || (requireEnded && !approval.listened)) return;
   preview.pause();dryPreview.pause();
+  if(approval.auto)setEliteStage(3);
   job = {type:'render', opts:approval.opts, format:approval.format};
   approval = null;
   progress.value = 0;
