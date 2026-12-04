@@ -7,7 +7,43 @@ const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $
 const grainControls=['grainEnabled','grainRegister','grainDensity','grainMs','grainSpread','grainMix','morphEnabled','morphRichness','morphMaterial','morphMotion','morphMix','spectralMode','spectralBrightness','spectralHold','spectralMix','convRoom','convSize','convDamping','convWidth','convDelay','convMix','convAsset','sampleAsset','sampleEnabled','samplePitch','sampleMix','waveModel','waveMaterial','waveMotion','waveDecay','waveMix','clarityEnabled','claritySeparation','clarityDepth','clarityTransients','fidelityFactor','eliteBudget','eliteTarget','eliteSustain','eliteMix'].map($);
 const agentBudget=$('agentBudget'), adaptiveMix=$('adaptiveMix');
 let agentCandidates=[];
-const settings = [style, length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, $('newSeed'), ...grainControls];
+const DNA_KEY='niko-sonic-dna-v1',dnaMode=$('dnaMode'),dnaLibrary=$('dnaLibrary');
+let dnaBank=[],approvedDNA=null;
+const validDNA=g=>Array.isArray(g)&&g.length===8&&g.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1);
+try{
+ const raw=JSON.parse(localStorage.getItem(DNA_KEY)||'[]');
+ if(Array.isArray(raw))dnaBank=raw.slice(0,32).filter(x=>x&&typeof x.name==='string'&&validDNA(x.genome)).map(x=>({name:x.name.slice(0,80),genome:x.genome.slice()}));
+}catch{}
+function redrawDNA(){
+ const previous=dnaLibrary.value;
+ dnaLibrary.replaceChildren(new Option('Aucun instrument sauvegardé',''),...dnaBank.map((x,i)=>new Option(x.name,String(i))));
+ if(previous!==''&&Number(previous)<dnaBank.length)dnaLibrary.value=previous;
+ $('dnaExport').disabled=!dnaBank.length;
+ $('dnaForget').disabled=!!job||dnaLibrary.value==='';
+}
+function persistDNA(next){
+ try{localStorage.setItem(DNA_KEY,JSON.stringify(next));dnaBank=next;redrawDNA();return true;}
+ catch{$('dnaNotice').textContent='Stockage local indisponible : banque inchangée.';return false;}
+}
+dnaMode.onchange=()=>{changed();refresh();};
+dnaLibrary.onchange=()=>{changed();refresh();};
+$('dnaSave').onclick=()=>{
+ if(!approvedDNA||job)return;
+ const name=approvedDNA.name;
+ if(dnaBank.some(x=>x.genome.every((v,i)=>v===approvedDNA.genome[i]))){$('dnaNotice').textContent='Ce génome est déjà mémorisé.';return;}
+ if(dnaBank.length>=32){$('dnaNotice').textContent='Banque pleine (32). Retire un timbre avant de continuer.';return;}
+ if(persistDNA([...dnaBank,{name,genome:approvedDNA.genome.slice()}])){$('dnaNotice').textContent='Timbre mémorisé : '+name;$('dnaSave').disabled=true;}
+};
+$('dnaForget').onclick=()=>{
+ if(job||dnaLibrary.value==='')return;
+ if(persistDNA(dnaBank.filter((_,i)=>i!==Number(dnaLibrary.value)))){dnaLibrary.value='';changed();refresh();}
+};
+$('dnaExport').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,instruments:dnaBank},null,2)],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download='niko-sonic-dna.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+
+const settings = [style, length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, dnaMode, dnaLibrary, $('newSeed'), ...grainControls];
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
@@ -216,6 +252,7 @@ function clearPlayer(player) {
 }
 
 function clearAudio() {
+  approvedDNA=null;$('dnaReport').hidden=true;$('dnaSave').disabled=true;
   for(const id of ['adaptiveMixReport','finalQualityReport']){$(id).hidden=true;$(id).textContent='';}
   agentCandidates=[];$('agentReport').hidden=true;$('agentReport').textContent='';$('agentDownload').hidden=true;
   approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
@@ -244,6 +281,8 @@ function refresh() {
   $('cancel').hidden = !job;
   progress.hidden = !job;
   settings.forEach(control => { control.disabled = !!job || !loaded || assetBusy; });
+  $('dnaSave').disabled=!!job||!approvedDNA;
+  $('dnaForget').disabled=!!job||dnaLibrary.value==='';
   refreshPatch();
 }
 
@@ -304,6 +343,12 @@ function connect() {
         $('adaptiveMixReport').textContent='Mix '+(report.selectedStrength===0?'original conservé':'corrigé à '+Math.round(report.selectedStrength*100)+' %')+' · Signal court : '+before.technicalScore.toFixed(1)+' → '+after.technicalScore.toFixed(1)+' / 100.';
         $('adaptiveMixReport').hidden=false;
       }
+      if(job.opts.elite.enabled){
+        if(!message.dna||!validDNA(message.dna.genome)){job=null;status.textContent='Génome absent ou invalide.';refresh();return;}
+        job.opts={...job.opts,elite:{...job.opts.elite,genome:message.dna.genome.slice()}};
+        $('dnaReport').textContent='SONIC DNA · 8 paramètres · brillance '+Math.round(message.dna.metrics.brightness*100)+' % · persistance '+Math.round(message.dna.metrics.persistence*100)+' %.';
+        $('dnaReport').hidden=false;
+      }
       approval = { opts: job.opts, format: job.format, listened: false };
       offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
@@ -331,6 +376,9 @@ function connect() {
       const slug = job.opts.style.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       fileName = 'niko-' + slug + '-' + job.opts.seed + '.' + message.format;
       result.hidden = false;
+      if(job.opts.elite.enabled&&validDNA(job.opts.elite.genome)){
+        approvedDNA={name:job.opts.style+' · '+job.opts.seed+' · DNA',genome:job.opts.elite.genome.slice()};
+      }
       $('downloadRow').hidden = false;
       job = null;
       status.textContent = 'Ton morceau est prêt : ' + fileSize(message.blob.size) + '.';
@@ -400,6 +448,13 @@ $('preview').onclick = () => {
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
   opts.candidates=Number(agentBudget.value)||0;
   opts.adaptiveMix=adaptiveMix.value==='on';
+  if(dnaMode.value==='recall'||dnaMode.value==='evolve'){
+    const parent=dnaLibrary.value===''?null:dnaBank[Number(dnaLibrary.value)];
+    if(!parent){status.textContent='Choisis un instrument mémorisé.';return;}
+    opts.elite={...opts.elite,enabled:true,budget:opts.elite.budget||12};
+    if(dnaMode.value==='recall')opts.elite.genome=parent.genome.slice();
+    else opts.elite.parents=[parent,...dnaBank.filter(x=>x!==parent).slice(-7)].map(x=>x.genome.slice());
+  }
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
   refresh();
@@ -441,6 +496,7 @@ preview.onplay=()=>{result.pause();dryPreview.pause();};
 dryPreview.onplay=()=>{result.pause();preview.pause();};
 result.onplay=()=>{preview.pause();dryPreview.pause();};
 
+redrawDNA();
 connect();
 checkGroove();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

@@ -88,3 +88,16 @@ avec les réglages approuvés jusqu'au rendu final. Le rapport du master affiche
 les mesures calculées sur le morceau complet (LUFS et crête interpolée non certifiés).
 Le proxy court ne garantit ni l'amélioration de chaque section du morceau
 ni la préférence artistique. L'option reste désactivée par défaut pour mobile.
+
+## SONIC DNA / SONIC MEMORY
+
+Le moteur Elite produit un génome de huit paramètres de synthèse additive
+(harmoniques, résonance, enveloppe et phase), mesuré sur trois registres.
+Après validation et export d'un morceau, le timbre peut être mémorisé dans
+une banque locale de 32 génomes. Rejouer conserve le génome exact ; Évoluer
+utilise le timbre sélectionné et jusqu'à sept autres parents dans une
+recherche déterministe par mutation et croisement. La préécoute fixe le
+génome pour les analyses et l'export. Le mélange Elite reste réglable.
+La banque est exportable en JSON (sauvegarde externe, pas encore d'import).
+Il s'agit d'une mémoire explicite de préférences, pas d'un entraînement
+neuronal ni d'un apprentissage automatique depuis les fichiers audio.

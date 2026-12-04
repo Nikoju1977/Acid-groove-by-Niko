@@ -455,3 +455,13 @@ test('SINGULARITY X rejects unsafe or insignificant adaptive corrections',()=>{
  assert.equal(result.unchanged.correction,null);
  assert.equal(result.invalid.selectedStrength,0);
 });
+
+test('SONIC DNA inherits valid genomes deterministically and recalls a fixed voice',()=>{
+ const r=evaluate(`(()=>{
+  const lib=globalThis.NikoElite,parent=Array(8).fill(.5);
+  const a=lib.search(77,12,.5,.5,[parent]),b=lib.search(77,12,.5,.5,[parent]);
+  const fixed=resolveSonicDNA({elite:{genome:parent}},42),fixed2=resolveSonicDNA({elite:{genome:parent}},99);
+  return {a:a.best.g,b:b.best.g,valid:a.best.m.valid,recall:fixed.g,recall2:fixed2.g,invalid:lib.validGenome([NaN]),parent};
+ })()`);
+ assert.deepEqual(r.a,r.b);assert(r.valid);assert.deepEqual(r.recall,r.recall2);assert.deepEqual(r.recall,r.parent);assert(!r.invalid);
+});

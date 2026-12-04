@@ -76,6 +76,13 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>SINGULARITY X · Mix adaptatif<select id="adaptiveMix"><option value="off">Original · sans analyse supplémentaire</option><option value="on">Auto · 7 bus, 3 mix comparés</option></select></label>
 <p class="hint">Analyse d'une version courte de 24 s. Le mix original reste prioritaire si la correction n'améliore pas les indicateurs techniques.</p>
 <p id="adaptiveMixReport" class="hint" role="status" hidden></p>
+<fieldset><legend>SONIC DNA · Mémoire des instruments</legend>
+<label>Héritage sonore<select id="dnaMode"><option value="fresh">Nouvelle génétique (Elite selon réglages)</option><option value="recall">Rejouer le génome mémorisé</option><option value="evolve">Faire évoluer les génomes mémorisés</option></select></label>
+<label>Instrument mémorisé<select id="dnaLibrary"><option value="">Aucun instrument sauvegardé</option></select></label>
+<p id="dnaReport" class="hint" role="status" hidden></p>
+<div class="row"><button id="dnaSave" type="button" disabled>Mémoriser le timbre approuvé</button><button id="dnaExport" type="button" disabled>Exporter la banque DNA</button><button id="dnaForget" type="button" disabled>Retirer le timbre sélectionné</button></div>
+<p id="dnaNotice" class="hint" role="status">La banque est conservée uniquement dans ce navigateur. Écoute puis valide un morceau pour mémoriser son timbre.</p>
+</fieldset>
 <p id="finalQualityReport" class="hint" role="status" hidden></p>
 <button id="agentDownload" type="button" hidden>Exporter le rapport agentique JSON</button>
 <p class="hint" id="recordedInstruments" role="status" hidden></p>
