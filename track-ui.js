@@ -44,7 +44,7 @@ $('dnaExport').onclick=()=>{
 };
 
 const layerControls=['bassLayer','stabLayer','sampleBassMix','sampleStabMix','modPreset','modMorph','modFM','modMotion','modRes','modTone','modDrive','modMix','kxPreset','kxTune','rxPreset','kxPitch','kxTail','kxDrive','kxClick','kxSweep','rxDecay','rxTone','rxMix','rxDuck','ixPreset','ixTarget','ixPitch','ixMaterial','ixDamp','ixStrike','ixDrive','ixMix','fgPreset','fgSource','fgSize','fgDensity','fgScatter','fgColor','fgMotion','fgWidth','fgMix','a4Preset','a4Motion','a4Depth','a4Width','a4Reflect','a4Mix','masterX'].map($);
-const settings = [style, length, bpm, seed, bank, instruments, format,...layerControls, agentBudget, adaptiveMix, dnaMode, dnaLibrary, $('newSeed'), ...grainControls];
+const settings = [style, length, bpm, seed, bank, instruments, format,...layerControls, agentBudget, adaptiveMix, dnaMode, dnaLibrary, $('newSeed'), ...grainControls, ...['eliteProfile','eliteCompute','eliteAutoRender','eliteStart','eliteReset'].map($)];
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
@@ -189,6 +189,9 @@ function showRecordedInstruments(){
 }
 
 let engine, job = null, loaded = false, approval = null, fileName = '';
+let eliteStage=0;
+function setEliteStage(stage){eliteStage=stage;for(let i=1;i<=3;i++){const el=$('eliteStep'+i);el.dataset.done=String(stage>i);if(stage===i)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');}}
+
 const patchStore=globalThis.NikoAudioPatch;
 // Keep the French source; the live locale observer can then retranslate
 // the same playing preview on any subsequent language switch.
@@ -214,6 +217,7 @@ let offeredGroove, groovePatch, offeredPreview, patchBusy=false;
 function refreshPatch(){
   // Do not approve a stale dry preview while a local patch is being read.
   $('preview').disabled=!loaded||!!job||patchBusy||assetBusy;
+  $('eliteStart').disabled=$('preview').disabled;$('eliteReset').disabled=$('preview').disabled;
   const blocked=!loaded||!!job||patchBusy||assetBusy||variant!=='B';
   $('approve').disabled=blocked||!approval?.listened;
   const manual=$('approveWithoutEnd');
@@ -279,6 +283,7 @@ function clearPlayer(player) {
 }
 
 function clearAudio() {
+  setEliteStage(0);
   approvedDNA=null;$('dnaReport').hidden=true;$('dnaSave').disabled=true;
   for(const id of ['adaptiveMixReport','finalQualityReport','masterXReport']){$(id).hidden=true;$(id).textContent='';}
   agentCandidates=[];$('agentReport').hidden=true;$('agentReport').textContent='';$('agentDownload').hidden=true;
@@ -386,7 +391,9 @@ function connect() {
         $('dnaReport').textContent='SONIC DNA · 8 paramètres · brillance '+Math.round(message.dna.metrics.brightness*100)+' % · persistance '+Math.round(message.dna.metrics.persistence*100)+' %.';
         $('dnaReport').hidden=false;
       }
-      approval = { opts: job.opts, format: job.format, listened: false };
+      const automatic=job.auto,autoRender=job.autoRender;
+      if(automatic){setEliteStage(2);$('eliteStatus').textContent='Composition sélectionnée · seed '+job.opts.seed;}
+      approval = { opts: job.opts, format: job.format, listened: false, auto:automatic };
       offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
       preview.hidden = false;
@@ -400,6 +407,7 @@ function connect() {
       status.textContent = message.dryBlob?localText('Compare A et B. En B, écoute l’extrait ou valide sans attendre.')
         :'Extrait prêt. Écoute-le ou valide sans attendre.';
       refresh();
+      if(automatic&&autoRender)beginRender(false);
     }
     if(message.type==='quality'&&job.type==='render')job.quality=message.quality;
     if (message.type === 'done' && job.type === 'render') {
@@ -419,12 +427,14 @@ function connect() {
       $('downloadRow').hidden = false;
       job = null;
       status.textContent = 'Ton morceau est prêt : ' + fileSize(message.blob.size) + '.';
+      if(eliteStage===3){setEliteStage(4);$('eliteStatus').textContent='Master terminé. Téléchargement disponible.';}
       refresh();
     }
     if (message.type === 'error') {
       const mp3 = job.format === 'mp3';
       $('agentDownload').hidden=true;$('agentReport').hidden=true;agentCandidates=[];
       job = null;
+      setEliteStage(0);$('eliteStatus').textContent='Production interrompue.';
       status.textContent = 'Rendu impossible : ' + message.message + (mp3 ? ' Vérifie la connexion ou choisis WAV.' : '');
       refresh();
     }
@@ -469,7 +479,15 @@ $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
 };
-$('preview').onclick = () => {
+const eliteProfiles={balanced:{target:.5,sustain:.5,mix:55,grain:'off',morph:'on',space:'off'},club:{target:.85,sustain:0,mix:60,grain:'off',morph:'off',space:'off'},cinematic:{target:.15,sustain:1,mix:55,grain:'on',morph:'on',space:'Studio'}};
+function applyElitePreset(){const p=eliteProfiles[$('eliteProfile').value]||eliteProfiles.balanced,mode=$('eliteCompute').value,budget=mode==='light'?12:mode==='deep'?48:24;
+ const values={eliteBudget:budget,eliteTarget:p.target,eliteSustain:p.sustain,eliteMix:p.mix,grainEnabled:p.grain,morphEnabled:p.morph,convRoom:p.space,clarityEnabled:'on',fidelityFactor:mode==='deep'?2:1,agentBudget:mode==='deep'?8:4,adaptiveMix:mode==='light'?'off':'on',masterX:mode==='deep'?'on':'off'};
+ for(const [id,value] of Object.entries(values))$(id).value=String(value);
+}
+$('eliteReset').onclick=()=>{if(job||!loaded)return;$('eliteBudget').value='0';$('eliteAutoRender').checked=false;agentBudget.value='0';adaptiveMix.value='off';$('masterX').value='off';dnaMode.value='fresh';changed();$('eliteStatus').textContent='Elite désactivé. Les autres réglages restent inchangés.';};
+$('eliteStart').onclick=()=>{if(job||!loaded||assetBusy||patchBusy)return;applyElitePreset();changed();startPreview({auto:true,autoRender:$('eliteAutoRender').checked});};
+$('preview').onclick = () => startPreview();
+function startPreview({auto=false,autoRender=false}={}){
   if (!loaded || job || patchBusy || assetBusy || !bpm.reportValidity() || !seed.reportValidity()) return;
   if(grainControls.some(control=>!control.reportValidity()))return;
   if(($('convRoom').value==='Imported'&&!importedAssets.convAsset)||($('sampleEnabled').value==='on'&&!importedAssets.sampleAsset)){status.textContent='Importe le WAV correspondant avant la préécoute.';return;}
@@ -502,11 +520,12 @@ $('preview').onclick = () => {
     if(dnaMode.value==='recall')opts.elite.genome=parent.genome.slice();
     else opts.elite.parents=[parent,...dnaBank.filter(x=>x!==parent).slice(-7)].map(x=>x.genome.slice());
   }
-  job = {type:'preview', opts, format:format.value};
+  if(auto){setEliteStage(1);$('eliteStatus').textContent='Recherche automatique des instruments et compositions…';}
+  job = {type:'preview', opts, format:format.value,auto,autoRender};
   progress.value = 0;
   refresh();
   engine.postMessage({type:'approvalPreview', opts, optimize:opts.candidates>0});
-};
+}
 preview.onended = () => {
   if (!approval || job || variant!=='B') return;
   approval.listened = true;
@@ -516,6 +535,7 @@ preview.onended = () => {
 function beginRender(requireEnded) {
   if (!loaded || job || patchBusy || assetBusy || variant!=='B' || !approval || (requireEnded && !approval.listened)) return;
   preview.pause();dryPreview.pause();
+  if(approval.auto)setEliteStage(3);
   job = {type:'render', opts:approval.opts, format:approval.format};
   approval = null;
   progress.value = 0;

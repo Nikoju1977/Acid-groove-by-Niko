@@ -431,4 +431,19 @@ Percussive|Percussive|Percusiva|Perkussiv
 Persistante|Sustained|Sostenida|Anhaltend
 Mélange Elite (%)|Elite mix (%)|Mezcla Elite (%)|Elite-Mix (%)
 Recherche locale reproductible sur des signaux courts. La sélection technique ne remplace pas l’écoute.|Reproducible local search on short signals. Technical selection does not replace listening.|Búsqueda local reproducible con señales cortas. La selección técnica no sustituye la escucha.|Reproduzierbare lokale Suche mit kurzen Signalen. Technische Auswahl ersetzt kein Hören.
+Création automatique|Automatic creation|Creación automática|Automatische Erstellung
+Profil automatique|Automatic profile|Perfil automático|Automatikprofil
+Studio équilibré|Balanced studio|Estudio equilibrado|Ausgewogenes Studio
+Club impact|Club impact|Impacto club|Club-Impact
+Cinématique|Cinematic|Cinemático|Filmisch
+Calcul|Processing|Cálculo|Berechnung
+Léger · 12 timbres|Light · 12 timbres|Ligero · 12 timbres|Leicht · 12 Klangfarben
+Studio · 24 timbres|Studio · 24 timbres|Estudio · 24 timbres|Studio · 24 Klangfarben
+Approfondi · 48 timbres|Deep · 48 timbres|Profundo · 48 timbres|Vertieft · 48 Klangfarben
+Enchaîner automatiquement vers le master sans validation d’écoute|Automatically master without listening approval|Masterizar automáticamente sin aprobar la escucha|Automatisch mastern ohne Hörfreigabe
+Lancer Elite automatique|Start automatic Elite|Iniciar Elite automático|Elite-Automatik starten
+Désactiver Elite|Disable Elite|Desactivar Elite|Elite deaktivieren
+Niveau intégré|Integrated loudness|Sonoridad integrada|Integrierte Lautheit
+Crête inter-échantillons|Inter-sample peak|Pico entre muestras|Intersample-Spitze
+Perte mono|Mono loss|Pérdida mono|Mono-Verlust
 `;
