@@ -137,3 +137,7 @@ Seize instruments de percussion originaux par synthèse modale : plaques, enclum
 ### NEURO-GRANULAR FUSION X
 
 Huit transformations granulaires du signal PCM effectivement joué : leads (incluant Modular X et Elite), nappes et accords, percussions sans kick, acid, ou source hybride. Mémoire circulaire mono de 2 s, 16 grains simultanés maximum, fenêtres de Hann, lecture inverse et transposition selon le preset, modulation du tempo et de l'énergie, filtre passe-haut et passe-bas, spatialisation stéréo. Les grains sont ajoutés au bus FX avant Clarity, sans écraser le signal source. Off par défaut, mix 0 équivalent au bypass. Aucun modèle neuronal : 'Neuro' est le nom de la technologie DSP. Le filtre d'entrée réduit les aigus lors de la transposition, sans garantie d'absence totale d'aliasing.
+
+### ACOUSTIC 4D
+
+Six scènes stéréo dynamiques pour les leads et nappes : Orbit, Warehouse, Intimate, Cinematic, Hypnotic, Dub Space. Mouvement lié au tempo, filtrage de distance sur la composante latérale, réflexions précoces à retard interpolé, et contrôle de l'énergie latérale. Le module conserve exactement la moyenne L/R avant le traitement des bus suivants ; il ne touche pas aux bus kick et basse. Cinq commandes utilisateur. Off par défaut, mix 0 équivalent au bypass. Il ne s'agit pas d'un moteur binaural/HRTF, d'un rendu Atmos ni d'une simulation de distance physique calibrée. La compatibilité mono du master complet reste à mesurer.
