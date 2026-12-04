@@ -75,3 +75,16 @@ une mesure de qualité artistique ni une validation du master complet.
    Le téléchargement du modèle et les ressources matérielles restent nécessaires.
 
 Tests : `python -m unittest discover -s tests -p test_agent_director.py`.
+
+## SINGULARITY X — Adaptive Mix Intelligence
+
+Option facultative, sans dépendance externe : mesure des sept bus, proposition
+de corrections de niveau et de grave, puis comparaison du mix original et de
+deux intensités de correction sur une version courte de 24 secondes.
+Le moteur conserve l'original si l'amélioration du score technique est
+inférieure à 0,5 point ou si la correction dégrade excessivement les indicateurs
+de mono, de dynamique ou de silence. La correction retenue est transportée
+avec les réglages approuvés jusqu'au rendu final. Le rapport du master affiche
+les mesures calculées sur le morceau complet (LUFS et crête interpolée non certifiés).
+Le proxy court ne garantit ni l'amélioration de chaque section du morceau
+ni la préférence artistique. L'option reste désactivée par défaut pour mobile.

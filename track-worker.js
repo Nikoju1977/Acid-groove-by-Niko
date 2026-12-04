@@ -1125,6 +1125,37 @@ function screenCandidate(opts,sr=12000){
  const structure=themeQuality(e.theme),technical=Math.max(0,100-penalty),valid=!invalid&&!clips&&peak>.01&&count===e.total;
  return {seed:e.q.seed,score:valid?.72*technical+.28*structure.score:-1,technicalScore:technical,structureScore:structure.score,valid,peakDbfs:db(peak),rmsDbfs:db(rms),crestDb:crest,monoLossDb:monoLoss,bassRatio,quiet,contrast,seconds:count/sr};
 }
+// Closed-loop mix search. The 24 s full-form proxy is intentionally bounded
+// and is not a measurement of every section of the exported long track.
+function adaptiveMixSearch(opts,emit=()=>{},tools={analyze:analyzeMix,screen:screenCandidate}){
+ const probeOpts={...opts,seconds:24,exactDuration:true,stem:null,mixCorrection:null};
+ emit({type:'progress',value:0,phase:'SINGULARITY X · analyse des sept bus'});
+ const analysis=tools.analyze(probeOpts,()=>{},8000);
+ const baseline=tools.screen(probeOpts,12000);
+ const trials=[{strength:0,correction:null,signal:baseline}];
+ for(const strength of [.5,1]){
+  const correction=Object.fromEntries(MIX_CHANNELS.map(name=>{
+   const row=analysis.correction[name];
+   return [name,{gainDb:clamp(row.gainDb*strength,-4,3),lowDb:clamp(row.lowDb*strength,-3,0)}];
+  }));
+  emit({type:'progress',value:strength===.5?33:66,phase:'SINGULARITY X · comparaison des mix'});
+  trials.push({strength,correction,signal:tools.screen({...probeOpts,mixCorrection:correction},12000)});
+ }
+ // Prefer the unchanged mix unless improvement clears a conservative margin.
+ // These are proxy measurements, not LUFS certification or perceptual listening.
+ const safe=t=>t.signal.valid&&Number.isFinite(t.signal.technicalScore)&&
+  (!baseline.valid||(t.signal.monoLossDb>=baseline.monoLossDb-.35&&
+    t.signal.crestDb>=baseline.crestDb-1&&t.signal.crestDb<=baseline.crestDb+3&&
+    t.signal.quiet<=baseline.quiet+.03));
+ const eligible=trials.filter(safe).sort((a,b)=>b.signal.technicalScore-a.signal.technicalScore||a.strength-b.strength);
+ const candidate=eligible[0];
+ const best=candidate&&(!baseline.valid||candidate.signal.technicalScore>=baseline.technicalScore+.5)?candidate:trials[0];
+ if(!best.signal.valid)throw Error('SINGULARITY X : aucun mix techniquement valide.');
+ const summary=s=>Object.fromEntries(['valid','technicalScore','crestDb','monoLossDb','bassRatio','quiet','peakDbfs','rmsDbfs'].map(k=>[k,s[k]]));
+ return {version:1,proxySeconds:24,selectedStrength:best.strength,correction:best.correction,
+  conflictEstimate:analysis.conflict,busAnalysis:analysis.rows,
+  trials:trials.map(t=>({strength:t.strength,...summary(t.signal)}))};
+}
 function selectCandidate(opts,emit=()=>{}){
  const n=[4,8,12].includes(Number(opts.candidates))?Number(opts.candidates):4,base=(Number(opts.seed)>>>0)||1,random=rng(base^0xa3f8d219),seen=new Set(),results=[];
  for(let i=0;i<n;i++){let seed=i===0?base:(Math.floor(random()*4294967296)>>>0)||1;while(seen.has(seed))seed=(seed+1)>>>0||1;seen.add(seed);
@@ -1163,4 +1194,4 @@ function approvalPreview(opts,sr=22050,emit=()=>{}){
  return {blob,dryBlob,seconds:frames/sr,section:targeted?.name??section.name,offset:first/sr};
 }
 
-self.onmessage=e=>{try{let m=e.data;if(m.type==='approvalPreview'){let opts=m.opts,score=null;if(m.optimize){const {best}=selectCandidate(opts,x=>{if(x.type!=='selection')self.postMessage(x)});score=best.score;opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};}const p=approvalPreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'approvalPreview',...p,seed:opts.seed,score});return;}if(m.type==='styles'){self.postMessage({type:'styles',styles:Object.entries(STYLES).map(([name,p])=>({name,bpm:p[0],recorded:Object.values(recordedKit(name)||{}).map(slot=>slot[0])}))});return}if(m.type==='plan'){self.postMessage({type:'plan',plan:plan(m.opts)});return}if(m.type==='render'){let opts=m.opts;if(m.format==='mixanalyse'){const report=analyzeMix(opts,x=>self.postMessage(x));self.postMessage({type:'mixReport',report});return;}if(m.format==='timeline'){const blob=timelinePreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'done',blob,format:'wav'});return;}if(m.format==='interpret'){for(let i=0;i<INTERPRETATIONS.length;i++){const interpretation=INTERPRETATIONS[i],o={...opts,interpretation},blob=candidatePreview(o);self.postMessage({type:'interpretPreview',interpretation,seed:opts.seed,blob});}self.postMessage({type:'auditionDone',count:INTERPRETATIONS.length});return;}if(m.format==='audition'){const {results}=selectCandidate(opts,x=>self.postMessage(x));const shortlist=results.filter(c=>c.valid).slice(0,3);for(let i=0;i<shortlist.length;i++){const c=shortlist[i],blob=candidatePreview({...opts,seed:c.seed});self.postMessage({type:'auditionPreview',rank:i+1,candidate:c,blob});}self.postMessage({type:'auditionDone',count:shortlist.length});return;}if(m.optimize){let {best}=selectCandidate(opts,x=>self.postMessage(x));opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};self.postMessage({type:'plan',plan:plan(opts)})}let blob=m.format==='mid'?midiFile(opts):render(opts,m.format,x=>self.postMessage(x));self.postMessage({type:'done',blob:m.publicExport&&['wav','wav24','mp3'].includes(m.format)?exportCredit(blob,m.format):blob,format:m.format==='wav24'?'wav':m.format})}}catch(err){self.postMessage({type:'error',message:String(err.message||err)})}};
+self.onmessage=e=>{try{let m=e.data;if(m.type==='approvalPreview'){let opts=m.opts,score=null;if(m.optimize){const {best}=selectCandidate(opts,x=>{if(x.type!=='selection')self.postMessage(x)});score=best.score;opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};}let mixReport=null;if(opts.adaptiveMix===true){mixReport=adaptiveMixSearch(opts,x=>self.postMessage(x));opts={...opts,mixCorrection:mixReport.correction};}const p=approvalPreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'approvalPreview',...p,seed:opts.seed,score,mixReport});return;}if(m.type==='styles'){self.postMessage({type:'styles',styles:Object.entries(STYLES).map(([name,p])=>({name,bpm:p[0],recorded:Object.values(recordedKit(name)||{}).map(slot=>slot[0])}))});return}if(m.type==='plan'){self.postMessage({type:'plan',plan:plan(m.opts)});return}if(m.type==='render'){let opts=m.opts;if(m.format==='mixanalyse'){const report=analyzeMix(opts,x=>self.postMessage(x));self.postMessage({type:'mixReport',report});return;}if(m.format==='timeline'){const blob=timelinePreview(opts,22050,x=>self.postMessage(x));self.postMessage({type:'done',blob,format:'wav'});return;}if(m.format==='interpret'){for(let i=0;i<INTERPRETATIONS.length;i++){const interpretation=INTERPRETATIONS[i],o={...opts,interpretation},blob=candidatePreview(o);self.postMessage({type:'interpretPreview',interpretation,seed:opts.seed,blob});}self.postMessage({type:'auditionDone',count:INTERPRETATIONS.length});return;}if(m.format==='audition'){const {results}=selectCandidate(opts,x=>self.postMessage(x));const shortlist=results.filter(c=>c.valid).slice(0,3);for(let i=0;i<shortlist.length;i++){const c=shortlist[i],blob=candidatePreview({...opts,seed:c.seed});self.postMessage({type:'auditionPreview',rank:i+1,candidate:c,blob});}self.postMessage({type:'auditionDone',count:shortlist.length});return;}if(m.optimize){let {best}=selectCandidate(opts,x=>self.postMessage(x));opts={...opts,seed:best.seed,masterpiece:true,mixCorrection:best.seed===opts.seed?opts.mixCorrection:null};self.postMessage({type:'plan',plan:plan(opts)})}let blob=m.format==='mid'?midiFile(opts):render(opts,m.format,x=>self.postMessage(x));self.postMessage({type:'done',blob:m.publicExport&&['wav','wav24','mp3'].includes(m.format)?exportCredit(blob,m.format):blob,format:m.format==='wav24'?'wav':m.format})}}catch(err){self.postMessage({type:'error',message:String(err.message||err)})}};

@@ -5,9 +5,9 @@ const style = $('autoStyle'), length = $('autoLength'), bpm = $('autoBpm');
 const seed = $('autoSeed'), bank = $('soundBank'), instruments = $('instrumentBank'), format = $('exportFormat');
 const preview = $('previewAudio'), dryPreview = $('previewDryAudio'), result = $('resultAudio'), status = $('status'), progress = $('progress');
 const grainControls=['grainEnabled','grainRegister','grainDensity','grainMs','grainSpread','grainMix','morphEnabled','morphRichness','morphMaterial','morphMotion','morphMix','spectralMode','spectralBrightness','spectralHold','spectralMix','convRoom','convSize','convDamping','convWidth','convDelay','convMix','convAsset','sampleAsset','sampleEnabled','samplePitch','sampleMix','waveModel','waveMaterial','waveMotion','waveDecay','waveMix','clarityEnabled','claritySeparation','clarityDepth','clarityTransients','fidelityFactor','eliteBudget','eliteTarget','eliteSustain','eliteMix'].map($);
-const agentBudget=$('agentBudget');
+const agentBudget=$('agentBudget'), adaptiveMix=$('adaptiveMix');
 let agentCandidates=[];
-const settings = [style, length, bpm, seed, bank, instruments, format, agentBudget, $('newSeed'), ...grainControls];
+const settings = [style, length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, $('newSeed'), ...grainControls];
 
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
@@ -216,6 +216,7 @@ function clearPlayer(player) {
 }
 
 function clearAudio() {
+  for(const id of ['adaptiveMixReport','finalQualityReport']){$(id).hidden=true;$(id).textContent='';}
   agentCandidates=[];$('agentReport').hidden=true;$('agentReport').textContent='';$('agentDownload').hidden=true;
   approval = null;offeredPreview=null;$('patchVisitPad').hidden=true;refreshPatch();
   clearPlayer(preview);clearPlayer(dryPreview);
@@ -293,6 +294,16 @@ function connect() {
           const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='acid-groove-agent-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
         };
       }
+      if(job.opts.adaptiveMix){
+        const report=message.mixReport;
+        if(!report||![0,.5,1].includes(report.selectedStrength)){
+          job=null;status.textContent='Rapport de mix invalide.';refresh();return;
+        }
+        job.opts={...job.opts,mixCorrection:report.correction};
+        const before=report.trials.find(t=>t.strength===0), after=report.trials.find(t=>t.strength===report.selectedStrength);
+        $('adaptiveMixReport').textContent='Mix '+(report.selectedStrength===0?'original conservé':'corrigé à '+Math.round(report.selectedStrength*100)+' %')+' · Signal court : '+before.technicalScore.toFixed(1)+' → '+after.technicalScore.toFixed(1)+' / 100.';
+        $('adaptiveMixReport').hidden=false;
+      }
       approval = { opts: job.opts, format: job.format, listened: false };
       offeredPreview={direction:'toPad',name:('AG · '+job.opts.style).slice(0,45),bpm:job.opts.bpm,audio:message.blob};
       preview.src = URL.createObjectURL(message.blob);
@@ -308,7 +319,14 @@ function connect() {
         :'Extrait prêt. Écoute-le ou valide sans attendre.';
       refresh();
     }
+    if(message.type==='quality'&&job.type==='render')job.quality=message.quality;
     if (message.type === 'done' && job.type === 'render') {
+      const q=job.quality;
+      if(q){
+        const loud=Number.isFinite(q.lufsEstimate)?q.lufsEstimate.toFixed(1)+' LUFS estimés':'niveau non mesurable';
+        $('finalQualityReport').textContent='Master complet · '+loud+' · Crête '+q.samplePeakDbfs.toFixed(1)+' dBFS · Dynamique (crest) '+q.crestDb.toFixed(1)+' dB · '+q.clippedFrames+' échantillons écrêtés.';
+        $('finalQualityReport').hidden=false;
+      }
       result.src = URL.createObjectURL(message.blob);
       const slug = job.opts.style.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       fileName = 'niko-' + slug + '-' + job.opts.seed + '.' + message.format;
@@ -361,7 +379,7 @@ style.onchange = () => {
   $('inspirationNote').textContent = freeNote;
   changed();
 };
-for (const control of [length, bpm, seed, bank, instruments, format, agentBudget, ...grainControls]) control.addEventListener('input', changed);
+for (const control of [length, bpm, seed, bank, instruments, format, agentBudget, adaptiveMix, ...grainControls]) control.addEventListener('input', changed);
 $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
@@ -381,6 +399,7 @@ $('preview').onclick = () => {
     soundBank:bank.value, instrumentBank:instruments.value, masterpiece:true, master:'Club', exactDuration:true, granular:{enabled:$('grainEnabled').value==='on',register:$('grainRegister').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value,mix:+$('grainMix').value},morph:{enabled:$('morphEnabled').value==='on',richness:+$('morphRichness').value,material:+$('morphMaterial').value,motion:+$('morphMotion').value,mix:+$('morphMix').value},spectral:{enabled:$('spectralMode').value!=='off',mode:$('spectralMode').value,brightness:+$('spectralBrightness').value,hold:+$('spectralHold').value,mix:+$('spectralMix').value},convolution:{enabled:$('convRoom').value!=='off',room:$('convRoom').value,size:+$('convSize').value,damping:+$('convDamping').value,width:+$('convWidth').value,predelay:+$('convDelay').value,mix:+$('convMix').value,asset:$('convRoom').value==='Imported'?importedAssets.convAsset:null},sampleGrains:{enabled:$('sampleEnabled').value==='on',asset:$('sampleEnabled').value==='on'?importedAssets.sampleAsset:null,pitch:+$('samplePitch').value,mix:+$('sampleMix').value,density:+$('grainDensity').value,ms:+$('grainMs').value,spread:+$('grainSpread').value},waveguide:{enabled:$('waveModel').value!=='off',model:$('waveModel').value,material:+$('waveMaterial').value,motion:+$('waveMotion').value,decay:+$('waveDecay').value,mix:+$('waveMix').value},clarity:{enabled:$('clarityEnabled').value==='on',separation:+$('claritySeparation').value,depth:+$('clarityDepth').value,transients:+$('clarityTransients').value},fidelity:{factor:+$('fidelityFactor').value},elite:{enabled:+$('eliteBudget').value>0,budget:+$('eliteBudget').value,target:+$('eliteTarget').value,sustain:+$('eliteSustain').value,mix:+$('eliteMix').value}};
   if(groovePatch){opts.padLoop={bpm:groovePatch.bpm,bars:groovePatch.bars,pcm:groovePatch.pcm,level:+$('patchLevel').value,placement:$('patchPlacement').value};}
   opts.candidates=Number(agentBudget.value)||0;
+  opts.adaptiveMix=adaptiveMix.value==='on';
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
   refresh();

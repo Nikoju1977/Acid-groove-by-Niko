@@ -439,3 +439,19 @@ test('Elite V2 evaluates the same voice in three registers and targets sustain',
  assert(a.archive.length>=2&&a.archive.length<=36);assert(a.archive.every(x=>x.m.balance>0&&x.m.balance<=1));
  assert.deepEqual(b,elite.search(42,48,.5,1));assert.deepEqual(a.best.m,elite.measure(a.best.g));
 });
+
+test('SINGULARITY X rejects unsafe or insignificant adaptive corrections',()=>{
+ const result=evaluate(`(()=>{
+  const correction=Object.fromEntries(MIX_CHANNELS.map(k=>[k,{gainDb:2,lowDb:-2}]));
+  const signal=(score,mono=-.5,valid=true)=>({valid,technicalScore:score,crestDb:10,monoLossDb:mono,bassRatio:.3,quiet:0,peakDbfs:-4,rmsDbfs:-14});
+  const run=(signals)=>{let i=0;return adaptiveMixSearch({style:'Acidcore'},()=>{},{analyze:()=>({correction,rows:[],conflict:.2}),screen:()=>signals[i++]});};
+  return {safe:run([signal(80),signal(82),signal(95,-3)]),
+          unchanged:run([signal(80),signal(80.1),signal(80.2)]),
+          invalid:run([signal(80),signal(99,-.5,false),signal(79)])};
+ })()`);
+ assert.equal(result.safe.selectedStrength,.5);
+ assert.equal(result.safe.correction.bass.gainDb,1);
+ assert.equal(result.unchanged.selectedStrength,0);
+ assert.equal(result.unchanged.correction,null);
+ assert.equal(result.invalid.selectedStrength,0);
+});

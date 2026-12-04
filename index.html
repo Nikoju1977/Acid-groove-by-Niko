@@ -73,6 +73,10 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Direction agentique · Masterpiece<select id="agentBudget"><option value="0">Direct · seed fixe</option><option value="4">Studio · 4 variantes</option><option value="8">Expert · 8 variantes</option><option value="12">Masterpiece · 12 variantes</option></select></label>
 <p class="hint">Les agents évaluent la structure, les motifs et le signal audio. Le mode Direct est plus rapide sur mobile. Les notes sont des indicateurs techniques, pas un jugement artistique.</p>
 <p id="agentReport" class="hint" role="status" hidden></p>
+<label>SINGULARITY X · Mix adaptatif<select id="adaptiveMix"><option value="off">Original · sans analyse supplémentaire</option><option value="on">Auto · 7 bus, 3 mix comparés</option></select></label>
+<p class="hint">Analyse d'une version courte de 24 s. Le mix original reste prioritaire si la correction n'améliore pas les indicateurs techniques.</p>
+<p id="adaptiveMixReport" class="hint" role="status" hidden></p>
+<p id="finalQualityReport" class="hint" role="status" hidden></p>
 <button id="agentDownload" type="button" hidden>Exporter le rapport agentique JSON</button>
 <p class="hint" id="recordedInstruments" role="status" hidden></p>
 <details>
