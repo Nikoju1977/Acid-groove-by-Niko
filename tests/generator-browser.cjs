@@ -3,6 +3,29 @@
 const { chromium, devices } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
+const http = require('node:http');
+const path = require('node:path');
+const sources = path.resolve(__dirname, '..');
+
+// Worker importScripts need a real HTTP failure: Playwright page routing does
+// not reliably intercept this class of dedicated worker subresource.
+async function startMissingBankFixture(){
+  let failedRequests=0;
+  const server=http.createServer(async(req,res)=>{
+    const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+    const asset=pathname==='/'?'index.html':pathname.slice(1);
+    const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+    const type=mime[path.extname(asset)];
+    if(req.method!=='GET'||!type||!/^[a-zA-Z0-9._-]+$/.test(asset)){res.writeHead(404).end();return;}
+    if(asset==='instrument-txclavi.js'){failedRequests++;res.writeHead(404).end();return;}
+    try {const bytes=await fs.readFile(path.join(sources,asset));res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(bytes);}
+    catch {res.writeHead(404).end();}
+  });
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  return {url:'http://127.0.0.1:'+server.address().port+'/',missingRequests:()=>failedRequests,
+    close:()=>new Promise(resolve=>server.close(resolve))};
+}
+
 const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
 
 (async () => {
@@ -142,7 +165,7 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert.deepEqual(replay,agentWav,'Approved agent seed must exactly reproduce in Direct mode');
     // Real mobile UI regression: all bundled FM banks must be selectable.
     for(const id of ['txclavi','txpiano','latelybass']) {
-      assert.equal(await page.locator('#instrumentBank option[value="'+id+'"]').isDisabled(),false,id);
+      assert.equal(await page.locator('#instrumentBank option[value="'+id+'"]').evaluate(option=>option.disabled),false,id);
     }
     await page.locator('#autoStyle').selectOption('Industrial Techno');
     await page.locator('#soundBank').selectOption('Studio');
@@ -162,16 +185,20 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert(studioWav.subarray(44,100000).some(x=>x!==0));
     assert.match(await page.locator('#finalQualityReport').textContent(),/0 trames écrêtées/);
     // Verify the guard in a fresh context without service-worker cache.
-    const unavailable=await browser.newPage({...devices['Galaxy S9+'],serviceWorkers:'block'});
+    const missingBank=await startMissingBankFixture();
+    let unavailable;
     try {
-      await unavailable.route('**/instrument-txclavi.js',route=>route.abort());
-      await unavailable.goto(base);
+      unavailable=await browser.newPage({...devices['Galaxy S9+'],serviceWorkers:'block'});
+      await unavailable.goto(missingBank.url);
       await unavailable.waitForFunction(()=>!document.querySelector('#preview').disabled);
-      assert(await unavailable.locator('#instrumentBank option[value="txclavi"]').isDisabled());
-      assert(await unavailable.locator('#stabLayer option[value="txclavi"]').isDisabled());
-      assert.equal(await unavailable.locator('#instrumentBank option[value="txpiano"]').isDisabled(),false);
+      assert(await unavailable.locator('#instrumentBank option[value="txclavi"]').evaluate(option=>option.disabled));
+      assert(await unavailable.locator('#stabLayer option[value="txclavi"]').evaluate(option=>option.disabled));
+      assert.equal(await unavailable.locator('#instrumentBank option[value="txpiano"]').evaluate(option=>option.disabled),false);
       assert.match(await unavailable.locator('#status').textContent(),/indisponibles/);
-    } finally {await unavailable.close();}
+      assert(missingBank.missingRequests()>0,'the worker requested the missing sample bank');
+      await unavailable.locator('#preview').click();
+      await unavailable.locator('#previewAudio').waitFor({state:'visible',timeout:120000});
+    } finally {try {await unavailable?.close();} finally {await missingBank.close();}}
     assert.deepEqual(errors,[]);
     console.log('Mobile Chromium : recherche, préécoute, WAV 16/24, MP3 et métadonnées vérifiés.');
   } finally { await browser.close(); }
