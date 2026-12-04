@@ -35,6 +35,19 @@ summary{cursor:pointer;padding:.4rem 0}
 .hint{font-size:.875rem}
 .locale-selector{display:flex;align-items:center;gap:.45rem;justify-content:flex-end;margin-bottom:.6rem;font-size:.85rem}.locale-selector select{width:auto;min-width:8rem}
 #previewCompare button[aria-pressed=true]{color:#11180a;background:#c7fa67;border-color:#c7fa67;font-weight:700}
+
+.elite-studio{margin:.95rem 0 1.2rem;padding:clamp(.9rem,3vw,1.3rem);background:linear-gradient(145deg,#222f20,#142014);border:1px solid #849d55;border-radius:.9rem}
+.elite-studio h3{margin:.2rem 0 .4rem;font-size:1.35rem}
+.elite-studio .row{margin:.8rem 0}.elite-studio .primary{flex:1}
+.elite-studio fieldset{margin:.9rem 0 0;padding:.7rem;border:1px solid #54654b;border-radius:.6rem;min-width:0}
+.studio-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;padding:0;list-style:none;margin:.8rem 0;font-size:.75rem}
+.studio-steps li{border:1px solid #54654b;padding:.55rem .35rem;border-radius:.45rem;overflow-wrap:anywhere;text-align:center;color:#cad5c4}
+.studio-steps li[aria-current=step]{background:#c7fa67;color:#11180a;font-weight:700}
+.studio-steps li[data-done=true]{border-color:#a6c484;color:#c7fa67}
+.elite-checks{padding:.75rem;background:#111b12;border-radius:.55rem;font-size:.85rem}
+.elite-checks dt{color:#b9c5b7}.elite-checks dd{margin:0 0 .45rem;font-weight:650;font-variant-numeric:tabular-nums}
+#eliteStart{min-height:52px}#elitePanel input[type=checkbox]{width:1.15rem;min-height:1.15rem;accent-color:#c7fa67}
+#elitePanel .checkline{display:flex;align-items:center;gap:.6rem}
 </style>
 <script src="./locale-data.js" defer></script>
 <script src="./locale.js" defer></script>
@@ -71,6 +84,17 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Durée<select id="autoLength"><option value="10">10 secondes</option><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="420" selected>7 minutes</option><option value="600">10 minutes</option></select></label>
 </div>
 <p class="hint" id="recordedInstruments" role="status" hidden></p>
+<div id="elitePanel" class="elite-studio" aria-labelledby="eliteTitle">
+<div class="eyebrow">SINGULARITY / ELITE STUDIO</div>
+<h3 id="eliteTitle">Création automatique</h3>
+<p class="hint">Choisis un style et une durée. Elite explore les instruments et les compositions, puis prépare le morceau.</p>
+<ol class="studio-steps" aria-label="Étapes de création"><li id="eliteStep1">01 · Recherche</li><li id="eliteStep2">02 · Écoute</li><li id="eliteStep3">03 · Master</li></ol>
+<div class="grid"><label>Profil automatique<select id="eliteProfile"><option value="balanced">Studio équilibré</option><option value="club">Club impact</option><option value="cinematic">Cinématique</option></select></label><label>Calcul<select id="eliteCompute"><option value="light">Léger · 12 timbres</option><option value="studio" selected>Studio · 24 timbres</option><option value="deep">Approfondi · 48 timbres</option></select></label></div>
+<label class="checkline"><input id="eliteAutoRender" type="checkbox">Enchaîner automatiquement vers le master sans validation d’écoute</label>
+<div class="row"><button id="eliteStart" class="primary" type="button" disabled>Lancer Elite automatique</button><button id="eliteReset" type="button" disabled>Désactiver Elite</button></div>
+<p class="hint" id="eliteStatus" role="status">Mode manuel disponible dans les réglages ci-dessous.</p>
+<fieldset><legend>SINGULARITY · Elite Sound Genetics</legend><label>Évolution des instruments<select id="eliteBudget"><option value="0">Désactivée</option><option value="12">12 candidats</option><option value="24">24 candidats</option><option value="48">48 candidats</option></select></label><div class="grid"><label>Caractère sonore<select id="eliteTarget"><option value="0.15">Sombre</option><option value="0.5" selected>Équilibré</option><option value="0.85">Brillant</option></select></label><label>Enveloppe sonore<select id="eliteSustain"><option value="0">Percussive</option><option value="0.5" selected>Évolutive</option><option value="1">Persistante</option></select></label><label>Mélange Elite (%)<input type="range" id="eliteMix" min="0" max="100" value="35"></label></div><p class="hint">Recherche locale reproductible sur des signaux courts. La sélection technique ne remplace pas l’écoute.</p></fieldset>
+</div>
 <details>
 <summary>Réglages du morceau</summary>
 <div class="grid">
@@ -141,7 +165,7 @@ summary{cursor:pointer;padding:.4rem 0}
 <label>Suréchantillonnage du master<select id="fidelityFactor"><option value="1">Standard</option><option value="2">Studio 2×</option><option value="4">Ultra 4×</option></select></label>
 <p class="hint">Réduction de l’aliasing de la saturation finale. Le mode 4× augmente le temps de calcul.</p>
 </fieldset>
-<fieldset><legend>SINGULARITY · Elite Sound Genetics</legend><label>Évolution des instruments<select id="eliteBudget"><option value="0">Désactivée</option><option value="12">12 candidats</option><option value="24">24 candidats</option><option value="48">48 candidats</option></select></label><div class="grid"><label>Caractère sonore<select id="eliteTarget"><option value="0.15">Sombre</option><option value="0.5" selected>Équilibré</option><option value="0.85">Brillant</option></select></label><label>Enveloppe sonore<select id="eliteSustain"><option value="0">Percussive</option><option value="0.5" selected>Évolutive</option><option value="1">Persistante</option></select></label><label>Mélange Elite (%)<input type="range" id="eliteMix" min="0" max="100" value="35"></label></div><p class="hint">Recherche locale reproductible sur des signaux courts. La sélection technique ne remplace pas l’écoute.</p></fieldset>
+
 </details>
 </section>
 <section aria-labelledby="patchTitle" id="patchPanel" hidden>
@@ -173,6 +197,7 @@ summary{cursor:pointer;padding:.4rem 0}
 <audio id="previewDryAudio" controls preload="metadata" aria-label="Extrait sans le PAD" hidden></audio>
 <audio id="previewAudio" controls preload="metadata" aria-label="Extrait du morceau" hidden></audio>
 <div id="sendPreviewRow" class="row" hidden><button type="button" id="sendPreview">Envoyer l’extrait au PAD 16</button><a href="./sampler/" class="open-sampler" id="patchVisitPad" hidden>Ouvrir le PAD 16</a></div>
+<dl id="eliteReport" class="elite-checks" hidden><dt>Niveau intégré</dt><dd id="eliteLufs"></dd><dt>Crête inter-échantillons</dt><dd id="elitePeak"></dd><dt>Perte mono</dt><dd id="eliteMono"></dd></dl>
 <audio id="resultAudio" controls preload="metadata" aria-label="Morceau exporté" hidden></audio>
 <div class="row" id="downloadRow" hidden><button type="button" id="download" class="primary">Télécharger</button></div>
 <p class="hint">Le son est généré sur ton appareil. Le MP3 charge son encodeur en ligne ; le WAV n’en a pas besoin.</p>
