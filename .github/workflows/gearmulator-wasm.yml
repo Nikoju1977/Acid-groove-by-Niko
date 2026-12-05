@@ -60,10 +60,17 @@ jobs:
         run: python3 legendary/gearmulator/build-local.py ucor-gearmulator-src-2026-10-07.tar.xz
       - name: Authentic engine initialization smoke test (no ROM)
         run: node --test legendary/gearmulator/wasm-smoke.test.cjs
+      - name: Test exact PCM loop and existing patch contract
+        run: node --test legendary/gearmulator/patch-loop.test.cjs
+      - name: Browser mobile viewport — six real WASM engines
+        run: |
+          npm install --prefix /tmp/niko-gmr-browser --no-audit --no-fund playwright@1.51.1
+          /tmp/niko-gmr-browser/node_modules/.bin/playwright install --with-deps chromium
+          NODE_PATH=/tmp/niko-gmr-browser/node_modules node legendary/gearmulator/browser-smoke.cjs
       - name: Include independently runnable bridge and license
         run: |
           mkdir -p dist/gearmulator
-          cp legendary/gearmulator/{index.html,studio.js,render-core.js,render-worker.js,README.md,build-local.py,wasm-smoke.test.cjs} dist/gearmulator/
+          cp legendary/gearmulator/{index.html,studio.js,render-core.js,render-worker.js,patch-loop.js,README.md,build-local.py,wasm-smoke.test.cjs} dist/gearmulator/
           cp -r legendary/gearmulator/engines dist/gearmulator/
       - uses: actions/upload-artifact@v4
         with:

@@ -43,6 +43,20 @@ jobs:
           done
           cp -R sampler public/sampler
           node -e "const fs=require('node:fs'); const source=fs.readFileSync('sw.js','utf8'); const list=source.match(/ASSETS=\\[([^\\]]+)\\]/); if(!list) throw Error('Service worker asset list not found'); for(const name of JSON.parse('['+list[1].replaceAll(String.fromCharCode(39),String.fromCharCode(34))+']')) if(!fs.existsSync('public/'+name)) throw Error('Missing published offline asset: '+name);"
+      - name: Stage verified Gearmulator studio with matching source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive=ucor-gearmulator-src-2026-10-07.tar.xz
+          gh release download gearmulator-source-2026-10-07 --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir .
+          python3 legendary/gearmulator/build-local.py "$archive"
+          node --test legendary/gearmulator/wasm-smoke.test.cjs legendary/gearmulator/patch-loop.test.cjs
+          mkdir -p public/legendary/gearmulator/engines
+          cp legendary/{index.html,engine.mjs,catalog.mjs,midi.mjs,README.md} public/legendary/
+          cp legendary/gearmulator/{index.html,studio.js,render-core.js,render-worker.js,patch-loop.js,README.md} public/legendary/gearmulator/
+          cp legendary/gearmulator/engines/{*.js,*.wasm,COPYING,THIRD-PARTY-NOTICES.txt,SHA256SUMS-engines.txt} public/legendary/gearmulator/engines/
+          test -s public/legendary/gearmulator/engines/osirus_engine.wasm
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
