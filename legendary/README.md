@@ -1,0 +1,7 @@
+# NIKO Legendary Sound Engine
+Standalone browser page and reusable original DSP module, independent from Gearmulator. Run from repository root with `python3 -m http.server 8765` and open /legendary/. Test: `node --test legendary/engine.test.mjs`. No dependencies, network requests or ROMs for original DSP. Mono PCM WAV 16-bit. Import the generated WAV manually in PAD 16. The main automatic generation pipeline is unchanged.
+
+## Real hardware emulators — not yet embedded
+Catalog of 14 products, six confirmed external WebAssembly ports. See https://ucor.net/licenses.html (Gearmulator 2.2.2 revision 8bb6b45151027df80c050ba19f6af1e37502987a; Emscripten 5.0.4). Source archive checksum SHA-256 bef905c648db1f669b77f7e839af5cef4d8e1cc691c2866daa619611a281402b. The μcor application as a whole is proprietary; only the listed Gearmulator modules and separately identified open-source components may be reused under their terms. Do not copy the full μcor app. Keep source, license and notices with any future distribution of GPL modules. No firmware is included. Only use firmware you are legally entitled to use. No ROM upload to GitHub or external server. No affiliation with manufacturers.
+
+Next engineering gate: inspect exact GPL archive and wrapper API, compile pinned source, implement adapter and local ROM loading, test audio output against lawful firmware on each target platform. Until that is done the six modules are links only; all 14 original emulators are not embedded. No claim of hardware fidelity for original DSP.
