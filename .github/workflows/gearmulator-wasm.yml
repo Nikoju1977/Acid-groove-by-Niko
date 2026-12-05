@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'legendary/gearmulator/**'
+      - 'legendary/genesis/**'
       - '.github/workflows/gearmulator-wasm.yml'
 permissions:
   contents: read
@@ -62,6 +63,8 @@ jobs:
         run: node --test legendary/gearmulator/wasm-smoke.test.cjs
       - name: Test exact PCM loop and existing patch contract
         run: node --test legendary/gearmulator/patch-loop.test.cjs
+      - name: Validate GENESIS score and polyphonic bridge
+        run: node --test legendary/genesis/genesis.test.mjs
       - name: Browser mobile viewport — six real WASM engines
         run: |
           npm install --prefix /tmp/niko-gmr-browser --no-audit --no-fund playwright@1.51.1
