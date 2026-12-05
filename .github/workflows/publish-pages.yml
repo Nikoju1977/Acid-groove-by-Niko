@@ -41,6 +41,9 @@ jobs:
             cp "$asset" public/
           done
           cp -R sampler public/sampler
+          mkdir -p public/legendary
+          cp legendary/engine.mjs public/legendary/engine.mjs
+          node --test legendary/engine.test.mjs
           node -e "const fs=require('node:fs'); const source=fs.readFileSync('sw.js','utf8'); const list=source.match(/ASSETS=\\[([^\\]]+)\\]/); if(!list) throw Error('Service worker asset list not found'); for(const name of JSON.parse('['+list[1].replaceAll(String.fromCharCode(39),String.fromCharCode(34))+']')) if(!fs.existsSync('public/'+name)) throw Error('Missing published offline asset: '+name);"
       - name: Stage verified Gearmulator studio with matching source
         env:

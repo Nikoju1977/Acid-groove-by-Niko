@@ -3,3 +3,6 @@ for(const preset of Object.keys(presets))test(preset+" signal finite, audible, b
 test("reject invalid settings",()=>{for(const opts of [{bpm:NaN},{bars:100},{notes:[128]},{preset:"constructor"},{delay:Infinity}])assert.throws(()=>render(opts),RangeError)});
 test("catalog does not claim integration",()=>{assert.equal(machines.length,14);assert.equal(machines.filter(m=>m.web).length,6);assert.ok(machines.every(m=>m.requiresRom&&!m.localIntegrated))});
 test("deterministic render",()=>{assert.deepEqual(render({rate:22050,bars:1}),render({rate:22050,bars:1}))});
+
+import {renderNote,trackPalette,originalBank} from "./engine.mjs";
+test("six original multisample banks are deterministic, finite, audible and bounded",()=>{for(const p of Object.keys(presets)){const a=originalBank(p);assert.equal(a.roots.length,5);for(const r of a.roots){assert.equal(r.data.length,38400);assert.ok(r.data.every(x=>Number.isFinite(x)&&Math.abs(x)<=1));assert.ok(r.data.some(x=>Math.abs(x)>.01));assert.equal(r.data.at(-1),0);}assert.deepEqual(a.roots[1].data,renderNote(p,48));}assert.equal(trackPalette("Psytrance").lead,"supersaw");assert.equal(trackPalette("Dark Industrial EBM").bass,"industrial");assert.throws(()=>trackPalette("Acid","invalid"));});

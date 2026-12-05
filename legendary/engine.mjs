@@ -32,3 +32,27 @@ export function wav({samples,rate}){
  str(0,"RIFF");v.setUint32(4,buf.byteLength-8,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,samples.length*2,true);
  for(let i=0;i<samples.length;i++)v.setInt16(44+2*i,Math.round(Math.max(-1,Math.min(1,samples[i]))*32767),true);return buf;
 }
+
+// Single-note multisamples share the six original oscillator/preset definitions.
+// Stable trapezoidal state-variable filter, seeded detune and bounded release.
+export function renderNote(preset,note,rate=24000){
+ if(!Object.hasOwn(presets,preset)||!Number.isInteger(note)||note<0||note>127||rate!==24000)throw RangeError("Note DSP invalide");
+ const p=presets[preset],n=Math.round(rate*1.6),out=new Float32Array(n),freq=440*2**((note-69)/12),phase=new Float64Array(p.voices),inc=Array.from(phase,(_,j)=>Math.min(.2,freq*2**((j-(p.voices-1)/2)*.07/12)/rate));
+ let z1=0,z2=0,g=0,k=2/Math.sqrt(p.res);
+ for(let i=0;i<n;i++){const t=i/rate;let x=0;for(let j=0;j<p.voices;j++){x+=osc(phase[j],inc[j],p.wave);phase[j]=(phase[j]+inc[j])%1}x/=p.voices;
+ if((i&15)===0)g=Math.tan(Math.PI*Math.min(rate*.4,p.cutoff*(1+2*Math.exp(-t*12)))/rate);
+ const v1=(z1+g*(x-z2))/(1+g*(g+k)),v2=z2+g*v1;z1=2*v1-z1;z2=2*v2-z2;
+ const env=Math.min(1,t/p.attack)*Math.exp(-Math.max(0,t-.65)/p.release)*Math.min(1,(n-1-i)/480);
+ out[i]=Math.tanh(v2*p.drive)*env*.65;
+ }
+ return out;
+}
+export function trackPalette(style,choice="auto"){
+ if(choice!=="auto"){if(!Object.hasOwn(presets,choice))throw RangeError("Palette inconnue");return {bass:choice,lead:choice,stabs:choice};}
+ if(/psy|trance|hardstyle|eurodance/i.test(style))return {bass:"acid",lead:"supersaw",stabs:"wavetable"};
+ if(/industrial|ebm|hardcore|gabber|schranz|acidcore|hard techno/i.test(style))return {bass:"industrial",lead:"fm",stabs:"wavetable"};
+ if(/jungle|dnb|drum and bass|neuro|dubstep/i.test(style))return {bass:"wavetable",lead:"industrial",stabs:"fm"};
+ if(/house|dub|melodic|ambient|wave/i.test(style)&&!/acid/i.test(style))return {bass:"fm",lead:"wavetable",stabs:"pad"};
+ return {bass:"acid",lead:"supersaw",stabs:"fm"};
+}
+export function originalBank(preset){return {roots:[36,48,60,72,84].map(note=>({note,data:renderNote(preset,note)}))};}
