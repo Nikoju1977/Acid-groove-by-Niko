@@ -21,3 +21,6 @@ The pinned official archive returned HTTP 403 to GitHub Actions on 2026-12-05. N
 python3 legendary/tools/audit-upstream.py /path/to/ucor-gearmulator-src-2026-10-07.tar.xz ./source-audit
 ```
 No ROMs should be committed or uploaded. Do not execute archive build scripts before reviewing them.
+
+## Browser to DAW
+Export a standard type-0 MIDI file with tempo, 4/4 signature and exact measure length. Import it into an instrument track in Ableton or another MIDI-capable host, load your lawful Gearmulator plugin, render WAV and select it in Legendary or PAD 16. This is a manual exchange, not in-browser emulation. No ROM or WAV is uploaded. Test: `node --test legendary/midi.test.mjs`.
