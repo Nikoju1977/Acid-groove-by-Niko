@@ -1,0 +1,22 @@
+name: Legendary DSP
+on:
+  push:
+    paths:
+      - 'legendary/**'
+      - '.github/workflows/legendary-dsp.yml'
+  pull_request:
+    paths:
+      - 'legendary/**'
+      - '.github/workflows/legendary-dsp.yml'
+permissions:
+  contents: read
+jobs:
+  dsp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test legendary/engine.test.mjs legendary/midi.test.mjs legendary/gearmulator/render-core.test.cjs
+      - run: python3 -m py_compile legendary/gearmulator/build-local.py

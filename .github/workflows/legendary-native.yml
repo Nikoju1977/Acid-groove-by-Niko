@@ -1,0 +1,21 @@
+name: Legendary native bridge
+on:
+  push:
+    paths:
+      - 'legendary/tools/render_native.py'
+      - 'legendary/tools/test_render_native.py'
+      - '.github/workflows/legendary-native.yml'
+  pull_request:
+    paths:
+      - 'legendary/tools/render_native.py'
+      - 'legendary/tools/test_render_native.py'
+      - '.github/workflows/legendary-native.yml'
+permissions:
+  contents: read
+jobs:
+  midi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s legendary/tools -p test_render_native.py
+      - run: python3 legendary/tools/render_native.py --dry-run

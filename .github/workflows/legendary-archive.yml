@@ -1,0 +1,33 @@
+name: Legendary archive importer
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'legendary/archive/**'
+      - '.github/workflows/legendary-archive.yml'
+  pull_request:
+    paths:
+      - 'legendary/archive/**'
+      - '.github/workflows/legendary-archive.yml'
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: legendary/archive
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niko-importateur-local
+          path: legendary/archive/dist/niko-importateur.html
+          retention-days: 30

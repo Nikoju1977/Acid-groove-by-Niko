@@ -1,0 +1,5 @@
+import test from "node:test";import assert from "node:assert/strict";import {render,wav,presets} from "./engine.mjs";import {machines} from "./catalog.mjs";
+for(const preset of Object.keys(presets))test(preset+" signal finite, audible, bounded and WAV valid",()=>{const r=render({preset,rate:22050,bars:1,bpm:120});assert.equal(r.samples.length,44100);let sum=0;for(const x of r.samples){assert.ok(Number.isFinite(x)&&Math.abs(x)<=1);sum+=x*x}assert.ok(sum/r.samples.length>1e-6);const v=new DataView(wav(r));assert.equal(v.getUint32(24,true),22050);assert.equal(v.getUint32(40,true),88200);assert.equal(v.getUint32(0,false),0x52494646);assert.equal(v.byteLength,88244)});
+test("reject invalid settings",()=>{for(const opts of [{bpm:NaN},{bars:100},{notes:[128]},{preset:"constructor"},{delay:Infinity}])assert.throws(()=>render(opts),RangeError)});
+test("catalog does not claim integration",()=>{assert.equal(machines.length,14);assert.equal(machines.filter(m=>m.web).length,6);assert.ok(machines.every(m=>m.requiresRom&&!m.localIntegrated))});
+test("deterministic render",()=>{assert.deepEqual(render({rate:22050,bars:1}),render({rate:22050,bars:1}))});

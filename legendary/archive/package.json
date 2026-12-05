@@ -1,0 +1,16 @@
+{
+  "name": "niko-local-archive-audit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test archive.test.mjs",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "xz-decompress": "0.2.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}
