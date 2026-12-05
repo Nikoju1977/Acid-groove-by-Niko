@@ -64,7 +64,7 @@ jobs:
       - name: Test exact PCM loop and existing patch contract
         run: node --test legendary/gearmulator/patch-loop.test.cjs
       - name: Validate GENESIS score and polyphonic bridge
-        run: node --test legendary/genesis/genesis.test.mjs
+        run: node --test legendary/genesis/genesis.test.mjs legendary/genesis/long.test.mjs
       - name: Browser mobile viewport — six real WASM engines
         run: |
           npm install --prefix /tmp/niko-gmr-browser --no-audit --no-fund playwright@1.51.1

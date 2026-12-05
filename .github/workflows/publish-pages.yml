@@ -52,9 +52,9 @@ jobs:
           gh release download gearmulator-source-2026-10-07 --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir .
           python3 legendary/gearmulator/build-local.py "$archive"
           node --test legendary/gearmulator/wasm-smoke.test.cjs legendary/gearmulator/patch-loop.test.cjs
-          node --test legendary/genesis/genesis.test.mjs
+          node --test legendary/genesis/genesis.test.mjs legendary/genesis/long.test.mjs
           mkdir -p public/legendary/genesis
-          cp legendary/genesis/{index.html,score.mjs,mix.mjs,ui.mjs,README.md} public/legendary/genesis/
+          cp legendary/genesis/{index.html,score.mjs,mix.mjs,ui.mjs,long-core.js,long-worker.js,long-ui.mjs,master.mjs,README.md} public/legendary/genesis/
           test -s public/legendary/genesis/index.html
           grep -q 'href="./legendary/genesis/"' public/index.html
           mkdir -p public/legendary/gearmulator/engines

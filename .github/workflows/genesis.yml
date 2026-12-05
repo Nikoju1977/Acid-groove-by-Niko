@@ -16,5 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check legendary/genesis/ui.mjs
-      - run: node --test legendary/genesis/genesis.test.mjs
+      - run: |
+          for f in legendary/genesis/*.mjs legendary/genesis/*.js; do node --check "$f"; done
+      - run: node --test legendary/genesis/genesis.test.mjs legendary/genesis/long.test.mjs
