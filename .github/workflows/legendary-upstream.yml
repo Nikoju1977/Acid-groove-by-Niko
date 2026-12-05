@@ -1,0 +1,26 @@
+name: Legendary upstream audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'legendary/upstream.json'
+      - 'legendary/tools/audit-upstream.py'
+      - '.github/workflows/legendary-upstream.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned corresponding source
+        run: |
+          url=$(python3 -c 'import json; print(json.load(open("legendary/upstream.json"))["url"])')
+          curl --proto '=https' --proto-redir '=https' --fail --location --retry 2 --max-time 240 "$url" -o "$RUNNER_TEMP/gearmulator.tar.xz"
+          python3 legendary/tools/audit-upstream.py "$RUNNER_TEMP/gearmulator.tar.xz" "$RUNNER_TEMP/gearmulator-audit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gearmulator-source-audit
+          path: ${{ runner.temp }}/gearmulator-audit/
+          retention-days: 7
