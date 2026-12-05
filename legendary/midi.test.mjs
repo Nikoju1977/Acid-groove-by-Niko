@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import {midi,nativeArgs} from "./midi.mjs";
+const opts={notes:[36,43],bpm:120,bars:2};
+test("MIDI header, tempo, note pairing and exact length",()=>{const b=midi(opts),v=new DataView(b.buffer);assert.equal(v.getUint32(0),0x4d546864);assert.equal(v.getUint16(12),480);assert.equal(v.getUint32(14),0x4d54726b);assert.equal(v.getUint32(18),b.length-22);let p=22,tick=0,on=0,off=0,active=null;
+const read=()=>{let n=0,x;do{x=b[p++];n=n*128+(x&127)}while(x&128);return n};
+while(p<b.length){tick+=read();const s=b[p++];if(s===255){const type=b[p++],len=read();if(type===81)assert.deepEqual([...b.slice(p,p+len)],[7,161,32]);if(type===47)assert.equal(tick,3840);p+=len}else{const n=b[p++],velocity=b[p++];if(s===144){assert.equal(active,null);assert.equal(tick,on*240);active=n;on++;assert.equal(velocity,100)}else{assert.equal(s,128);assert.equal(n,active);active=null;off++;assert.equal(velocity,0)}}}assert.equal(on,16);assert.equal(off,16);assert.equal(active,null)});
+test("MIDI channel and validated CLI parameters",()=>{const b=midi({...opts,channel:16});assert.ok(b.includes(159));assert.deepEqual(nativeArgs(opts),["--notes","36,43","--bpm","120","--bars","2"]);for(const x of [{notes:[128]},{bpm:NaN},{bars:0},{channel:17}])assert.throws(()=>midi({...opts,...x}),RangeError)});
