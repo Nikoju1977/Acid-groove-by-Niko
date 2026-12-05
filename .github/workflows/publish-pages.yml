@@ -57,6 +57,7 @@ jobs:
           cp legendary/gearmulator/{index.html,studio.js,render-core.js,render-worker.js,patch-loop.js,README.md} public/legendary/gearmulator/
           cp legendary/gearmulator/engines/{*.js,*.wasm,COPYING,THIRD-PARTY-NOTICES.txt,SHA256SUMS-engines.txt} public/legendary/gearmulator/engines/
           test -s public/legendary/gearmulator/engines/osirus_engine.wasm
+          node -e "const fs=require('node:fs');const assert=require('node:assert/strict');const path=require('node:path');for(const file of ['public/index.html','public/sampler/index.html']){const href=fs.readFileSync(file,'utf8').match(/id=\"gearmulatorShortcut\" href=\"([^\"]+)\"/);assert(href,'Gearmulator link missing: '+file);assert(fs.existsSync(path.resolve(path.dirname(file),href[1],'index.html')),'Gearmulator destination missing: '+file);}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

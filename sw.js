@@ -1,4 +1,4 @@
-const CACHE='acid-groove-v69-offline-fallback';
+const CACHE='acid-groove-v69-gearmulator-nav1';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon.svg','./track-worker.js','./singularity-elite.js','./machine-dsp.js','./recorded-conga.js','./recorded-shaker.js','./recorded-snare.js','./recorded-clave.js','./recorded-techno.js','./instrument-piano.js','./instrument-marimba.js','./instrument-vibes.js','./instrument-txclavi.js','./instrument-txpiano.js','./instrument-latelybass.js','./track-ui.js','./audio-patch.js','./locale.js','./locale-data.js','./artist-index.js','./sampler/','./sampler/style.css','./sampler/core.js','./sampler/app.js','./sampler/fx.js','./sampler/samples.js','./sampler/kits.js','./sampler/bpm.mjs','./sampler/vendor/SignalsmithStretch.mjs','./sampler/vendor/SignalsmithStretch.LICENSE.txt','./sampler/vendor/SignalsmithLinear.LICENSE.txt','./sampler/recorder-worklet.js','./sampler/LICENSE.txt'];
 const optionalInstrument=pathname=>/\/instrument-(txclavi|txpiano|latelybass)\.js$/.test(pathname);
 self.addEventListener('install',event=>event.waitUntil((async()=>{

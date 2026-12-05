@@ -431,4 +431,6 @@ Percussive|Percussive|Percusiva|Perkussiv
 Persistante|Sustained|Sostenida|Anhaltend
 Mélange Elite (%)|Elite mix (%)|Mezcla Elite (%)|Elite-Mix (%)
 Recherche locale reproductible sur des signaux courts. La sélection technique ne remplace pas l’écoute.|Reproducible local search on short signals. Technical selection does not replace listening.|Búsqueda local reproducible con señales cortas. La selección técnica no sustituye la escucha.|Reproduzierbare lokale Suche mit kurzen Signalen. Technische Auswahl ersetzt kein Hören.
+GEARMULATOR — Ouvrir les six synthétiseurs|GEARMULATOR — Open the six synthesizers|GEARMULATOR — Abrir los seis sintetizadores|GEARMULATOR — Sechs Synthesizer öffnen
+Osirus · OsTIrus · Vavra · Xenia · JE8086 · NodalRed2x. ROM compatible requise pour le son.|Osirus · OsTIrus · Vavra · Xenia · JE8086 · NodalRed2x. Compatible ROM required for sound.|Osirus · OsTIrus · Vavra · Xenia · JE8086 · NodalRed2x. Se requiere ROM compatible para el sonido.|Osirus · OsTIrus · Vavra · Xenia · JE8086 · NodalRed2x. Kompatibles ROM für Ton erforderlich.
 `;
