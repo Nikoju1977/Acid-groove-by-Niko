@@ -1,0 +1,73 @@
+name: Gearmulator authentic WASM build
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'legendary/gearmulator/**'
+      - '.github/workflows/gearmulator-wasm.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.acquire.outputs.available }}
+    steps:
+      - name: Acquire exact corresponding source
+        id: acquire
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive=ucor-gearmulator-src-2026-10-07.tar.xz
+          if gh release download gearmulator-source-2026-10-07 --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir .; then
+            :
+          elif curl --fail --location --retry 1 --max-time 180 --output "$archive" "https://ucor.net/licenses/gearmulator/$archive"; then
+            :
+          else
+            rm -f "$archive"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "## Build BLOCKED: exact source archive unavailable" >> "$GITHUB_STEP_SUMMARY"
+            echo "Attach the original .tar.xz as a release asset named $archive to tag gearmulator-source-2026-10-07, then rerun all jobs. No ROMs." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "bef905c648db1f669b77f7e839af5cef4d8e1cc691c2866daa619611a281402b  $archive" | sha256sum -c -
+          echo "available=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.acquire.outputs.available == 'true'
+        with:
+          name: gearmulator-exact-source
+          path: ucor-gearmulator-src-2026-10-07.tar.xz
+          retention-days: 7
+  compile:
+    needs: source
+    if: needs.source.outputs.available == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: gearmulator-exact-source
+      - name: Compile six pinned engines and verify twelve SHA-256 checksums
+        run: python3 legendary/gearmulator/build-local.py ucor-gearmulator-src-2026-10-07.tar.xz
+      - name: Authentic engine initialization smoke test (no ROM)
+        run: node --test legendary/gearmulator/wasm-smoke.test.cjs
+      - name: Include independently runnable bridge and license
+        run: |
+          mkdir -p dist/gearmulator
+          cp legendary/gearmulator/{index.html,studio.js,render-core.js,render-worker.js,README.md,build-local.py,wasm-smoke.test.cjs} dist/gearmulator/
+          cp -r legendary/gearmulator/engines dist/gearmulator/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gearmulator-studio-authentic
+          path: dist/
+          compression-level: 0
+          retention-days: 14
+      - run: echo "Six authentic engines compiled and initialized without firmware. Audio rendering with legitimate ROMs still requires testing." >> "$GITHUB_STEP_SUMMARY"
