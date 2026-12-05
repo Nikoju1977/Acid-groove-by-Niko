@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {MACHINES,ROLES,compose,midi,preview,events} from "./score.mjs";
 import {mixStems} from "./mix.mjs";
+import {fullRender} from "./long-ui.mjs";
 const $=id=>document.getElementById(id);
-let score=null,worker=null,active=false,abort=null,url=null,result=null;
+let score=null,worker=null,active=false,abort=null,url=null,result=null,master=null;
 const controls=[["energy","Énergie",85],["complexity","Complexité",80],["emotion","Émotion",75],["analog","Caractère analogique (jeu)",90],["variation","Variations",85]];
 for(const [id,label,v] of controls){const l=document.createElement("label"),out=document.createElement("output"),input=document.createElement("input");out.value=v+" %";input.id=id;input.type="range";input.min=0;input.max=100;input.value=v;input.oninput=()=>out.value=input.value+" %";l.append(label+" ",out,input);$("sliders").append(l)}
 for(const [i,m] of MACHINES.entries()){const box=document.createElement("div"),l=document.createElement("label"),check=document.createElement("input"),file=document.createElement("input");check.type="checkbox";check.checked=true;check.id="enable-"+m;l.append(check," "+m+" · "+ROLES[i]);file.type="file";file.id="rom-"+m;file.setAttribute("aria-label","ROM locale "+m);box.append(l,file);$("rack").append(box)}
 function status(t){$("status").textContent=t}
-function resetAudio(){result=null;for(const id of ["wav","pad","groove"])$(id).disabled=true;$("audio").removeAttribute("src");$("audio").load();if(url){URL.revokeObjectURL(url);url=null}}
-function busy(v){active=v;for(const id of ["compose","style","minutes","seed",...controls.map(x=>x[0]),...MACHINES.flatMap(m=>["enable-"+m,"rom-"+m])])$(id).disabled=v;$("midi").disabled=v||!score;$("preview").disabled=v||!score;$("cancel").disabled=!v}
+function resetAudio(){result=null;master=null;$("masterDownload").disabled=true;for(const id of ["wav","pad","groove"])$(id).disabled=true;$("audio").removeAttribute("src");$("audio").load();if(url){URL.revokeObjectURL(url);url=null}}
+function busy(v){active=v;for(const id of ["compose","style","minutes","seed",...controls.map(x=>x[0]),...MACHINES.flatMap(m=>["enable-"+m,"rom-"+m])])$(id).disabled=v;$("midi").disabled=v||!score;$("preview").disabled=v||!score;$("cancel").disabled=!v;$("full").disabled=v||!score||score.config.minutes>7}
 function download(bytes,type,name){const u=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 $("compose").onclick=()=>{try{resetAudio();score=compose({style:$("style").value,minutes:Number($("minutes").value),seed:Number($("seed").value),...Object.fromEntries(controls.map(([id])=>[id,Number($(id).value)])),machines:MACHINES.filter(m=>$("enable-"+m).checked)});$("arrangement").replaceChildren(...score.sections.map(s=>{const li=document.createElement("li");li.textContent=s.name+" · mesures "+(s.start+1)+"–"+s.end;return li}));status(score.tracks.length+" pistes · "+score.bars+" mesures · "+score.bpm+" BPM · "+Math.round(score.durationSeconds)+" s");}catch(e){score=null;status(e.message)}finally{busy(false)}};
 $("midi").onclick=()=>{if(score)download(midi(score),"audio/midi","NIKO-GENESIS.mid")};
@@ -17,3 +18,6 @@ $("preview").onclick=async()=>{if(!score||active)return;const tracks=preview(sco
 $("cancel").onclick=()=>abort?.abort();
 $("wav").onclick=()=>{if(result)download(result,"audio/wav","NIKO-GENESIS-preview.wav")};
 for(const [id,direction] of [["pad","toPad"],["groove","toGroove"]])$(id).onclick=async()=>{if(!result||!score)return;try{const rec={direction,name:"NIKO GENESIS "+score.config.style,bpm:score.bpm,bars:4,audio:new Blob([result],{type:"audio/wav"})};if(direction==="toGroove")await window.NikoAudioPatch.readLoop(rec);if(await window.NikoAudioPatch.get(direction)&&!confirm("Remplacer l’extrait précédent ?"))return;await window.NikoAudioPatch.send(rec);status("Aperçu envoyé. Ouvre la destination pour l’importer.");}catch(e){status(e.message)}};
+
+$("full").onclick=async()=>{if(!score||active)return;resetAudio();$("progress").value=0;busy(true);abort=new AbortController();try{status("Rendu intégral local · mémoire du mix jusqu’à 150 Mio, hors moteur et export.");const files=score.tracks.map(t=>$("rom-"+t.machine).files[0]);master=await fullRender(score,files,abort.signal,(p,m)=>{$("progress").value=p;status("Rendu intégral "+m+" · "+Math.floor(p*100)+" %")});url=URL.createObjectURL(master.blob);$("audio").src=url;$("masterDownload").disabled=false;status("Master WAV 24 bits prêt · normalisation de crête −1 dBFS environ. Aucun mastering LUFS certifié.");}catch(e){status(e.message)}finally{abort=null;busy(false)}};
+$("masterDownload").onclick=()=>{if(master)download(master.blob,"audio/wav","NIKO-GENESIS-master-24bit.wav")};
