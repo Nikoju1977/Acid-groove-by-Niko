@@ -1,4 +1,4 @@
-import {XzReadableStream} from "xz-decompress";
+import xzPackage from "xz-decompress";const {XzReadableStream}=xzPackage;
 import {inventory,summarize} from "./tar-inventory.mjs";
 const $=id=>document.getElementById(id);
 const expected="bef905c648db1f669b77f7e839af5cef4d8e1cc691c2866daa619611a281402b";
