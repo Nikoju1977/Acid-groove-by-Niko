@@ -4,6 +4,7 @@
 const ids=Object.freeze({osirus:0,ostirus:1,vavra:2,xenia:3,je8086:4,nodalred2x:5});
 function settings(o){
  if(!Object.hasOwn(ids,o.machine)||!Number.isInteger(o.bpm)||o.bpm<60||o.bpm>220||!Number.isInteger(o.bars)||o.bars<1||o.bars>4||!Array.isArray(o.notes)||o.notes.length<1||o.notes.length>32||o.notes.some(n=>!Number.isInteger(n)||n<0||n>127))throw Error("Réglages invalides");
+ if(o.events!==undefined){const end=o.bars*1920;if(!Array.isArray(o.events)||!o.events.length||o.events.length>4096||o.events.some(e=>!Number.isInteger(e.tick)||e.tick<0||e.tick>end||!Array.isArray(e.bytes)||e.bytes.length!==3||![128,144].includes(e.bytes[0])||e.bytes.slice(1).some(b=>!Number.isInteger(b)||b<0||b>127)))throw Error("Séquence polyphonique invalide");}
  return o;
 }
 function render(api,rom,o,progress=()=>{}){
@@ -15,10 +16,10 @@ function render(api,rom,o,progress=()=>{}){
  const rp=alloc(rom.length);api.HEAPU8.set(rom,rp);
  if(api._gmr_load_rom(inst,rp,rom.length)!==0||!api._gmr_is_valid(inst))throw Error("ROM refusée par le moteur");
  const rate=api._gmr_get_samplerate(inst);if(!Number.isFinite(rate)||rate<8000||rate>192000)throw Error("Fréquence moteur invalide");
- const sr=Math.round(rate),block=128,out=alloc(block*8),mp=alloc(6);
+ const sr=Math.round(rate),block=128,out=alloc(block*8),mp=alloc(o.events?o.events.length*3:6);
  const step=sr*30/o.bpm,steps=o.bars*8,body=Math.round(steps*step),total=body+sr*2;
  const pcm=new Float32Array(total*2),events=[];
- for(let i=0;i<steps;i++){const note=o.notes[i%o.notes.length];events.push([Math.round(i*step),[144,note,100]],[Math.round((i+.75)*step),[128,note,0]])}
+ if(o.events){for(const e of o.events)events.push([Math.round(e.tick*sr*60/(o.bpm*480)),e.bytes]);events.sort((a,b)=>a[0]-b[0]||a[1][0]-b[1][0]);}else for(let i=0;i<steps;i++){const note=o.notes[i%o.notes.length];events.push([Math.round(i*step),[144,note,100]],[Math.round((i+.75)*step),[128,note,0]])}
  let e=0,peak=0,energy=0;
  for(let pos=0;pos<total;){
   let bytes=[];while(e<events.length&&events[e][0]===pos){bytes.push(...events[e++][1])}
