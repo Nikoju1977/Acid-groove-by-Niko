@@ -5,7 +5,7 @@ $("stop").onclick=()=>finish("Rendu annulé.");
 $("render").onclick=async()=>{
  if(worker||$("render").disabled)return;
  try{
-  const f=$("rom").files[0];if(!f||!f.size||f.size>32*1024**2)throw Error("Choisis une ROM locale (32 Mio maximum).");
+  const f=$("rom").files[0];NikoGmr.romFile(f,$("machine").value);
   const options=NikoGmr.settings({machine:$("machine").value,bpm:Number($("bpm").value),bars:Number($("bars").value),notes:$("notes").value.split(",").map(x=>x.trim()?Number(x):NaN)});
   $("render").disabled=true;$("probe").disabled=true;$("stop").disabled=false;$("download").hidden=true;last=null;$("toPad").disabled=true;$("toGroove").disabled=true;$("patchStatus").textContent="";$("audio").removeAttribute("src");$("audio").load();if(url){URL.revokeObjectURL(url);url=null}
   worker=new Worker("./render-worker.js");const active=worker;

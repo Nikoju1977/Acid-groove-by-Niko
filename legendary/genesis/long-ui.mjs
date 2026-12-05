@@ -3,7 +3,7 @@ import {events} from "./score.mjs";
 import {allocateMix,mixer,wav24} from "./master.mjs";
 export async function fullRender(score,files,signal,onProgress=()=>{}){
  if(score.config.minutes>7)throw Error("Le WAV complet est limité à 7 minutes ; MIDI jusqu’à 15 minutes.");
- if(files.length!==score.tracks.length||files.some(f=>!f||!f.size||f.size>32*1024**2))throw Error("Charge une ROM autorisée par machine.");
+ if(files.length!==score.tracks.length||files.some(f=>!f))throw Error("Charge une ROM autorisée par machine.");for(let i=0;i<files.length;i++)window.NikoGmr.romFile(files[i],score.tracks[i].machine);
  const pcm=allocateMix(score.bpm,score.bars);
  for(let i=0;i<score.tracks.length;i++){
   if(signal.aborted)throw Error("Annulé");

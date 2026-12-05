@@ -22,3 +22,14 @@ test("mix two sample rates, exact 44.1 kHz loop and real existing patch contract
  const stems=[32000,48000].map(sr=>{const pcm=Float32Array.from({length:sr*10*2},(_,i)=>.2*Math.sin(i/17));return {bytes:bridge.wav({pcm,sr,peak:.2}),gain:.8,pan:0}});
  const m=mixStems(stems,120,4),bytes=bridge.wav(m);assert.equal(m.pcm.length,44100*8*2);assert.ok(m.peak<=.95);assert.equal(decodeWav(bytes).rate,44100);const rec={direction:"toGroove",name:"GENESIS",bpm:120,bars:4,audio:new Blob([bytes],{type:"audio/wav"})};assert.ok(patch.valid(rec));assert.equal((await patch.readLoop(rec)).pcm.length,m.pcm.length);assert.throws(()=>mixStems([],120,4));
 });
+
+test("ROM preflight rejects audio and malformed JE8086 before native load",()=>{
+ const mp3={name:"niko-cinema.mp3",type:"audio/mpeg",size:524288};
+ assert.throws(()=>bridge.romFile(mp3,"je8086"),/son, pas une ROM/);
+ assert.throws(()=>bridge.romBytes(new Uint8Array([73,68,51,0]),"je8086"),/son, pas une ROM/);
+ assert.throws(()=>bridge.romBytes(new Uint8Array(524288),"je8086"),/signature/);
+ assert.throws(()=>bridge.romFile({name:"x.bin",size:123},"je8086"),/512 Kio/);
+ assert.doesNotThrow(()=>bridge.romFile({name:"firmware.bin",size:524288},"je8086"));
+ assert.doesNotThrow(()=>bridge.romFile({name:"firmware.rom",size:917504},"je8086"));
+ assert.match(bridge.romError(Error("memory access out of bounds")),/interrompu/);
+});
