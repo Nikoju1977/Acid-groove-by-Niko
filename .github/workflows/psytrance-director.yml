@@ -1,0 +1,23 @@
+name: Psytrance Director
+on:
+  push:
+    paths:
+      - 'psytrance/**'
+      - '.github/workflows/psytrance-director.yml'
+  pull_request:
+    paths:
+      - 'psytrance/**'
+      - 'track-worker.js'
+      - '.github/workflows/psytrance-director.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test psytrance/*.test.mjs
+      - run: node --check track-worker.js
