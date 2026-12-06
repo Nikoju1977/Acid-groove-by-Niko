@@ -18,13 +18,39 @@ export function patch(index=0,seed=1977){
  const family=index>>4,v=index&15,c=configs[family],r=random(seed^Math.imul(index+1,0x9e3779b1));
  return {index,name:families[family]+' '+String(v+1).padStart(2,'0'),family,topology:topologies[family],ratios:c.slice(0,3),indices:c.slice(3,6).map(x=>x*(.65+.7*r())),cut:c[6]*(.85+.3*r()),sweep:c[7]*(.8+.4*r()),res:c[8]*(.65+.3*r()),morph:.25+.65*r(),motion:.3+.65*r(),attack:family===6?.025:.003+.008*r(),release:.08+.22*r(),detune:2+10*r(),seed:seed>>>0};
 }
-export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8,bpm=145,phrase=0}={}){
+export const modulationSources=['slow','pulse','envelope','decay','phrase','velocity','random','tension'];
+export const modulationDestinations=['cutoff','resonance','pm','morph','pitch','drive','balance','amplitude'];
+export const modulationProfiles={
+ off:[],
+ liquid:[['pulse','cutoff',.65],['decay','resonance',.35],['slow','pm',.35],['phrase','morph',.3],['envelope','drive',.2]],
+ organic:[['random','morph',.4],['slow','balance',.5],['decay','cutoff',.4],['phrase','pm',.45],['pulse','amplitude',.18]],
+ cosmic:[['slow','morph',.6],['phrase','cutoff',.45],['tension','pm',.3],['slow','pitch',.13],['velocity','drive',.35]],
+ alien:[['pulse','pm',.55],['random','cutoff',.4],['decay','pitch',.2],['phrase','resonance',.5],['slow','balance',.55]]
+};
+export function compileModulation({profile='off',amount=.6,routes=null,seed=1977}={}){
+ const chosen=routes??modulationProfiles[profile];if(!Array.isArray(chosen)||chosen.length>32)throw Error('Matrice de modulation invalide');
+ const depth=clamp(Number.isFinite(amount)?amount:0,0,1),matrix=chosen.map(row=>{
+  if(!Array.isArray(row)||!modulationSources.includes(row[0])||!modulationDestinations.includes(row[1])||!Number.isFinite(row[2]))throw Error('Route de modulation invalide');
+  return [modulationSources.indexOf(row[0]),modulationDestinations.indexOf(row[1]),clamp(row[2],-1,1)*depth];
+ });
+ const output=new Float64Array(8),src=new Float64Array(8),randomPhase=random(seed)()*TAU;
+ return {active:depth>0&&matrix.length>0,at(t,bpm,phrase,env,velocity,age){
+  const beat=t*bpm/60;
+  src[0]=Math.sin(TAU*beat/4+randomPhase);src[1]=Math.sin(TAU*beat*2+randomPhase);
+  src[2]=env;src[3]=Math.exp(-age*9);src[4]=Math.sin(phrase*Math.PI/4+randomPhase);
+  src[5]=clamp(velocity,0,1);src[6]=.6*Math.sin(TAU*beat*.37+randomPhase)+.4*Math.cos(TAU*beat*.83+randomPhase*2);
+  src[7]=clamp(phrase/3,0,1);
+  output.fill(0);for(const [a,b,g] of matrix)output[b]+=src[a]*g;
+  for(let i=0;i<8;i++)output[i]=clamp(output[i],-1,1);return output;
+ }};
+}
+export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8,bpm=145,phrase=0,modulation={}}={}){
  if(![1,2,4,8].includes(oversample)||!Number.isFinite(hz)||hz<20||hz>5000||!Number.isFinite(seconds)||seconds<=0||seconds>4||!Number.isFinite(sr)||sr<8000||sr>96000)throw Error('Paramètres de note invalides');
  const os=oversample,rate=sr*os,n=Math.round(sr*seconds),out=new Float32Array(n),hold=Math.max(.02,seconds-p.release);
  const carrier=[0,0,0],mod=[0,0,0],r=random(p.seed^Math.round(hz)),phase=r()*TAU;
  let ic1=0,ic2=0,lp1=0,lp2=0,lp3=0,lp4=0,form1=0,form2=0;
  const aa=1-Math.exp(-TAU*Math.min(sr*.38,rate*.4)/rate);
- const k=2-1.6*clamp(p.res,0,.95);
+ const k=2-1.6*clamp(p.res,0,.95);const matrix=compileModulation({...modulation,seed:p.seed^Math.round(hz)}),zero=new Float64Array(8);let m=zero;
  const fc1=1-Math.exp(-TAU*Math.min(sr*.35,900)/rate),fc2=1-Math.exp(-TAU*Math.min(sr*.35,2200)/rate);
  const cfreq=[0,1,2].map(op=>hz*(op===0?1:op===1?2:1.5)*2**((op-1)*p.detune/1200)),mfreq=p.ratios.map(v=>hz*v),voice=[0,0,0],ix=[0,0,0];
  let g=0,a1=0,a2=0,a3=0,env=0,lfo=0;
@@ -37,18 +63,19 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
   if((j&31)===0){
    env=Math.min(1,t/Math.max(.001,p.attack))*Math.exp(-Math.max(0,t-hold)/Math.max(.01,p.release*.24));
    lfo=.72*Math.sin(TAU*(bpm/60)*t*(p.family===4?2:.5)+phase)+.28*Math.sin(TAU*(bpm/60)*t/4+phase+phrase*Math.PI/4);
-   const cut=clamp(p.cut+p.sweep*Math.exp(-t*(p.family===4?15:4))*(.8+.2*lfo)+p.cut*.25*lfo,100,sr*.37);
-   g=Math.tan(Math.PI*cut/rate);a1=1/(1+g*(g+k));a2=g*a1;a3=g*a2;
+   m=matrix.active?matrix.at(t,bpm,phrase,env,velocity,t):zero;
+   const cut=clamp((p.cut+p.sweep*Math.exp(-t*(p.family===4?15:4))*(.8+.2*lfo)+p.cut*.25*lfo)*2**(m[0]*1.3),100,sr*.37);
+   g=Math.tan(Math.PI*cut/rate);const damp=matrix.active?2-1.6*clamp(p.res+m[1]*.35,0,.95):k;a1=1/(1+g*(g+damp));a2=g*a1;a3=g*a2;
   }
   let x=0;
   for(let op=0;op<3;op++){
-   const cf=cfreq[op]*(p.family===4?1+.045*Math.exp(-t*18):1);
+   const cf=cfreq[op]*(p.family===4?1+.045*Math.exp(-t*18):1)*(1+m[4]*.012);
    const mf=mfreq[op],max=Math.max(0,(sr*.38-cf)/Math.max(1,mf)-1);
-   const index=clamp(p.indices[op]*(.45+.55*Math.exp(-t*3))*(1+.25*lfo)*velocity,0,Math.min(3,max));
+   const index=clamp(p.indices[op]*(.45+.55*Math.exp(-t*3))*(1+.25*lfo)*velocity*(1+m[2]*.8),0,Math.min(3,max));
    carrier[op]=(carrier[op]+cf/rate)%1;mod[op]=(mod[op]+Math.min(mf,rate*.4)/rate)%1;
-   ix[op]=index;voice[op]=cf<sr*.43?Math.sin(TAU*carrier[op]+index*Math.sin(TAU*mod[op])):0;x+=voice[op]*[.6,.24,.16][op];
+   ix[op]=index;voice[op]=cf<sr*.43?Math.sin(TAU*carrier[op]+index*Math.sin(TAU*mod[op])):0;x+=voice[op]*[.6,.24,.16][op]*(1+m[6]*(op===0?-.3:.5));
   }
-  const morph=clamp(p.morph+.2*lfo,0,1),w=read(tables[0],carrier[0])*(1-morph)+read(tables[1],carrier[0])*morph;
+  const morph=clamp(p.morph+.2*lfo+m[3]*.4,0,1),w=read(tables[0],carrier[0])*(1-morph)+read(tables[1],carrier[0])*morph;
   switch(p.family){
  case 0:x=.80*x+.20*w;break;
  case 1:form1+=(w-form1)*fc1;form2+=(w-form2)*fc2;x=.4*x+.6*(form2-form1)*2.1;break;
@@ -58,9 +85,9 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
  case 5:x=.60*x+.40*voice[0]*voice[1];break;
  case 6:x=.32*x+.68*w;break;
  case 7:{const ph=carrier[0],pivot=.25+.22*morph,warped=ph<pivot?.5*ph/pivot:.5+.5*(ph-pivot)/(1-pivot);x=.65*Math.sin(TAU*warped)+.35*w;break;}
- }x*=env*velocity;
+ }x*=env*velocity*(1+m[7]*.45);
   const v3=x-ic2,v1=a1*ic1+a2*v3,v2=ic2+a2*ic1+a3*v3;ic1=2*v1-ic1;ic2=2*v2-ic2;
-  const shaped=Math.tanh((v2*.84+v1*.16)*1.6)/Math.tanh(1.6);
+  const drive=1.6+m[5]*.85,shaped=Math.tanh((v2*.84+v1*.16)*drive)/Math.tanh(drive);
   // Four-pole anti-alias low-pass before decimation. Not a brick-wall filter.
   lp1+=(shaped-lp1)*aa;lp2+=(lp1-lp2)*aa;lp3+=(lp2-lp3)*aa;lp4+=(lp3-lp4)*aa;
   if(j%os===os-1){const i=Math.floor(j/os),fade=Math.min(1,i/(sr*.003),(n-1-i)/(sr*.015));out[i]=lp4*Math.max(0,fade);}
@@ -156,11 +183,11 @@ export function matchLevel(a,b,target=.11){
 function add(dst,src,offset,gain=1){for(let i=0;i<src.length&&i+offset<dst.length;i++)dst[i+offset]+=src[i]*gain;}
 function kick(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr;ph+=TAU*(hz+125*Math.exp(-t*105)+55*Math.exp(-t*390))/sr;a[i]=Math.sin(ph)*Math.exp(-t/(beat*.105))*Math.max(0,Math.min(1,t*1700,(n-i-1)/(sr*.014)))*.82;}return a;}
 function bass(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr,ph=TAU*hz*t;a[i]=(.8*Math.sin(ph)+.28*Math.sin(ph*2)+.14*Math.sin(ph*3)+.09*Math.sin(ph*4)+.04*Math.sin(ph*5))*.67*Math.max(0,Math.min(1,t/.003,(n-i-1)/(sr*.009)))*Math.exp(-t/(beat*.33));}return a;}
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null}={}){
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={}}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
- const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant}):null;cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
+ const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant,modulation});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant}):null;cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
  const theme=[0,2,3,2,4,3,1,0],replyPattern=[4,3,5,2];
  for(let bar=0;bar<bars;bar++)for(let step=0;step<16;step++){
   const offset=Math.round((bar*4+step/4)*beat*sr);
