@@ -69,15 +69,51 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
 }
 // GENESIS V4: windowed granular resampling and damped, tuned delay resonators.
 // Applies only to synthesized melodic notes; no external samples or dependencies.
-export const textureModes=['off','grain','resonator','hybrid'];
-export function textureNote(input,{mode='off',amount=.45,sr=44100,hz=220,bpm=145,seed=1977}={}){
+export const textureModes=['off','grain','resonator','hybrid','spectral','spectralHybrid'];
+// Radix-2 complex FFT, shared by analysis and inverse reconstruction.
+export function fft(re,im,inverse=false){
+ const n=re.length;if(n<2||(n&(n-1))!==0||im.length!==n)throw Error('FFT size');
+ for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]];}}
+ for(let size=2;size<=n;size*=2){
+  const a=(inverse?1:-1)*TAU/size,cr=Math.cos(a),ci=Math.sin(a);
+  for(let i=0;i<n;i+=size){let wr=1,wi=0;for(let k=0;k<size/2;k++){const u=i+k,v=u+size/2,r=re[v]*wr-im[v]*wi,s=re[v]*wi+im[v]*wr;re[v]=re[u]-r;im[v]=im[u]-s;re[u]+=r;im[u]+=s;const nw=wr*cr-wi*ci;wi=wr*ci+wi*cr;wr=nw;}}
+ }
+ if(inverse)for(let i=0;i<n;i++){re[i]/=n;im[i]/=n;}
+}
+// Windowed overlap-add. Transfer a smoothed spectral envelope, not the
+// donor phase, preserving the original note's temporal structure and pitch.
+export function spectralMorph(input,donor,{sr=44100,bpm=145,amount=.5,seed=1977}={}){
+ const mix=clamp(Number.isFinite(amount)?amount:0,0,1),len=input.length;
+ if(!mix||len<32)return new Float32Array(input);
+ const n=sr<24000?512:1024,hop=n/4,half=n/2,win=Float64Array.from({length:n},(_,i)=>Math.sin(Math.PI*(i+.5)/n)),out=new Float64Array(len),norm=new Float64Array(len);
+ const re=new Float64Array(n),im=new Float64Array(n),dr=new Float64Array(n),di=new Float64Array(n),mag=new Float64Array(half+1),dm=new Float64Array(half+1);
+ const src=donor?.length===len?donor:input,offset=(seed>>>0)/4294967296*TAU;
+ for(let at=-n+hop;at<len;at+=hop){
+  for(let i=0;i<n;i++){const j=at+i;re[i]=(input[j]||0)*win[i];dr[i]=(src[j]||0)*win[i];im[i]=0;di[i]=0;}
+  fft(re,im);fft(dr,di);let a=0,b=0;
+  for(let k=0;k<=half;k++){mag[k]=Math.hypot(re[k],im[k]);dm[k]=Math.hypot(dr[k],di[k]);a+=mag[k]**2;b+=dm[k]**2;}
+  const scale=Math.sqrt(a/Math.max(1e-12,b)),floor=Math.sqrt(a/(half+1))*.025+1e-9,phase=TAU*Math.max(0,at)/sr*bpm/60/2+offset;
+  for(let k=0;k<=half;k++){
+   let x=0,y=0;const radius=Math.max(2,Math.min(12,Math.round(k*.08)));
+   for(let j=Math.max(0,k-radius);j<=Math.min(half,k+radius);j++){x+=mag[j];y+=dm[j]*scale;}
+   const hz=k*sr/n,ratio=clamp((y+floor)/(x+floor),.35,2.4);
+   const moving=Math.exp(.28*Math.sin(phase+Math.log2(1+hz/400)*2));
+   const g=1+mix*(clamp(ratio**.65*moving,.4,2.2)-1)*Math.min(1,hz/180);
+   re[k]*=g;im[k]*=g;if(k>0&&k<half){re[n-k]*=g;im[n-k]*=g;}
+  }
+  fft(re,im,true);for(let i=0;i<n;i++){const j=at+i;if(j>=0&&j<len){out[j]+=re[i]*win[i];norm[j]+=win[i]**2;}}
+ }
+ return Float32Array.from(out,(v,i)=>v/Math.max(norm[i],1e-12));
+}
+export function textureNote(input,{mode='off',amount=.45,sr=44100,hz=220,bpm=145,seed=1977,donor=null}={}){
  if(!textureModes.includes(mode))throw Error('Texture inconnue');
  const mix=clamp(Number.isFinite(amount)?amount:0,0,.8),n=input.length;
  if(mode==='off'||mix===0||n<32)return new Float32Array(input);
+ const spectral=mode==='spectral'||mode==='spectralHybrid',granular=mode==='grain'||mode==='hybrid'||mode==='spectralHybrid',resonant=mode==='resonator'||mode==='hybrid'||mode==='spectralHybrid';
  const rand=random(seed),source=new Float32Array(n),grain=new Float32Array(n),weight=new Float32Array(n);
  const coef=1-Math.exp(-TAU*Math.min(sr*.18,6500)/sr);let z=0;
  for(let i=0;i<n;i++){z+=(input[i]-z)*coef;source[i]=z;}
- if(mode==='grain'||mode==='hybrid'){
+ if(granular){
   const beat=60/bpm;
   for(let layer=0;layer<2;layer++){
    const size=Math.max(16,Math.min(n,Math.round(sr*beat*(layer?.105:.16)))),hop=Math.max(4,Math.floor(size/4));
@@ -96,16 +132,17 @@ export function textureNote(input,{mode='off',amount=.45,sr=44100,hz=220,bpm=145
   for(let i=0;i<n;i++)grain[i]/=Math.max(.5,weight[i]);
  }
  const reson=new Float32Array(n);
- if(mode==='resonator'||mode==='hybrid'){
+ if(resonant){
   const delays=[1,1.5,2].map(r=>new Float32Array(Math.max(2,Math.round(sr/Math.max(40,hz*r))))),ix=[0,0,0],lp=[0,0,0];
   const damp=1-Math.exp(-TAU*Math.min(sr*.35,4200)/sr);
   for(let i=0;i<n;i++){
-   let y=0;const drive=mode==='hybrid'?.55*source[i]+.45*grain[i]:source[i];
+   let y=0;const drive=granular?.55*source[i]+.45*grain[i]:source[i];
    for(let j=0;j<3;j++){const b=delays[j],tap=b[ix[j]];lp[j]+=(tap-lp[j])*damp;b[ix[j]]=drive*.32+lp[j]*[.74,.65,.56][j];ix[j]=(ix[j]+1)%b.length;y+=tap*[.5,.3,.2][j];}
    reson[i]=y;
   }
  }
- const wet=mode==='grain'?grain:mode==='resonator'?reson:Float32Array.from(grain,(v,i)=>.55*v+.45*reson[i]);
+ let wet=mode==='spectral'?source:mode==='grain'?grain:mode==='resonator'?reson:Float32Array.from(grain,(v,i)=>.55*v+.45*reson[i]);
+ if(spectral)wet=spectralMorph(mode==='spectral'?input:wet,donor,{sr,bpm,amount:.85,seed});
  let dryE=0,wetE=0;for(let i=0;i<n;i++){dryE+=input[i]**2;wetE+=wet[i]**2;}
  const gain=Math.min(2,Math.sqrt(dryE/Math.max(1e-12,wetE))),out=new Float32Array(n);
  for(let i=0;i<n;i++){const fade=Math.max(0,Math.min(1,i/(sr*.004),(n-1-i)/(sr*.018)));out[i]=clamp(input[i]*(1-mix)+wet[i]*gain*mix*fade,-1,1);}
@@ -119,11 +156,11 @@ export function matchLevel(a,b,target=.11){
 function add(dst,src,offset,gain=1){for(let i=0;i<src.length&&i+offset<dst.length;i++)dst[i+offset]+=src[i]*gain;}
 function kick(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr;ph+=TAU*(hz+125*Math.exp(-t*105)+55*Math.exp(-t*390))/sr;a[i]=Math.sin(ph)*Math.exp(-t/(beat*.105))*Math.max(0,Math.min(1,t*1700,(n-i-1)/(sr*.014)))*.82;}return a;}
 function bass(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr,ph=TAU*hz*t;a[i]=(.8*Math.sin(ph)+.28*Math.sin(ph*2)+.14*Math.sin(ph*3)+.09*Math.sin(ph*4)+.04*Math.sin(ph*5))*.67*Math.max(0,Math.min(1,t/.003,(n-i-1)/(sr*.009)))*Math.exp(-t/(beat*.33));}return a;}
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45}={}){
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
- const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant});cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
+ const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant}):null;cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
  const theme=[0,2,3,2,4,3,1,0],replyPattern=[4,3,5,2];
  for(let bar=0;bar<bars;bar++)for(let step=0;step<16;step++){
   const offset=Math.round((bar*4+step/4)*beat*sr);
