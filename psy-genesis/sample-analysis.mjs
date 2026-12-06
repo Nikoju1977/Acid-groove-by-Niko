@@ -26,3 +26,24 @@ export function matchPolarity(reference,candidate,sr){
  for(let i=0;i<n;i++){a+=(reference[i]-a)*c;b+=(candidate[i]-b)*c;ab+=a*b;aa+=a*a;bb+=b*b;}
  const correlation=ab/Math.max(1e-12,Math.sqrt(aa*bb));return {sign:correlation<-.15?-1:1,correlation};
 }
+
+// Filename categorization is a suggestion, not audio content recognition.
+export function classifySampleName(name){
+ const n=String(name).toLowerCase().replace(/[_-]/g,' ');
+ if(/\b(kick|kicks|bd|bass drum)\b/.test(n))return 'kick';
+ if(/\b(bass|basses|rolling|sub)\b/.test(n))return 'bass';
+ if(/\b(hat|hats|hihat|hi hat|chh|ohh)\b/.test(n))return 'hat';
+ if(/\b(clap|claps|snare)\b/.test(n))return 'clap';
+ return 'other';
+}
+export function rankSamples(items,role,{bpm=145}={}){
+ const slot=60/bpm*.2275;
+ return items.filter(x=>x.role===role&&x.report?.peak>.015&&Number.isFinite(x.report.rms)).map(x=>{
+  const q=x.report,clip=q.clipped/Math.max(1,q.seconds*x.sample.sr),crest=q.peak/Math.max(q.rms,1e-8);
+  const lowEnd=role==='kick'||role==='bass';
+  const fit=lowEnd?Math.abs(Math.log(Math.max(.015,q.activeSeconds)/slot)):Math.max(0,q.activeSeconds-.4);
+  const pitch=lowEnd&&q.hz&&q.confidence>=.8?Math.max(0,1-Math.abs(Math.log2(q.hz/55))*.3):0;
+  const score=100-18*fit-200*Math.min(1,clip*20)-Math.min(15,Math.abs(q.dc)*100)-Math.max(0,crest-9)*2+(lowEnd?10*pitch:0);
+  return {...x,score};
+ }).sort((a,b)=>b.score-a.score||String(a.id).localeCompare(String(b.id)));
+}
