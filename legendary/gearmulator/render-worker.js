@@ -4,7 +4,7 @@ self.onmessage=async({data})=>{
  try{
   const o=NikoGmr.settings(data.options);
   const rom=new Uint8Array(data.rom||0);
-  if(!data.probe&&(!rom.length||rom.length>32*1024**2))throw Error("ROM invalide");
+  if(!data.probe)NikoGmr.romBytes(rom,o.machine);
   const base="./engines/"+o.machine+"_engine";
   self.postMessage({status:"Chargement du moteur compilé…"});
   importScripts(base+".js");
@@ -16,5 +16,5 @@ self.onmessage=async({data})=>{
   const result=NikoGmr.render(api,rom,o,p=>self.postMessage({progress:p}));
   const bytes=NikoGmr.wav(result);
   self.postMessage({done:true,bytes,sr:result.sr,peak:result.peak,rms:result.rms},[bytes]);
- }catch(e){self.postMessage({error:String(e.message||e)})}
+ }catch(e){self.postMessage({error:NikoGmr.romError(e)})}
 };

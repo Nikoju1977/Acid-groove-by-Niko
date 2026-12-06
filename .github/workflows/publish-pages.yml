@@ -41,6 +41,9 @@ jobs:
             cp "$asset" public/
           done
           cp -R sampler public/sampler
+          mkdir -p public/legendary
+          cp legendary/engine.mjs public/legendary/engine.mjs
+          node --test legendary/engine.test.mjs
           node -e "const fs=require('node:fs'); const source=fs.readFileSync('sw.js','utf8'); const list=source.match(/ASSETS=\\[([^\\]]+)\\]/); if(!list) throw Error('Service worker asset list not found'); for(const name of JSON.parse('['+list[1].replaceAll(String.fromCharCode(39),String.fromCharCode(34))+']')) if(!fs.existsSync('public/'+name)) throw Error('Missing published offline asset: '+name);"
       - name: Stage verified Gearmulator studio with matching source
         env:
@@ -51,6 +54,11 @@ jobs:
           gh release download gearmulator-source-2026-10-07 --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir .
           python3 legendary/gearmulator/build-local.py "$archive"
           node --test legendary/gearmulator/wasm-smoke.test.cjs legendary/gearmulator/patch-loop.test.cjs
+          node --test legendary/genesis/genesis.test.mjs legendary/genesis/long.test.mjs
+          mkdir -p public/legendary/genesis
+          cp legendary/genesis/{index.html,score.mjs,mix.mjs,ui.mjs,long-core.js,long-worker.js,long-ui.mjs,master.mjs,README.md} public/legendary/genesis/
+          test -s public/legendary/genesis/index.html
+          grep -q 'href="./legendary/genesis/"' public/index.html
           mkdir -p public/legendary/gearmulator/engines
           cp legendary/{index.html,engine.mjs,catalog.mjs,midi.mjs,README.md} public/legendary/
           cp legendary/gearmulator/{index.html,studio.js,render-core.js,render-worker.js,patch-loop.js,README.md} public/legendary/gearmulator/

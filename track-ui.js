@@ -49,6 +49,15 @@ const settings = [style, length, bpm, seed, bank, instruments, format,...layerCo
 const importedAssets={convAsset:null,sampleAsset:null};
 let assetBusy=false;
 let techSamples=null;
+const machineBanks={},rackControls=['rackPalette','rackRole','rackMachine','rackRom','rackLoad','rackClear'].map($);settings.push(...rackControls);
+const rackStatus=$('rackStatus');
+function describeRack(){rackStatus.textContent=Object.entries(machineBanks).map(([role,b])=>role+' : '+b.machine+' (notes ROM)').join(' · ')||'Aucune banque ROM chargée. Les timbres originaux ne nécessitent aucune ROM.';}
+for(const id of ['rackPalette','rackRole','rackMachine','rackRom'])$(id).addEventListener('change',()=>{changed();refresh()});
+$('rackClear').onclick=()=>{if(job||assetBusy)return;for(const k of Object.keys(machineBanks))delete machineBanks[k];$('rackRom').value='';describeRack();changed();refresh()};
+function sampleMachine(machine,rom,note){return new Promise((resolve,reject)=>{const worker=new Worker('./legendary/gearmulator/render-worker.js');let timer;const finish=(error,value)=>{clearTimeout(timer);worker.terminate();error?reject(error):resolve(value)};timer=setTimeout(()=>finish(Error('Délai de rendu dépassé : '+machine)),180000);worker.onerror=e=>finish(Error(e.message||'Erreur moteur'));worker.onmessage=({data:d})=>{if(d.error)finish(Error(d.error));else if(d.done)finish(null,d.bytes)};worker.postMessage({options:{machine,bpm:120,bars:1,notes:[note],events:[{tick:0,bytes:[144,note,100]},{tick:720,bytes:[128,note,0]}]},rom});});}
+$('rackLoad').onclick=async()=>{if(job||assetBusy)return;const f=$('rackRom').files[0],machine=$('rackMachine').value,role=$('rackRole').value;if(!f||!f.size||f.size>32*1024**2||/\\.(mp3|wav|flac|ogg|m4a|opus|aac|mp4)$/i.test(f.name)){rackStatus.textContent='Choisis le firmware ROM autorisé, pas un morceau audio.';return;}assetBusy=true;refresh();try{const rom=await f.arrayBuffer(),roots=[];for(const note of [36,48,60,72,84]){rackStatus.textContent='Rendu authentique '+machine+' · '+(roots.length+1)+'/5';const raw=await sampleMachine(machine,rom,note),b=readSingularityWav(raw,5),n=Math.min(96000,Math.floor(b.left.length*24000/b.rate)),data=new Float32Array(n);let peak=0;for(let i=0;i<n;i++){const p=i*b.rate/24000,j=Math.floor(p),k=Math.min(j+1,b.left.length-1),t=p-j;data[i]=((b.left[j]+b.right[j])*(1-t)+(b.left[k]+b.right[k])*t)*.5;peak=Math.max(peak,Math.abs(data[i]));}if(!Number.isFinite(peak)||peak<.0001)throw Error('Note ROM silencieuse : essaie un autre firmware compatible.');for(let i=0;i<n;i++)data[i]*=Math.min(1,(n-1-i)/480);roots.push({note,data});}machineBanks[role]={machine,roots};describeRack();}catch(e){rackStatus.textContent=e.message;}finally{$('rackRom').value='';assetBusy=false;changed();refresh()}};
+async function prepareRack(opts){const sources={};const choice=$('rackPalette').value;const auto=choice==='auto';if(choice!=='native'&&(!auto||opts.instrumentBank==='original')){const {trackPalette,originalBank}=await import('./legendary/engine.mjs');const palette=trackPalette(opts.style,choice);for(const [role,preset] of Object.entries(palette))sources[role]=originalBank(preset);}for(const [role,bank] of Object.entries(machineBanks))sources[role]={roots:bank.roots};if(Object.keys(sources).length)opts.machineSamples=sources;}
+
 const techImport=$('techImport');settings.push(techImport);
 techImport.onchange=async()=>{
  if(job||assetBusy)return;
@@ -469,7 +478,7 @@ $('newSeed').onclick = () => {
   seed.value = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
   changed();
 };
-$('preview').onclick = () => {
+$('preview').onclick = async () => {
   if (!loaded || job || patchBusy || assetBusy || !bpm.reportValidity() || !seed.reportValidity()) return;
   if(grainControls.some(control=>!control.reportValidity()))return;
   if(($('convRoom').value==='Imported'&&!importedAssets.convAsset)||($('sampleEnabled').value==='on'&&!importedAssets.sampleAsset)){status.textContent='Importe le WAV correspondant avant la préécoute.';return;}
@@ -502,6 +511,7 @@ $('preview').onclick = () => {
     if(dnaMode.value==='recall')opts.elite.genome=parent.genome.slice();
     else opts.elite.parents=[parent,...dnaBank.filter(x=>x!==parent).slice(-7)].map(x=>x.genome.slice());
   }
+  assetBusy=true;refresh();try{await prepareRack(opts)}catch(e){status.textContent='Rack : '+e.message;return}finally{assetBusy=false;refresh()}
   job = {type:'preview', opts, format:format.value};
   progress.value = 0;
   refresh();

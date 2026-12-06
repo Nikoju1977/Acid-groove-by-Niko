@@ -534,3 +534,8 @@ test('Bundled FM banks and all new synthesis layers render a complete WAV24 mast
   assert.equal(bytes.readUInt32LE(40),16000*10*6);assert.equal(bytes.readUInt16LE(34),24);assert(bytes.subarray(44).some(x=>x!==0));assert.equal(q.nonfinite,0);assert.equal(q.clippedFrames,0);assert(q.monoLossDb>-2);assert(q.samplePeakDbfs<=0);assert(Number.isFinite(q.lufsEstimate));
  }
 });
+
+// Synthetic multisamples verify routing, not hardware fidelity or ROM playback.
+test('Legendary rack changes bass, lead and pads independently and preserves drums',()=>{
+ const result=evaluate(`(()=>{const base={style:'Psytrance',bpm:148,seconds:10,seed:12345,masterpiece:true,exactDuration:true};const bank={roots:[36,48,60,72,84].map(note=>({note,data:Float32Array.from({length:24000},(_,i)=>.3*Math.sin(i*.05)*Math.min(1,i/120,(23999-i)/240))}))};const rack={bass:bank,lead:bank,stabs:bank};const sig=(stem,machineSamples)=>{const e=makeEngine({...base,stem,machineSamples},8000);let hash=0,peak=0;for(let i=0;i<e.total;i+=4096){const [l,r]=e.block(Math.min(4096,e.total-i),true);for(let j=0;j<l.length;j++){if(!Number.isFinite(l[j])||!Number.isFinite(r[j]))throw Error('Nonfinite rack');peak=Math.max(peak,Math.abs(l[j]),Math.abs(r[j]));hash=(Math.imul(hash,31)+Math.round(l[j]*1e6))|0}}return {hash,peak}};return ['bass','lead','pads','kick','drums'].map(s=>({stem:s,a:sig(s),b:sig(s,rack)}));})()`);for(const {stem,a,b} of result){assert.ok(b.peak>0&&b.peak<=1);if(stem==='kick'||stem==='drums')assert.equal(a.hash,b.hash,stem);else assert.notEqual(a.hash,b.hash,stem);}
+});
