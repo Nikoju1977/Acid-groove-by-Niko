@@ -14,9 +14,9 @@ async function startMissingBankFixture(){
   const server=http.createServer(async(req,res)=>{
     const pathname=new URL(req.url,'http://127.0.0.1').pathname;
     const asset=pathname==='/'?'index.html':pathname.slice(1);
-    const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+    const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.mjs':'text/javascript'};
     const type=mime[path.extname(asset)];
-    if(req.method!=='GET'||!type||!/^[a-zA-Z0-9._-]+$/.test(asset)){res.writeHead(404).end();return;}
+    if(req.method!=='GET'||!type||!(/^[a-zA-Z0-9._-]+$/.test(asset)||asset==='legendary/engine.mjs')){res.writeHead(404).end();return;}
     if(asset==='instrument-txclavi.js'){failedRequests++;res.writeHead(404).end();return;}
     try {const bytes=await fs.readFile(path.join(sources,asset));res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(bytes);}
     catch {res.writeHead(404).end();}
@@ -55,7 +55,9 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert.match(await page.locator('#artistMatches').textContent(),/1 inspiration/);
     await page.locator('#inspiration').selectOption('genetrick');
     assert.equal(await page.locator('#autoStyle').inputValue(),'Progressive Psy');
-    await page.locator('summary').click();
+    await page.locator('#trackSettingsSummary').click();
+    assert(await page.locator('#legendaryRackSummary').isVisible());
+    assert.equal(await page.locator('#rackPalette').inputValue(),'auto');
     assert.equal(await page.locator('#autoBpm').inputValue(),'138');
     assert.equal(await page.locator('#soundBank').inputValue(),'Psy Precision');
     await page.locator('#artistSearch').fill('nom absent');
@@ -127,6 +129,7 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert.equal(technoWav.readUInt32LE(40),44100*2*3*10);
     assert(technoWav.subarray(44,100000).some(x=>x!==0));
     if(process.env.NIKO_TEST_EXPORTS)await fs.writeFile(process.env.NIKO_TEST_EXPORTS+'/niko-techno.wav',technoWav);
+    await page.locator('#rackPalette').selectOption('native');
     await page.locator('#instrumentBank').selectOption('piano');
     await start();
     await page.locator('#instrumentBank').selectOption('vibes');
@@ -142,6 +145,7 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     assert.equal(mp3[10+mp3[9]],255);
     assert(mp3.length>100000);
     // Real candidate screening, report and exact approved seed replay.
+    await page.locator('#rackPalette').selectOption('auto');
     await page.locator('#autoStyle').selectOption('Acidcore');
     await page.locator('#instrumentBank').selectOption('original');
     await page.locator('#exportFormat').selectOption('wav24');
@@ -167,6 +171,7 @@ const base = process.env.NIKO_BASE || 'http://127.0.0.1:8765/';
     for(const id of ['txclavi','txpiano','latelybass']) {
       assert.equal(await page.locator('#instrumentBank option[value="'+id+'"]').evaluate(option=>option.disabled),false,id);
     }
+    await page.locator('#rackPalette').selectOption('native');
     await page.locator('#autoStyle').selectOption('Industrial Techno');
     await page.locator('#soundBank').selectOption('Studio');
     await page.locator('#autoSeed').fill('1977');
