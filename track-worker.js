@@ -312,6 +312,47 @@ function psyBeautifier(sr,bpm,controls={},role='lead'){
   this.l=x+wetL*width;this.r=y+wetR*width;
  }};
 }
+// MASTERPIECE X: role-specific adaptive harmonic texture, moving all-pass
+// diffusion, transient-sensitive dynamic presence and bounded stereo field.
+// No gain-normalization claim: the existing mix/master stages remain in charge.
+function psyMasterpieceX(sr,bpm,controls={},role='lead'){
+ const base=psyBeautifier(sr,bpm,controls,role);
+ const pct=(k,d)=>Number.isFinite(controls[k])?clamp(controls[k],0,100)/100:d;
+ const amount=pct('amount',.8),rich=pct('richness',.8),motion=pct('motion',.8),depth=pct('depth',.75);
+ const weight=role==='acid'?.55:role==='pads'?.85:role==='fx'?.65:1;
+ const a=amount*weight,coef=hz=>1-Math.exp(-tau*Math.min(hz,sr*.4)/sr);
+ const low=coef(420),mid=coef(3400),fast=coef(35),slow=coef(4),slew=coef(3);
+ const delay=Math.max(8,Math.round(sr*(role==='pads'?.017:.011)));
+ const ringL=new Float32Array(delay*2),ringR=new Float32Array(delay*2);
+ let ix=0,loL=0,loR=0,bL=0,bR=0,ef=0,es=0,phase=0,midPower=0,sidePower=0;
+ const inc=tau*bpm/(60*16*sr);
+ function read(buf,d){const t=(ix+buf.length-d)%buf.length,k=Math.floor(t);return buf[k]+(buf[(k+1)%buf.length]-buf[k])*(t-k);}
+ return {l:0,r:0,run(l,r,energy=1){
+  if(!a){this.l=l;this.r=r;return;}
+  base.run(l,r,energy);l=base.l;r=base.r;
+  loL+=(l-loL)*low;loR+=(r-loR)*low;
+  const hL=l-loL,hR=r-loR;
+  bL+=(hL-bL)*mid;bR+=(hR-bR)*mid;
+  const e=Math.max(Math.abs(hL),Math.abs(hR));ef+=(e-ef)*fast;es+=(e-es)*slow;
+  const onset=clamp((ef-es)*7,0,1),tension=clamp(energy,0,1);
+  phase+=inc;if(phase>=tau)phase-=tau;
+  const mod=Math.sin(phase),mod2=Math.cos(phase);
+  // Odd harmonics blended in parallel; bounded cubic avoids hard clipping.
+  const sh=x=>{const z=clamp(x,-.8,.8);return z*(1-2*z*z);};
+  const sat=a*rich*(.045+.035*tension)*(1-.55*onset);
+  const tilt=a*motion*.10*mod*(1-.5*onset);
+  const x=l+sat*(sh(bL)-bL)+tilt*(hL-bL);
+  const y=r+sat*(sh(bR)-bR)+tilt*(hR-bR);
+  // Short independently modulated reflections, fed only by upper harmonics.
+  const dl=read(ringL,delay*(.72+.12*motion*mod)),dr=read(ringR,delay*(1.12+.12*motion*mod2));
+  ringL[ix]=clamp(bL*.75+dr*.18,-1,1);ringR[ix]=clamp(bR*.75+dl*.18,-1,1);ix=(ix+1)%ringL.length;
+  const wet=a*depth*(.09+.10*(1-tension))*(1-.65*onset);
+  const m=(x+y)*.5,side=(x-y)*.5+(dl-dr)*wet;
+  midPower+=(m*m-midPower)*slew;sidePower+=(side*side-sidePower)*slew;
+  const cap=sidePower>midPower*.70?Math.sqrt((midPower*.70+1e-10)/(sidePower+1e-10)):1;
+  this.l=m+side*cap;this.r=m-side*cap;
+ }};
+}
 function productionBus(sr,index,trim=0,correction=null){
  const [hpHz,split,lowDb,highDb,threshold,ratio]=MIX_EQ[index],hp=1-Math.exp(-tau*hpHz/sr),lp=1-Math.exp(-tau*Math.min(split,sr*.4)/sr),attack=1-Math.exp(-1/(.008*sr)),release=1-Math.exp(-1/(.12*sr)),lowGain=10**(lowDb/20),highGain=10**(highDb/20),gain=10**(clamp(Number.isFinite(+trim)?+trim:0,-18,6)/20);
  let dcL=0,dcR=0,loL=0,loR=0,env=0,comp=1,auto=1,eqL=0,eqR=0;const eqCoef=1-Math.exp(-tau*180/sr),cut=10**(clamp(Number(correction?.lowDb)||0,-3,0)/20),trimGain=10**(clamp(Number(correction?.gainDb)||0,-4,3)/20);
@@ -1256,7 +1297,7 @@ const labPatch=mp?soundPatch(opts.acidPatch):null,design=mp?designControls(opts.
 const masterXL=mp&&!opts.stem&&!opts.captureMidi?masterXEQ(sr,opts.masterXCorrection):null,masterXR=masterXL?masterXEQ(sr,opts.masterXCorrection):null;
 const acousticLead=mp&&!opts.captureMidi?acoustic4D(sr,q.bpm,opts.acoustic4D,0):null,acousticPad=mp&&!opts.captureMidi?acoustic4D(sr,q.bpm,opts.acoustic4D,.37):null;
 const fusionX=mp&&!opts.captureMidi?neuroGranularFusion(sr,q.bpm,q.seed,opts.fusionX):null;
-const beauty=mp&&fam==='psy'&&!opts.captureMidi&&opts.psyBeauty?.enabled?['acid','lead','pads'].map(role=>psyBeautifier(sr,q.bpm,opts.psyBeauty,role)):null;
+const beauty=mp&&fam==='psy'&&!opts.captureMidi&&opts.psyBeauty?.enabled?['acid','lead','pads'].map(role=>(opts.psyBeauty.masterpiece===true?psyMasterpieceX:psyBeautifier)(sr,q.bpm,opts.psyBeauty,role)):null;
 const psyFM=mp&&fam==='psy'&&!opts.captureMidi&&opts.psyFM?.enabled?psyFMVoice(sr,q.bpm,q.seed,opts.psyFM):null;
 const psyDialogue=!!(mp&&fam==='psy'&&opts.psyDialogue===true);let lastPsyLead=root+24;
 const psyMotion=mp&&fam==='psy'&&!opts.captureMidi&&opts.psyMotion?.enabled?psyMotionVoice(sr,q.bpm,q.seed,opts.psyMotion):null;
