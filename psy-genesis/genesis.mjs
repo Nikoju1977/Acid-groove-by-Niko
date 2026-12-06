@@ -183,7 +183,41 @@ export function matchLevel(a,b,target=.11){
 function add(dst,src,offset,gain=1){for(let i=0;i<src.length&&i+offset<dst.length;i++)dst[i+offset]+=src[i]*gain;}
 function kick(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr;ph+=TAU*(hz+125*Math.exp(-t*105)+55*Math.exp(-t*390))/sr;a[i]=Math.sin(ph)*Math.exp(-t/(beat*.105))*Math.max(0,Math.min(1,t*1700,(n-i-1)/(sr*.014)))*.82;}return a;}
 function bass(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr,ph=TAU*hz*t;a[i]=(.8*Math.sin(ph)+.28*Math.sin(ph*2)+.14*Math.sin(ph*3)+.09*Math.sin(ph*4)+.04*Math.sin(ph*5))*.67*Math.max(0,Math.min(1,t/.003,(n-i-1)/(sr*.009)))*Math.exp(-t/(beat*.33));}return a;}
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={}}={}){
+// V7: deterministic masking proxy, frequency-dependent stereo placement and
+// transient-aware ambience. These are engineering heuristics, not a hearing model.
+export function psychoMix(sr,{amount=0,width=.65,presence=.55}={}){
+ const safe=(v,def)=>clamp(Number.isFinite(v)?v:def,0,1);
+ const a=safe(amount,0),w=safe(width,.65),p=safe(presence,.55);
+ const coeff=hz=>1-Math.exp(-TAU*Math.min(hz,sr*.4)/sr);
+ const low=coeff(220),mid=coeff(2200),attack=1-Math.exp(-1/(sr*.006)),release=1-Math.exp(-1/(sr*.09));
+ let ll=0,lh=0,rl=0,rh=0,le=0,re=0,ke=0,fast=0,slow=0,sp=0,mp=0;
+ const metrics={maxReplyCutDb:0,maxLeadCutDb:0,maxAmbienceDuckDb:0};
+ return {active:a>0,metrics,l:0,r:0,run(lead,reply,kick,bass,echoL,echoR,pan){
+  if(!a){this.l=lead*(.92+pan)+reply*.65+echoL;this.r=lead*(.65-pan)+reply*.92+echoR;return;}
+  ll+=(lead-ll)*low;lh+=(lead-lh)*mid;rl+=(reply-rl)*low;rh+=(reply-rh)*mid;
+  const lm=lh-ll,rm=rh-rl;
+  const follow=(old,v)=>old+(v-old)*(v>old?attack:release);
+  le=follow(le,Math.abs(lm));re=follow(re,Math.abs(rm));ke=follow(ke,Math.abs(kick)+Math.abs(bass)*.3);
+  const overlap=clamp(Math.min(le,re)/.025,0,1);
+  const leadCut=a*.18*overlap*clamp(re/(le+re+1e-8),0,1);
+  const replyCut=a*.55*overlap*clamp(le/(le+re+1e-8),0,1);
+  const lowCut=a*.28*clamp(ke/.15,0,1);
+  const x=lead-lm*leadCut-ll*lowCut+(lead-lh)*a*p*.08;
+  const y=reply-rm*replyCut-rl*lowCut;
+  const peak=Math.max(Math.abs(x),Math.abs(y));fast+=(peak-fast)*attack;slow+=(peak-slow)*release;
+  const onset=clamp((fast-slow)*12,0,1),duck=1-a*.55*onset;
+  let m=(x+y)*.785+(echoL+echoR)*.5*duck;
+  let side=((x-y)*.135+x*pan+(echoL-echoR)*.5*duck)*(1+a*(w-.5)*.8);
+  mp+=(m*m-mp)*release;sp+=(side*side-sp)*release;
+  const cap=sp>mp*.65?Math.sqrt((mp*.65+1e-12)/(sp+1e-12)):1;
+  side*=1-a*(1-cap);
+  this.l=m+side;this.r=m-side;
+  metrics.maxReplyCutDb=Math.max(metrics.maxReplyCutDb,-20*Math.log10(1-replyCut));
+  metrics.maxLeadCutDb=Math.max(metrics.maxLeadCutDb,-20*Math.log10(1-leadCut));
+  metrics.maxAmbienceDuckDb=Math.max(metrics.maxAmbienceDuckDb,-20*Math.log10(duck));
+ }};
+}
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={}}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
@@ -199,17 +233,22 @@ export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=
  }
  const left=new Float32Array(n),right=new Float32Array(n);
  const wet=clamp(Number.isFinite(space)?space:0,0,.65),dL=new Float32Array(Math.max(1,Math.round(sr*beat*.75))),dR=new Float32Array(Math.max(1,Math.round(sr*beat*.5))),hp=1-Math.exp(-TAU*360/sr),lp=1-Math.exp(-TAU*Math.min(4800,sr*.4)/sr);
- let il=0,ir=0,low=0,dl=0,dr=0;
+ let il=0,ir=0,low=0,dl=0,dr=0;const stage=psychoMix(sr,psycho);
  for(let i=0;i<n;i++){
   const center=tracks.kick[i]+tracks.bass[i]+tracks.hat[i]*.7,lead=tracks.lead[i],reply=tracks.reply[i],signal=lead+reply;
   low+=(signal-low)*hp;const hi=signal-low;dl+=(dL[il]-dl)*lp;dr+=(dR[ir]-dr)*lp;
   dL[il]=hi*.55+dr*.27;dR[ir]=hi*.45+dl*.27;il=(il+1)%dL.length;ir=(ir+1)%dR.length;
   const pan=.10*Math.sin(TAU*i/(sr*beat*16)),duck=1-.65*Math.min(1,Math.abs(signal)*3),fade=Math.max(0,Math.min(1,(n-i-1)/(sr*.035)));
-  left[i]=center+lead*(.92+pan)+reply*.65+dl*wet*duck*fade;
-  right[i]=center+lead*(.65-pan)+reply*.92+dr*wet*duck*fade;
+  if(stage.active){
+   stage.run(lead,reply,tracks.kick[i],tracks.bass[i],dl*wet*duck*fade,dr*wet*duck*fade,pan);
+   left[i]=center+stage.l;right[i]=center+stage.r;
+  }else{
+   left[i]=center+lead*(.92+pan)+reply*.65+dl*wet*duck*fade;
+   right[i]=center+lead*(.65-pan)+reply*.92+dr*wet*duck*fade;
+  }
  }
  let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=Math.min(1,.89/Math.max(peak,1e-9));for(let i=0;i<n;i++){left[i]*=gain;right[i]*=gain;}
- return {left,right,tracks,sr,bpm,bars,patch:p};
+ return {left,right,tracks,sr,bpm,bars,patch:p,psychoReport:{enabled:stage.active,...stage.metrics}};
 }
 // Technical shortlist, not a predictor of musical taste. Each family is
 // assessed on an actual four-bar arrangement at the same seed and tempo.
