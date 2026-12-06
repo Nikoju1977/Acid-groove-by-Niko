@@ -262,24 +262,42 @@ export function composePhrases({seed=1977,bars=16,profile='journey',variation=.6
  }
  return {profile,seed:seed>>>0,motif,sections,events:events.sort((a,b)=>a.bar-b.bar||a.step-b.step||a.voice.localeCompare(b.voice))};
 }
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={},composition={}}={}){
+// Hybrid sample playback: resample to render rate, crop and fade to fit the slot.
+export function sampleVoice(sample,{sr=44100,seconds=.1,pitch=1,highpass=0,peak=.2}={}){
+ const n=Math.max(1,Math.round(sr*seconds)),out=new Float32Array(n);
+ if(!sample||!(sample.pcm instanceof Float32Array)||!Number.isFinite(sample.sr)||sample.sr<8000||sample.sr>192000||!sample.pcm.length)return out;
+ const step=sample.sr/sr*clamp(pitch,.25,4),hp=1-Math.exp(-TAU*Math.max(0,highpass)/sr);
+ const anti=1-Math.exp(-TAU*Math.min(sr*.38,sample.sr*.38/Math.max(1,pitch))/sr);
+ let z=0,low=0,max=0;
+ for(let i=0;i<n;i++){const pos=i*step,k=Math.floor(pos);if(k>=sample.pcm.length)break;const f=pos-k,x=(sample.pcm[k]||0)*(1-f)+(sample.pcm[Math.min(sample.pcm.length-1,k+1)]||0)*f;z+=(x-z)*anti;low+=(z-low)*hp;
+ const fade=Math.max(0,Math.min(1,i/(sr*.0015),(n-1-i)/(sr*.008),(sample.pcm.length-pos)/Math.max(1,step*sr*.005)));
+ out[i]=(highpass>0?z-low:z)*fade;max=Math.max(max,Math.abs(out[i]));}
+ const gain=Math.min(8,peak/Math.max(max,1e-8));for(let i=0;i<n;i++)out[i]*=gain;return out;
+}
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={},composition={},sampleKit=null}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
- const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
+ const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat','clap'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
+ const kit=sampleKit||{},amount=clamp(Number.isFinite(kit.amount)?kit.amount:.6,0,1),slot=beat*.2275;
+ if(kit.kick&&amount){const click=sampleVoice(kit.kick,{sr,seconds:Math.min(slot,.055),highpass:650,peak:.24});for(let i=0;i<click.length;i++)k[i]=clamp(k[i]+click[i]*amount,-.9,.9);}
+ if(kit.bass&&amount){const reference=Number.isFinite(kit.bassHz)?clamp(kit.bassHz,20,500):55,alt=sampleVoice(kit.bass,{sr,seconds:slot,pitch:root/reference,peak:.55});for(let i=0;i<b.length;i++)b[i]=b[i]*(1-amount)+alt[i]*amount;}
+ const sampledHat=kit.hat&&amount?sampleVoice(kit.hat,{sr,seconds:beat*.42,highpass:2500,peak:.14}):null;
+ const sampledClap=kit.clap&&amount?sampleVoice(kit.clap,{sr,seconds:beat*.65,highpass:220,peak:.2}):null;
  const note=(degree,reply=false,variant=0,duration=reply?.5:.72)=>{const id=degree+':'+reply+':'+variant+':'+duration.toFixed(3);if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant,modulation});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant}):null;cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
  const score=composePhrases({seed,bars,profile:composition.profile??'classic',variation:composition.variation}),byStep=new Map();for(const ev of score.events){const id=ev.bar*16+ev.step;if(!byStep.has(id))byStep.set(id,[]);byStep.get(id).push(ev);}
  for(let bar=0;bar<bars;bar++)for(let step=0;step<16;step++){
   const offset=Math.round((bar*4+step/4)*beat*sr);
   if(step%4===0)add(tracks.kick,k,offset);
   else add(tracks.bass,b,offset,[0,.78,.70,.74][step%4]);
-  if(step%4===2){const hn=Math.round(sr*.042),h=new Float32Array(hn);let prev=0;for(let i=0;i<hn;i++){const v=r()*2-1;h[i]=(v-prev)*Math.exp(-i/(sr*.011))*.12;prev=v;}add(tracks.hat,h,offset);}
+  if(step%4===2){const hn=Math.round(sr*.042),h=new Float32Array(hn);let prev=0;for(let i=0;i<hn;i++){const v=r()*2-1;h[i]=(v-prev)*Math.exp(-i/(sr*.011))*.12;prev=v;}add(tracks.hat,h,offset,sampledHat?1-amount:1);if(sampledHat)add(tracks.hat,sampledHat,offset,amount);}
+  if(sampledClap&&step%8===4)add(tracks.clap,sampledClap,offset,amount*.65);
   for(const ev of byStep.get(bar*16+step)||[])add(tracks[ev.voice],note(ev.degree,ev.voice==='reply',ev.variant,ev.duration),offset,(ev.voice==='lead'?.34:.23)*ev.velocity);
  }
  const left=new Float32Array(n),right=new Float32Array(n);
  const wet=clamp(Number.isFinite(space)?space:0,0,.65),dL=new Float32Array(Math.max(1,Math.round(sr*beat*.75))),dR=new Float32Array(Math.max(1,Math.round(sr*beat*.5))),hp=1-Math.exp(-TAU*360/sr),lp=1-Math.exp(-TAU*Math.min(4800,sr*.4)/sr);
  let il=0,ir=0,low=0,dl=0,dr=0;const stage=psychoMix(sr,psycho);
  for(let i=0;i<n;i++){
-  const center=tracks.kick[i]+tracks.bass[i]+tracks.hat[i]*.7,lead=tracks.lead[i],reply=tracks.reply[i],signal=lead+reply;
+  const center=tracks.kick[i]+tracks.bass[i]+tracks.hat[i]*.7+tracks.clap[i]*.65,lead=tracks.lead[i],reply=tracks.reply[i],signal=lead+reply;
   low+=(signal-low)*hp;const hi=signal-low;dl+=(dL[il]-dl)*lp;dr+=(dR[ir]-dr)*lp;
   dL[il]=hi*.55+dr*.27;dR[ir]=hi*.45+dl*.27;il=(il+1)%dL.length;ir=(ir+1)%dR.length;
   const pan=.10*Math.sin(TAU*i/(sr*beat*16)),duck=1-.65*Math.min(1,Math.abs(signal)*3),fade=Math.max(0,Math.min(1,(n-i-1)/(sr*.035)));

@@ -1,0 +1,44 @@
+{
+  "license": "CC0-1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://github.com/LMMS/assets",
+  "revision": "bc09e0745c69c73bd6c3112122031e4963ce3876",
+  "files": [
+    {
+      "id": "kick-click",
+      "file": "kick-click.flac",
+      "upstream": "Samples/Sample library/Drums/Kicks/Click Kick.flac",
+      "gitBlobSha": "a6f0d1fb10a4e79161f27fd729864457f8a5582a"
+    },
+    {
+      "id": "kick-dry",
+      "file": "kick-dry.flac",
+      "upstream": "Samples/Sample library/Drums/Kicks/Dry Kick 3.flac",
+      "gitBlobSha": "97845325fd79c5c3f72127d44bd5f7f4fba1568e"
+    },
+    {
+      "id": "hat-ds",
+      "file": "hat-ds.flac",
+      "upstream": "Samples/Sample library/Drums/Hi-hats/DS CHH 1.flac",
+      "gitBlobSha": "59f5f9ad4aac6890cdefb3bd6a6a4123e988337b"
+    },
+    {
+      "id": "hat-sfm",
+      "file": "hat-sfm.flac",
+      "upstream": "Samples/Sample library/Drums/Hi-hats/SFM CHH.flac",
+      "gitBlobSha": "e947b88dd3cf75496ba6e5458bd62fc7dcf34355"
+    },
+    {
+      "id": "clap-short",
+      "file": "clap-short.flac",
+      "upstream": "Samples/Sample library/Drums/Claps/Short Clap.flac",
+      "gitBlobSha": "30a803bc6f71685121b17649c1bcc770a2418981"
+    },
+    {
+      "id": "clap-noise",
+      "file": "clap-noise.flac",
+      "upstream": "Samples/Sample library/Drums/Claps/Noise Clap.flac",
+      "gitBlobSha": "fe9dcee8fb3ab4bf0ad7ec356150227b894326f1"
+    }
+  ]
+}
