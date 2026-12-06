@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test psy-genesis/genesis.test.mjs
+      - run: node --test psy-genesis/genesis.test.mjs psy-genesis/long-bridge.test.mjs
       - name: Render 16-bar audition
         run: |
           mkdir -p genesis-audio

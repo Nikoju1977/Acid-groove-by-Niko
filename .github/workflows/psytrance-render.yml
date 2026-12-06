@@ -5,6 +5,8 @@ on:
     paths:
       - 'psytrance/**'
       - 'track-worker.js'
+      - 'genesis-track-worker.js'
+      - 'psy-genesis/long-bridge.mjs'
       - '.github/workflows/psytrance-render.yml'
 permissions:
   contents: read
@@ -29,6 +31,8 @@ jobs:
           ffmpeg -version
           ffmpeg -hide_banner -filters | grep loudnorm
       - run: node --max-old-space-size=4096 psytrance/render-gate.mjs
+        env:
+          NIKO_GENESIS_RENDER: '1'
       - name: Measure loudness
         run: |
           ffmpeg -hide_banner -nostdin -i psy-render/NIKO-Full-On-7min.wav -af loudnorm=I=-11:TP=-1.5:LRA=9:print_format=json -f null - 2> psy-render/loudness.txt || { cat psy-render/loudness.txt; exit 1; }
