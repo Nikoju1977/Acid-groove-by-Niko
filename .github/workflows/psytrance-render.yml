@@ -1,0 +1,29 @@
+name: Psytrance 420-second render
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'psytrance/**'
+      - 'track-worker.js'
+      - '.github/workflows/psytrance-render.yml'
+permissions:
+  contents: read
+concurrency:
+  group: psy-render-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --max-old-space-size=4096 psytrance/render-gate.mjs
+      - run: ffmpeg -hide_banner -nostdin -i psy-render/NIKO-Full-On-7min.wav -af loudnorm=I=-11:TP=-1.5:LRA=9:print_format=json -f null - 2> psy-render/loudness.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NIKO-Full-On-7min
+          path: psy-render/
+          retention-days: 7
