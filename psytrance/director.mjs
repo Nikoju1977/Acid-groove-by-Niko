@@ -24,7 +24,7 @@ export function planSet({style="Full On Psy",seed=1977,count=4,minutes=7,arc="jo
  const bpm=Math.round(clip(p.bpm+Math.round((energy-.65)*8)+Math.round(identity()*2-1),90,300));
  const key=(Math.floor(identity()*12)+i*5)%12;
  const trackSeed=Math.floor(timbre()*4294967296)||1;
- tracks.push({number:i+1,revision,energy:Number(energy.toFixed(3)),title:String(title).slice(0,100)+" "+String(i+1).padStart(2,"0"),opts:{style,bpm,key,seed:trackSeed,seconds:Math.round(minutes*60),exactDuration:true,masterpiece:true,adaptiveMix:true,masterX:true}});
+ tracks.push({number:i+1,revision,energy:Number(energy.toFixed(3)),title:String(title).slice(0,100)+" "+String(i+1).padStart(2,"0"),opts:{style,bpm,key,seed:trackSeed,seconds:Math.round(minutes*60),exactDuration:true,masterpiece:true,energy:Math.round(energy*100),complexity:Math.round(45+45*energy),analog:Math.round(p.drive*100),master:'Club',adaptiveMix:true,masterX:true}});
  }
  return {schema:"niko-psy-set-v1",artist:String(artist).slice(0,100),label:"Studio Niko",title:String(title).slice(0,100),style,seed,arc,tracks};
 }
