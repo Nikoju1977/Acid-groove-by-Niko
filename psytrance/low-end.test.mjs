@@ -34,3 +34,13 @@ test('director enables distinct sound and form profiles',()=>{
  assert.equal(new Set(profiles.map(o=>JSON.stringify(o.psyMotion))).size,7);
  for(const opts of profiles){assert.ok(opts.psyMotion.enabled&&opts.granular.enabled&&opts.clarity.enabled);ctx.opts=opts;assert.equal(evalCode('plan(opts).form'),opts.form);}
 });
+
+test('FM is deterministic, bounded and responds to amount and musical time',()=>{
+ const run=(amount,offset,hz)=>{Object.assign(ctx,{amount,offset,hz});return Array.from(evalCode(`(()=>{const v=psyFMVoice(16000,145,1977,{amount,motion:90,mix:35});return Float32Array.from({length:3200},(_,i)=>v.run(hz,i/16000,offset+i/16000,.9));})()`));};
+ const a=run(75,0,440);assert.ok(a.every(Number.isFinite)&&a.every(x=>Math.abs(x)<=1)&&a.some(x=>Math.abs(x)>.5));assert.deepEqual(a,run(75,0,440));assert.notDeepEqual(a,run(0,0,440));assert.notDeepEqual(a,run(75,3,440));assert.ok(run(100,0,6000).every(Number.isFinite));
+});
+test('lead replies stay in scale and vary with the phrase',()=>{
+ const r=evalCode(`(()=>{const scale=[0,1,4,5,7,8,10],root=36;const notes=Array.from({length:8},(_,bar)=>scale.map(n=>psyReplyNote(root+24+n,root,scale,bar,15))).flat();return {valid:notes.every(n=>scale.includes(((n-root)%12+12)%12)),different:psyReplyNote(60,root,scale,0,7)!==psyReplyNote(60,root,scale,2,7)};})()`);
+ assert.equal(r.valid,true);assert.equal(r.different,true);
+ for(const opts of planSet().tracks.map(t=>t.opts)){assert.equal(opts.psyDialogue,true);assert.equal(opts.psyFM.enabled,true);}
+});
