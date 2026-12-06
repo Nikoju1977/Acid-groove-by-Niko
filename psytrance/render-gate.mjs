@@ -1,0 +1,32 @@
+import vm from 'node:vm';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {planSet} from './director.mjs';
+let output=null,preview=null,failure=null;
+const ctx=vm.createContext({Blob,self:{postMessage(m){
+ if(m.type==='done')output=m.blob;
+ if(m.type==='approvalPreview')preview=m;
+ if(m.type==='error')failure=m.message;
+ if(m.type==='progress'&&m.value%10===0)console.log(m.phase,m.value);
+}}});
+for(const p of ['machine-dsp.js','singularity-elite.js','track-worker.js'])vm.runInContext(fs.readFileSync(new URL('../'+p,import.meta.url),'utf8'),ctx);
+const opts=planSet({count:1,minutes:7,style:'Full On Psy',seed:1977}).tracks[0].opts;
+ctx.message={type:'approvalPreview',opts};
+vm.runInContext('self.onmessage({data:message})',ctx);
+if(failure)throw Error(failure);assert.ok(preview?.blob?.size>0,'Expected preview');
+ctx.message={type:'render',format:'wav24',opts:{...opts,seed:preview.seed,mixCorrection:preview.mixReport?.correction??null,masterXCorrection:preview.masterXReport?.correction??null}};
+vm.runInContext('self.onmessage({data:message})',ctx);
+if(failure)throw Error(failure);assert.ok(output,'Expected master WAV');
+const wav=Buffer.from(await output.arrayBuffer());
+assert.equal(wav.toString('ascii',0,4),'RIFF');assert.equal(wav.readUInt16LE(22),2);
+assert.equal(wav.readUInt32LE(24),44100);assert.equal(wav.readUInt16LE(34),24);
+assert.equal(wav.readUInt32LE(40),420*44100*6);assert.equal(wav.length,44+420*44100*6);
+let peak=0,power=0,clips=0,quietSeconds=0,secondPower=0;
+for(let i=44,n=0;i<wav.length;i+=3,n++){
+ const s=wav.readIntLE(i,3)/8388608;peak=Math.max(peak,Math.abs(s));power+=s*s;secondPower+=s*s;if(Math.abs(s)>=.99999)clips++;
+ if(n%88200===88199){if(secondPower/88200<1e-8)quietSeconds++;secondPower=0;}
+}
+assert.ok(peak>.01&&peak<1);assert.equal(clips,0);assert.ok(quietSeconds<42);
+fs.mkdirSync('psy-render',{recursive:true});fs.writeFileSync('psy-render/NIKO-Full-On-7min.wav',wav);
+fs.writeFileSync('psy-render/metrics.json',JSON.stringify({seconds:420,rate:44100,bits:24,peakDbfs:20*Math.log10(peak),rmsDbfs:10*Math.log10(power/(420*88200)),clips,quietSeconds,artisticQuality:'not assessed'},null,2));
+console.log('Full render gate passed');
