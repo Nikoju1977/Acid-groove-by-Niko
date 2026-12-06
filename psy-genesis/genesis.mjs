@@ -1,5 +1,6 @@
 // NIKO PSY GENESIS — original experimental instrument laboratory.
 import {factorySound,factoryProfiles} from './factory-bank.mjs';
+import {prepareSample,matchPolarity} from './sample-analysis.mjs';
 const TAU=2*Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const families=['Liquid','Formant','Cosmic','Metallic','Laser','Organic','Shamanic','Acid'];
 export const topologies=['Parallel PM','Formant bank','Vector morph','Serial PM','Pitch sweep','Ring modulation','Additive ensemble','Phase distortion'];
@@ -284,8 +285,21 @@ export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=
  if(factoryAmount){for(const [target,role] of [[k,'kick'],[b,'bass']]){const alt=makeFactory(role);for(let i=0;i<target.length;i++)target[i]=target[i]*(1-factoryAmount)+(alt[i]||0)*factoryAmount;}}
  const factoryFX=factoryAmount?{laser:makeFactory('laser',root*4),squelch:makeFactory('squelch',root*4),forest:makeFactory('forest',root*4),riser:makeFactory('riser',root*4),atmosphere:makeFactory('atmosphere',root*4)}:null;
  const kit=sampleKit||{},amount=clamp(Number.isFinite(kit.amount)?kit.amount:.6,0,1),slot=beat*.2275;
- if(kit.kick&&amount){const click=sampleVoice(kit.kick,{sr,seconds:Math.min(slot,.055),highpass:650,peak:.24});for(let i=0;i<click.length;i++)k[i]=clamp(k[i]+click[i]*amount,-.9,.9);}
- if(kit.bass&&amount){const reference=Number.isFinite(kit.bassHz)?clamp(kit.bassHz,20,500):55,alt=sampleVoice(kit.bass,{sr,seconds:slot,pitch:root/reference,peak:.55});for(let i=0;i<b.length;i++)b[i]=b[i]*(1-amount)+alt[i]*amount;}
+ const sampleReport={};
+ if(kit.kick&&amount){
+  const prepared=prepareSample(kit.kick,{role:'kick'});sampleReport.kick=prepared.report;
+  if(kit.kickMode==='full'){
+   const estimate=prepared.report.confidence>=.8?prepared.report.hz:null,reference=Number.isFinite(kit.kickHz)&&kit.kickHz>0?kit.kickHz:estimate;
+   const alt=sampleVoice(prepared,{sr,seconds:slot,pitch:reference?clamp(root/reference,.5,2):1,peak:.82}),phase=matchPolarity(k,alt,sr);sampleReport.kick.polarity=phase;sampleReport.kick.tuned=!!reference;
+   for(let i=0;i<k.length;i++)k[i]=k[i]*(1-amount)+(alt[i]||0)*amount*phase.sign;
+  }else{const click=sampleVoice(prepared,{sr,seconds:Math.min(slot,.055),highpass:650,peak:.24});for(let i=0;i<click.length;i++)k[i]=clamp(k[i]+click[i]*amount,-.9,.9);}
+ }
+ if(kit.bass&&amount){
+  const prepared=prepareSample(kit.bass,{role:'bass'}),estimate=prepared.report.confidence>=.8?prepared.report.hz:null,reference=kit.autoBass&&estimate?estimate:Number.isFinite(kit.bassHz)?clamp(kit.bassHz,20,500):55;
+  const alt=sampleVoice(prepared,{sr,seconds:slot,pitch:clamp(root/reference,.5,2),peak:.55}),phase=matchPolarity(b,alt,sr);
+  sampleReport.bass={...prepared.report,referenceHz:reference,polarity:phase};
+  for(let i=0;i<b.length;i++)b[i]=b[i]*(1-amount)+(alt[i]||0)*amount*phase.sign;
+ }
  const sampledHat=kit.hat&&amount?sampleVoice(kit.hat,{sr,seconds:beat*.42,highpass:2500,peak:.14}):null;
  const sampledClap=kit.clap&&amount?sampleVoice(kit.clap,{sr,seconds:beat*.65,highpass:220,peak:.2}):null;
  const note=(degree,reply=false,variant=0,duration=reply?.5:.72)=>{const id=degree+':'+reply+':'+variant+':'+duration.toFixed(3);if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant,modulation});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant}):null;const shaped=textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant});
@@ -323,7 +337,7 @@ export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=
   }
  }
  let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=Math.min(1,.89/Math.max(peak,1e-9));for(let i=0;i<n;i++){left[i]*=gain;right[i]*=gain;}
- return {left,right,tracks,sr,bpm,bars,patch:p,psychoReport:{enabled:stage.active,...stage.metrics},compositionReport:score};
+ return {left,right,tracks,sr,bpm,bars,patch:p,psychoReport:{enabled:stage.active,...stage.metrics},compositionReport:score,sampleReport};
 }
 // Technical shortlist, not a predictor of musical taste. Each family is
 // assessed on an actual four-bar arrangement at the same seed and tempo.
