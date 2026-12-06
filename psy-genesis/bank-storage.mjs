@@ -39,3 +39,15 @@ async function transact(mode,fn){const db=await openBank();try{return await new 
 export async function saveBank(items,selection){const entries=[...items];if(entries.length>MAX_FILES||bankBytes(entries)>MAX_PCM)throw Error('Limite de stockage atteinte');await transact('readwrite',s=>s.put({entries,selection},'snapshot'));}
 export async function readBank(){const x=await transact('readonly',s=>s.get('snapshot'));if(!x)return {entries:[],selection:{}};if(!Array.isArray(x.entries)||x.entries.length>MAX_FILES||bankBytes(x.entries)>MAX_PCM)throw Error('Banque locale invalide');return x;}
 export async function clearBank(){await transact('readwrite',s=>s.delete('snapshot'));}
+
+export function selectedBankKit(snapshot,selection=snapshot?.selection||{}){
+ const kit={},metadata={};
+ for(const role of ['kick','bass','hat','clap']){
+  const id=selection[role];if(!id)continue;
+  const entry=snapshot?.entries?.find(x=>x.id===id&&x.role===role),sample=entry?.sample;
+  if(!sample||!(sample.pcm instanceof Float32Array)||!Number.isFinite(sample.sr)||sample.sr<8000||sample.sr>192000||sample.pcm.length<64||sample.pcm.length>sample.sr*2||!sample.pcm.every(Number.isFinite))throw Error('Sample local invalide : '+role);
+  kit[role]={pcm:sample.pcm.slice(),sr:sample.sr};
+  metadata[role]={id,name:String(entry.name).slice(0,200),sr:sample.sr,frames:sample.pcm.length};
+ }
+ return {kit,metadata};
+}
