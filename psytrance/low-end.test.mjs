@@ -24,3 +24,13 @@ test('opt-in guard produces reproducible finite non-silent stereo and leaves non
  const a=sample(o);assert.ok(a.every(Number.isFinite));assert.ok(a.some(x=>Math.abs(x)>.001));assert.deepEqual(a,sample(o));assert.notDeepEqual(a,sample({...o,psyLowEnd:false}));
  const techno={...o,style:'Acid Techno'};assert.deepEqual(sample(techno),sample({...techno,psyLowEnd:false}));
 });
+
+test('psy motion voice is finite, reproducible, time-varying and sensitive to controls',()=>{
+ const run=(motion,color,offset)=>{ctx.motion=motion;ctx.color=color;ctx.offset=offset;return Array.from(evalCode(`(()=>{const sr=16000,v=psyMotionVoice(sr,145,1977,{motion,color,mix:40});return Float32Array.from({length:3200},(_,i)=>v.run((i*440/sr)%1,440,i/sr,offset+i/sr,.8));})()`));};
+ const a=run(85,75,0);assert.ok(a.every(Number.isFinite)&&a.some(x=>Math.abs(x)>.01)&&a.every(x=>Math.abs(x)<=1));assert.deepEqual(a,run(85,75,0));assert.notDeepEqual(a,run(15,20,0));assert.notDeepEqual(a,run(85,75,3));
+});
+test('director enables distinct sound and form profiles',()=>{
+ const profiles=['Goa Trance','Full On Psy','Progressive Psy','Forest Psy','Dark Psy','Hi-Tech Psy','Psycore'].map(style=>planSet({style,count:1}).tracks[0].opts);
+ assert.equal(new Set(profiles.map(o=>JSON.stringify(o.psyMotion))).size,7);
+ for(const opts of profiles){assert.ok(opts.psyMotion.enabled&&opts.granular.enabled&&opts.clarity.enabled);ctx.opts=opts;assert.equal(evalCode('plan(opts).form'),opts.form);}
+});
