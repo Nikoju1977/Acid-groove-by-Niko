@@ -18,7 +18,7 @@ export function patch(index=0,seed=1977){
  const family=index>>4,v=index&15,c=configs[family],r=random(seed^Math.imul(index+1,0x9e3779b1));
  return {index,name:families[family]+' '+String(v+1).padStart(2,'0'),family,topology:topologies[family],ratios:c.slice(0,3),indices:c.slice(3,6).map(x=>x*(.65+.7*r())),cut:c[6]*(.85+.3*r()),sweep:c[7]*(.8+.4*r()),res:c[8]*(.65+.3*r()),morph:.25+.65*r(),motion:.3+.65*r(),attack:family===6?.025:.003+.008*r(),release:.08+.22*r(),detune:2+10*r(),seed:seed>>>0};
 }
-export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8}={}){
+export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8,bpm=145,phrase=0}={}){
  if(![1,2,4,8].includes(oversample)||!Number.isFinite(hz)||hz<20||hz>5000||!Number.isFinite(seconds)||seconds<=0||seconds>4||!Number.isFinite(sr)||sr<8000||sr>96000)throw Error('Paramètres de note invalides');
  const os=oversample,rate=sr*os,n=Math.round(sr*seconds),out=new Float32Array(n),hold=Math.max(.02,seconds-p.release);
  const carrier=[0,0,0],mod=[0,0,0],r=random(p.seed^Math.round(hz)),phase=r()*TAU;
@@ -36,7 +36,7 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
   const t=j/rate;
   if((j&31)===0){
    env=Math.min(1,t/Math.max(.001,p.attack))*Math.exp(-Math.max(0,t-hold)/Math.max(.01,p.release*.24));
-   lfo=Math.sin(TAU*(.65+p.motion*3)*t+phase);
+   lfo=.72*Math.sin(TAU*(bpm/60)*t*(p.family===4?2:.5)+phase)+.28*Math.sin(TAU*(bpm/60)*t/4+phase+phrase*Math.PI/4);
    const cut=clamp(p.cut+p.sweep*Math.exp(-t*(p.family===4?15:4))*(.8+.2*lfo)+p.cut*.25*lfo,100,sr*.37);
    g=Math.tan(Math.PI*cut/rate);a1=1/(1+g*(g+k));a2=g*a1;a3=g*a2;
   }
@@ -75,11 +75,11 @@ export function matchLevel(a,b,target=.11){
 function add(dst,src,offset,gain=1){for(let i=0;i<src.length&&i+offset<dst.length;i++)dst[i+offset]+=src[i]*gain;}
 function kick(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr;ph+=TAU*(hz+125*Math.exp(-t*105)+55*Math.exp(-t*390))/sr;a[i]=Math.sin(ph)*Math.exp(-t/(beat*.105))*Math.max(0,Math.min(1,t*1700,(n-i-1)/(sr*.014)))*.82;}return a;}
 function bass(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr,ph=TAU*hz*t;a[i]=(.8*Math.sin(ph)+.28*Math.sin(ph*2)+.14*Math.sin(ph*3)+.09*Math.sin(ph*4)+.04*Math.sin(ph*5))*.67*Math.max(0,Math.min(1,t/.003,(n-i-1)/(sr*.009)))*Math.exp(-t/(beat*.33));}return a;}
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16}={}){
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
- const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};cache.set(id,synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85}));}return cache.get(id);};
+ const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};cache.set(id,synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant}));}return cache.get(id);};
  const theme=[0,2,3,2,4,3,1,0],replyPattern=[4,3,5,2];
  for(let bar=0;bar<bars;bar++)for(let step=0;step<16;step++){
   const offset=Math.round((bar*4+step/4)*beat*sr);
@@ -90,9 +90,34 @@ export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=
   if([3,11,15].includes(step)&&bar%4>=2)add(tracks.reply,note(replyPattern[bar%4],true),offset,.23);
  }
  const left=new Float32Array(n),right=new Float32Array(n);
- for(let i=0;i<n;i++){const center=tracks.kick[i]+tracks.bass[i]+tracks.hat[i]*.7;left[i]=center+tracks.lead[i]*.92+tracks.reply[i]*.65;right[i]=center+tracks.lead[i]*.65+tracks.reply[i]*.92;}
+ const wet=clamp(Number.isFinite(space)?space:0,0,.65),dL=new Float32Array(Math.max(1,Math.round(sr*beat*.75))),dR=new Float32Array(Math.max(1,Math.round(sr*beat*.5))),hp=1-Math.exp(-TAU*360/sr),lp=1-Math.exp(-TAU*Math.min(4800,sr*.4)/sr);
+ let il=0,ir=0,low=0,dl=0,dr=0;
+ for(let i=0;i<n;i++){
+  const center=tracks.kick[i]+tracks.bass[i]+tracks.hat[i]*.7,lead=tracks.lead[i],reply=tracks.reply[i],signal=lead+reply;
+  low+=(signal-low)*hp;const hi=signal-low;dl+=(dL[il]-dl)*lp;dr+=(dR[ir]-dr)*lp;
+  dL[il]=hi*.55+dr*.27;dR[ir]=hi*.45+dl*.27;il=(il+1)%dL.length;ir=(ir+1)%dR.length;
+  const pan=.10*Math.sin(TAU*i/(sr*beat*16)),duck=1-.65*Math.min(1,Math.abs(signal)*3),fade=Math.max(0,Math.min(1,(n-i-1)/(sr*.035)));
+  left[i]=center+lead*(.92+pan)+reply*.65+dl*wet*duck*fade;
+  right[i]=center+lead*(.65-pan)+reply*.92+dr*wet*duck*fade;
+ }
  let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=Math.min(1,.89/Math.max(peak,1e-9));for(let i=0;i<n;i++){left[i]*=gain;right[i]*=gain;}
  return {left,right,tracks,sr,bpm,bars,patch:p};
+}
+// Technical shortlist, not a predictor of musical taste. Each family is
+// assessed on an actual four-bar arrangement at the same seed and tempo.
+export function searchPatches({seed=1977,bpm=145,budget=16}={}){
+ const count=Math.max(8,Math.min(32,Math.round(budget/8)*8)),results=[];
+ for(let i=0;i<count;i++){
+  const index=(i%8)*16+Math.floor(i/8)*4+((seed>>>0)%4);
+  const x=renderLoop({index,seed,bpm,sr:16000,oversample:2,bars:4,space:0}),a=x.tracks.lead;
+  let e=0,peak=0,rough=0,low=0,lowE=0,prev=0,active=0;
+  const alpha=1-Math.exp(-TAU*180/16000);
+  for(const v of a){e+=v*v;peak=Math.max(peak,Math.abs(v));rough+=(v-prev)**2;prev=v;low+=(v-low)*alpha;lowE+=low*low;if(Math.abs(v)>.001)active++;}
+  const rms=Math.sqrt(e/a.length),crest=peak/Math.max(rms,1e-9),brightness=rough/Math.max(e,1e-9),lowRatio=lowE/Math.max(e,1e-9),activity=active/a.length;
+  const score=100-14*Math.abs(Math.log((rms+1e-8)/.045))-7*Math.abs(Math.log((brightness+1e-8)/.045))-25*lowRatio-4*Math.max(0,crest-8)-30*Math.max(0,.15-activity);
+  results.push({index,name:x.patch.name,topology:x.patch.topology,score,rms,crest,brightness,lowRatio,activity});
+ }
+ return results.sort((a,b)=>b.score-a.score||a.index-b.index);
 }
 export function matchStereo(a,b,target=.13){
  const stats=x=>{let e=0,peak=0;for(let i=0;i<x.left.length;i++){const l=x.left[i],r=x.right[i];e+=(l*l+r*r)*.5;peak=Math.max(peak,Math.abs(l),Math.abs(r));}return {rms:Math.sqrt(e/x.left.length),peak};};
