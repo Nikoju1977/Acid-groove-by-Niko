@@ -1,0 +1,26 @@
+name: Psy Genesis Lab
+on:
+  pull_request:
+    paths: ['psy-genesis/**', '.github/workflows/psy-genesis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test psy-genesis/genesis.test.mjs
+      - name: Render 16-bar audition
+        run: |
+          mkdir -p genesis-audio
+          node --input-type=module -e "import {renderLoop,wav} from './psy-genesis/genesis.mjs';import fs from 'node:fs';const a=renderLoop({index:0,bars:16});fs.writeFileSync('genesis-audio/NIKO-Genesis-16-bars.wav',Buffer.from(wav(a.left,a.right,a.sr)));for(const [k,v] of Object.entries(a.tracks))fs.writeFileSync('genesis-audio/'+k+'.wav',Buffer.from(wav(v,v,a.sr)));"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NIKO-Genesis-audition
+          path: genesis-audio/
+          retention-days: 7
