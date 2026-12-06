@@ -27,7 +27,7 @@ test('Masterpiece X is deterministic, bounded and transparent at zero',()=>{
 });
 test('Masterpiece X search returns three ranked finite candidates',()=>{
  ctx.opts={...planSet({count:1}).tracks[0].opts,seconds:10,psyBeauty:{enabled:true,masterpiece:true,search:true,amount:65}};
- const r=evaluate('psyBeautySearch(opts)');assert.equal(r.results.length,3);assert.ok(r.results.every(x=>Number.isFinite(x.score)));assert.equal(r.settings.search,false);assert.equal(r.settings.masterpiece,true);assert.ok(r.results[0].score>=r.results[2].score);
+ const r=evaluate('psyBeautySearch(opts)');assert.equal(r.results.length,3);assert.ok(r.results.every(x=>Number.isFinite(x.score)));assert.equal(r.settings.search,false);assert.equal(r.settings.masterpiece,true);assert.ok(r.results[0].score>=r.results[2].score);assert.ok(r.activeWindows.length>0,'Expected active musical windows');assert.ok(r.activeWindows.some(k=>k.endsWith('lead')),'Expected lead audition');assert.ok(r.activeWindows.every(k=>!k.startsWith('Intro')&&!k.startsWith('Outro')));
 });
 test('Masterpiece X leaves kick and bass stems identical',()=>{
  const base={...planSet({count:1}).tracks[0].opts,seconds:10};
