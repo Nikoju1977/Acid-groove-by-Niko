@@ -217,19 +217,63 @@ export function psychoMix(sr,{amount=0,width=.65,presence=.55}={}){
   metrics.maxAmbienceDuckDb=Math.max(metrics.maxAmbienceDuckDb,-20*Math.log10(duck));
  }};
 }
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={}}={}){
+// V8: seeded motif development, question/answer and phrase-level dynamics.
+export const compositionProfiles=['classic','hypnotic','journey','ritual','fracture'];
+export function composePhrases({seed=1977,bars=16,profile='journey',variation=.65}={}){
+ if(![4,8,16].includes(bars)||!compositionProfiles.includes(profile))throw Error('Composition invalide');
+ const depth=clamp(Number.isFinite(variation)?variation:.65,0,1),rand=random(seed^0x7f4a7c15),events=[],sections=[];
+ const motifs=[[0,2,3,2],[0,1,4,3],[0,3,2,5],[0,2,4,1]],motif=motifs[Math.floor(rand()*motifs.length)],rhythms=[[2,5,8,14],[1,6,9,13],[2,6,10,15]];
+ const rhythm=rhythms[Math.floor(rand()*rhythms.length)];
+ for(let bar=0;bar<bars;bar++){
+  const p=Math.floor(bar/4),phase=bar%4,final=bar===bars-1;
+  const section=bars===4?'exposition':p===0?'exposition':p===1?'development':p===Math.ceil(bars/4)-1?'resolution':'contrast';
+  const energy=section==='exposition'?.72:section==='development'?.92:section==='contrast'?.55:.86;
+  sections.push({bar,section,energy});
+  if(profile==='classic'){
+   const hits=phase===3?[2,6,9,13,15]:phase===1?[2,5,10,14]:[2,5,8,14],theme=[0,2,3,2,4,3,1,0];
+   for(const [j,step] of hits.entries())events.push({bar,step,voice:'lead',degree:theme[((bar%2)*4+j)%8]+(bar%8===7?2:0),duration:.72,velocity:step%4===0?.8:1,variant:p});
+   if(phase>=2)for(const step of [3,11,15])events.push({bar,step,voice:'reply',degree:[4,3,5,2][phase],duration:.5,velocity:1,variant:0});
+   continue;
+  }
+  let hits=[...rhythm],notes=[...motif];
+  if(phase===1){notes[2]=(notes[2]+2)%7;hits=[rhythm[0],rhythm[1],rhythm[2]+(rhythm[2]<12?1:0),rhythm[3]];}
+  if(phase===2){notes=motif.map((v,i)=>i===0?v:Math.max(-2,3-v));hits=profile==='hypnotic'?[2,8,14]:[1,6,10];}
+  if(phase===3){hits=[2,7,11,14];notes=[motif[0],motif[2],1,final?0:4];}
+  if(section==='contrast'&&phase!==3){hits=[2,10];notes=[motif[0],motif[2]];}
+  if(profile==='ritual'&&phase!==3){hits=hits.filter((_,i)=>i!==1);}
+  if(profile==='fracture'&&phase===1)hits=[1,4,7,10,13,15];
+  if(profile==='hypnotic'&&phase===0)hits=[...rhythm];
+  if(final){hits=[2,7,12];notes=[motif[2],1,0];}
+  for(let j=0;j<hits.length;j++){
+   let degree=notes[j%notes.length];
+   if(!final&&section==='development'&&j>0&&rand()<depth*.45)degree+=rand()<.5?1:-1;
+   const duration=clamp((profile==='ritual'?.65:.42)+rand()*.32+(j===0?.12:0),.3,.96);
+   const velocity=clamp(energy*(.84+.16*rand())*(j===0?1.12:1),.35,1);
+   events.push({bar,step:hits[j],voice:'lead',degree:clamp(degree,-3,9),duration,velocity,variant:p});
+  }
+  if(!final&&phase!==0){
+   const candidates=[3,8,12,15].filter(s=>!hits.includes(s));
+   const count=section==='contrast'?2:profile==='hypnotic'?1:2;
+   for(let j=0;j<Math.min(count,candidates.length);j++){
+    const step=candidates[(j+phase)%candidates.length];
+    events.push({bar,step,voice:'reply',degree:clamp(4-motif[j%4]+(phase===3?1:0),-3,9),duration:profile==='ritual'?.72:.38,velocity:.65+.25*rand(),variant:p});
+   }
+  }
+ }
+ return {profile,seed:seed>>>0,motif,sections,events:events.sort((a,b)=>a.bar-b.bar||a.step-b.step||a.voice.localeCompare(b.voice))};
+}
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={},composition={}}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
- const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant,modulation});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant}):null;cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
- const theme=[0,2,3,2,4,3,1,0],replyPattern=[4,3,5,2];
+ const note=(degree,reply=false,variant=0,duration=reply?.5:.72)=>{const id=degree+':'+reply+':'+variant+':'+duration.toFixed(3);if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant,modulation});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant}):null;cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
+ const score=composePhrases({seed,bars,profile:composition.profile??'classic',variation:composition.variation}),byStep=new Map();for(const ev of score.events){const id=ev.bar*16+ev.step;if(!byStep.has(id))byStep.set(id,[]);byStep.get(id).push(ev);}
  for(let bar=0;bar<bars;bar++)for(let step=0;step<16;step++){
   const offset=Math.round((bar*4+step/4)*beat*sr);
   if(step%4===0)add(tracks.kick,k,offset);
   else add(tracks.bass,b,offset,[0,.78,.70,.74][step%4]);
   if(step%4===2){const hn=Math.round(sr*.042),h=new Float32Array(hn);let prev=0;for(let i=0;i<hn;i++){const v=r()*2-1;h[i]=(v-prev)*Math.exp(-i/(sr*.011))*.12;prev=v;}add(tracks.hat,h,offset);}
-  const hits=bar%4===3?[2,6,9,13,15]:bar%4===1?[2,5,10,14]:[2,5,8,14];if(hits.includes(step)){const degree=theme[((bar%2)*4+hits.indexOf(step))%8]+(bar%8===7?2:0);add(tracks.lead,note(degree,false,Math.floor(bar/4)),offset,.34*(step%4===0?.8:1));}
-  if([3,11,15].includes(step)&&bar%4>=2)add(tracks.reply,note(replyPattern[bar%4],true),offset,.23);
+  for(const ev of byStep.get(bar*16+step)||[])add(tracks[ev.voice],note(ev.degree,ev.voice==='reply',ev.variant,ev.duration),offset,(ev.voice==='lead'?.34:.23)*ev.velocity);
  }
  const left=new Float32Array(n),right=new Float32Array(n);
  const wet=clamp(Number.isFinite(space)?space:0,0,.65),dL=new Float32Array(Math.max(1,Math.round(sr*beat*.75))),dR=new Float32Array(Math.max(1,Math.round(sr*beat*.5))),hp=1-Math.exp(-TAU*360/sr),lp=1-Math.exp(-TAU*Math.min(4800,sr*.4)/sr);
@@ -248,7 +292,7 @@ export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=
   }
  }
  let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=Math.min(1,.89/Math.max(peak,1e-9));for(let i=0;i<n;i++){left[i]*=gain;right[i]*=gain;}
- return {left,right,tracks,sr,bpm,bars,patch:p,psychoReport:{enabled:stage.active,...stage.metrics}};
+ return {left,right,tracks,sr,bpm,bars,patch:p,psychoReport:{enabled:stage.active,...stage.metrics},compositionReport:score};
 }
 // Technical shortlist, not a predictor of musical taste. Each family is
 // assessed on an actual four-bar arrangement at the same seed and tempo.
