@@ -1,12 +1,12 @@
 // NIKO Psytrance Director — original set planner, no external code.
 export const styles=Object.freeze({
- "Goa Trance":{bpm:145,scale:"Auto",drive:.42},
- "Full On Psy":{bpm:145,scale:"Auto",drive:.65},
- "Progressive Psy":{bpm:137,scale:"Auto",drive:.35},
- "Forest Psy":{bpm:152,scale:"Auto",drive:.73},
- "Dark Psy":{bpm:160,scale:"Auto",drive:.82},
- "Hi-Tech Psy":{bpm:185,scale:"Auto",drive:.91},
- "Psycore":{bpm:195,scale:"Auto",drive:.96}
+ "Goa Trance":{bpm:145,scale:"Hijaz",drive:.42},
+ "Full On Psy":{bpm:145,scale:"Minor",drive:.65},
+ "Progressive Psy":{bpm:137,scale:"Dorian",drive:.35},
+ "Forest Psy":{bpm:152,scale:"Phrygian",drive:.73},
+ "Dark Psy":{bpm:160,scale:"Harmonic",drive:.82},
+ "Hi-Tech Psy":{bpm:185,scale:"Phrygian",drive:.91},
+ "Psycore":{bpm:195,scale:"Locrian",drive:.96}
 });
 const clip=(x,l,h)=>Math.max(l,Math.min(h,x));
 function random(seed,index,revision=0){
@@ -24,7 +24,7 @@ export function planSet({style="Full On Psy",seed=1977,count=4,minutes=7,arc="jo
  const bpm=Math.round(clip(p.bpm+Math.round((energy-.65)*8)+Math.round(identity()*2-1),90,300));
  const key=(Math.floor(identity()*12)+i*5)%12;
  const trackSeed=Math.floor(timbre()*4294967296)||1;
- tracks.push({number:i+1,revision,energy:Number(energy.toFixed(3)),title:String(title).slice(0,100)+" "+String(i+1).padStart(2,"0"),opts:{style,bpm,key,seed:trackSeed,seconds:Math.round(minutes*60),exactDuration:true,masterpiece:true,energy:Math.round(energy*100),complexity:Math.round(45+45*energy),analog:Math.round(p.drive*100),master:'Club',adaptiveMix:true,masterX:true}});
+ tracks.push({number:i+1,revision,energy:Number(energy.toFixed(3)),title:String(title).slice(0,100)+" "+String(i+1).padStart(2,"0"),opts:{style,bpm,key,scale:p.scale,psyLowEnd:true,seed:trackSeed,seconds:Math.round(minutes*60),exactDuration:true,masterpiece:true,energy:Math.round(energy*100),complexity:Math.round(45+45*energy),analog:Math.round(p.drive*100),master:'Club',adaptiveMix:true,masterX:true}});
  }
  return {schema:"niko-psy-set-v1",artist:String(artist).slice(0,100),label:"Studio Niko",title:String(title).slice(0,100),style,seed,arc,tracks};
 }
