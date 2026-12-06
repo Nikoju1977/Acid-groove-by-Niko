@@ -1628,15 +1628,44 @@ function candidatePreview(opts,sr=22050){const e=makeEngine({...opts,seconds:24,
 // Full adaptive mastering is deliberately deferred until explicit approval.
 // Select a conservative texture using short renders of the actual composition.
 function psyBeautySearch(opts,emit=()=>{}){
- const sr=16000,base=opts.psyBeauty||{},profiles=[{richness:65,motion:60,depth:55},{richness:88,motion:85,depth:78},{richness:95,motion:95,depth:90}];
+ // Short, separately arranged audition; not a claim about the full 420s master.
+ const sr=16000,base=opts.psyBeauty||{},seconds=Math.min(24,Math.max(10,Number(opts.seconds)||24));
+ const profiles=[{richness:65,motion:60,depth:55},{richness:88,motion:85,depth:78},{richness:95,motion:95,depth:90}];
+ const roles=['acid','lead','pads'],indices=[3,4,5];
  function measure(beauty){
-  const e=makeEngine({...opts,psyBeauty:beauty,stem:'pads'},sr),n=Math.min(e.total,sr*4);let mid=0,side=0,power=0,peak=0,rough=0,prev=0;
-  for(let i=0;i<n;i+=2048){const [l,r]=e.block(Math.min(2048,n-i),true);for(let k=0;k<l.length;k++){const a=l[k],b=r[k],m=(a+b)*.5,d=(a-b)*.5;mid+=m*m;side+=d*d;power+=(a*a+b*b)*.5;peak=Math.max(peak,Math.abs(a),Math.abs(b));rough+=(m-prev)**2;prev=m;}}
-  return {rms:Math.sqrt(power/n),peak,side:side/(mid+side+1e-12),rough:rough/(mid+1e-12)};
+  const stats={},sections=new Set();let tick=0;
+  const probe=(buses,bar,section)=>{
+   if((tick++&3)!==0)return;
+   const name=typeof section==='string'?section:section?.name;
+   if(!name||name==='Intro'||name==='Outro')return;
+   sections.add(name);
+   for(let j=0;j<3;j++){
+    const b=buses[indices[j]],l=b.l,r=b.r,m=(l+r)*.5,d=(l-r)*.5,key=name+' / '+roles[j];
+    const a=stats[key]||(stats[key]={n:0,mid:0,side:0,power:0,peak:0,rough:0,prev:0});
+    a.n++;a.mid+=m*m;a.side+=d*d;a.power+=(l*l+r*r)*.5;a.peak=Math.max(a.peak,Math.abs(l),Math.abs(r));a.rough+=(m-a.prev)**2;a.prev=m;
+   }
+  };
+  const e=makeEngine({...opts,seconds,exactDuration:true,stem:'premaster',psyBeauty:beauty,busProbe:probe},sr);
+  for(let i=0;i<e.total;i+=4096)e.block(Math.min(4096,e.total-i),true);
+  const metrics={};
+  for(const [key,a] of Object.entries(stats))metrics[key]={rms:Math.sqrt(a.power/Math.max(1,a.n)),peak:a.peak,side:a.side/(a.mid+a.side+1e-12),rough:a.rough/(a.mid+1e-12)};
+  return {sections:[...sections],metrics};
  }
  const dry=measure({...base,enabled:false});
- const results=profiles.map((p,i)=>{emit({type:'progress',value:Math.round(i/3*100),phase:'MASTERPIECE X · comparaison des textures'});const settings={...base,...p,masterpiece:true,enabled:true,search:false};const m=measure(settings),level=Math.abs(20*Math.log10((m.rms+1e-9)/(dry.rms+1e-9)));const score=2-Math.abs(m.side-.16)*2-Math.max(0,level-1)*.7-Math.max(0,m.rough-dry.rough*1.25)*8-Math.max(0,m.peak-.90)*10;return {settings,metrics:m,score};});
- results.sort((a,b)=>b.score-a.score);return {settings:results[0].settings,results,reference:dry};
+ const active=Object.keys(dry.metrics).filter(k=>dry.metrics[k].rms>1e-5);
+ const results=profiles.map((p,i)=>{
+  emit({type:'progress',value:Math.round(i/3*100),phase:'MASTERPIECE X · audition multipistes'});
+  const settings={...base,...p,masterpiece:true,enabled:true,search:false};
+  const m=measure(settings);let total=0;
+  for(const k of active){
+   const ref=dry.metrics[k],v=m.metrics[k]||{rms:0,side:0,rough:0,peak:0};
+   const level=Math.abs(20*Math.log10((v.rms+1e-9)/(ref.rms+1e-9)));
+   const target=k.endsWith('pads')?.16:k.endsWith('lead')?.10:.06;
+   total+=2-Math.abs(v.side-target)*2-Math.max(0,level-1)*.7-Math.max(0,v.rough-ref.rough*1.25)*8-Math.max(0,v.peak-.90)*10;
+  }
+  return {settings,metrics:m,score:active.length?total/active.length:0};
+ });
+ results.sort((a,b)=>b.score-a.score);return {settings:results[0].settings,results,reference:dry,activeWindows:active,auditionSeconds:seconds};
 }
 function approvalPreview(opts,sr=22050,emit=()=>{}){
  const e=makeEngine(opts,sr),q=e.q,barSamples=sr*240/q.bpm;
