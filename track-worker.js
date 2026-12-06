@@ -1632,11 +1632,12 @@ function psyBeautySearch(opts,emit=()=>{}){
  const sr=16000,base=opts.psyBeauty||{},seconds=Math.min(24,Math.max(10,Number(opts.seconds)||24));
  const profiles=[{richness:65,motion:60,depth:55},{richness:88,motion:85,depth:78},{richness:95,motion:95,depth:90}];
  const roles=['acid','lead','pads'],indices=[3,4,5];
+ const auditionPlan=plan({...opts,seconds,exactDuration:true});
  function measure(beauty){
   const stats={},sections=new Set();let tick=0;
   const probe=(buses,bar,section)=>{
    if((tick++&3)!==0)return;
-   const name=typeof section==='string'?section:section?.name;
+   const name=Number.isInteger(section)?auditionPlan.sections[section]?.name:typeof section==='string'?section:section?.name;
    if(!name||name==='Intro'||name==='Outro')return;
    sections.add(name);
    for(let j=0;j<3;j++){
