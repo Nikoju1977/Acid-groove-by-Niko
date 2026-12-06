@@ -67,6 +67,50 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
  }
  return out;
 }
+// GENESIS V4: windowed granular resampling and damped, tuned delay resonators.
+// Applies only to synthesized melodic notes; no external samples or dependencies.
+export const textureModes=['off','grain','resonator','hybrid'];
+export function textureNote(input,{mode='off',amount=.45,sr=44100,hz=220,bpm=145,seed=1977}={}){
+ if(!textureModes.includes(mode))throw Error('Texture inconnue');
+ const mix=clamp(Number.isFinite(amount)?amount:0,0,.8),n=input.length;
+ if(mode==='off'||mix===0||n<32)return new Float32Array(input);
+ const rand=random(seed),source=new Float32Array(n),grain=new Float32Array(n),weight=new Float32Array(n);
+ const coef=1-Math.exp(-TAU*Math.min(sr*.18,6500)/sr);let z=0;
+ for(let i=0;i<n;i++){z+=(input[i]-z)*coef;source[i]=z;}
+ if(mode==='grain'||mode==='hybrid'){
+  const beat=60/bpm;
+  for(let layer=0;layer<2;layer++){
+   const size=Math.max(16,Math.min(n,Math.round(sr*beat*(layer?.105:.16)))),hop=Math.max(4,Math.floor(size/4));
+   for(let at=-size+hop;at<n;at+=hop){
+    // Downward / unity ratios avoid aggressive upward resampling aliasing.
+    const ratio=layer?[.5,.75,1][Math.floor(rand()*3)]:[.75,1][Math.floor(rand()*2)];
+    const origin=clamp(at+(rand()-.5)*size*.75,0,Math.max(0,n-size*ratio-2)),rev=layer&&rand()<.25;
+    for(let j=0;j<size;j++){
+     const i=at+j;if(i<0||i>=n)continue;
+     const pos=clamp(origin+(rev?size-1-j:j)*ratio,0,n-1),k=Math.floor(pos),f=pos-k;
+     const win=.5-.5*Math.cos(TAU*j/(size-1)),g=win*(layer?.38:.62);
+     grain[i]+=(source[k]+(source[Math.min(n-1,k+1)]-source[k])*f)*g;weight[i]+=g;
+    }
+   }
+  }
+  for(let i=0;i<n;i++)grain[i]/=Math.max(.5,weight[i]);
+ }
+ const reson=new Float32Array(n);
+ if(mode==='resonator'||mode==='hybrid'){
+  const delays=[1,1.5,2].map(r=>new Float32Array(Math.max(2,Math.round(sr/Math.max(40,hz*r))))),ix=[0,0,0],lp=[0,0,0];
+  const damp=1-Math.exp(-TAU*Math.min(sr*.35,4200)/sr);
+  for(let i=0;i<n;i++){
+   let y=0;const drive=mode==='hybrid'?.55*source[i]+.45*grain[i]:source[i];
+   for(let j=0;j<3;j++){const b=delays[j],tap=b[ix[j]];lp[j]+=(tap-lp[j])*damp;b[ix[j]]=drive*.32+lp[j]*[.74,.65,.56][j];ix[j]=(ix[j]+1)%b.length;y+=tap*[.5,.3,.2][j];}
+   reson[i]=y;
+  }
+ }
+ const wet=mode==='grain'?grain:mode==='resonator'?reson:Float32Array.from(grain,(v,i)=>.55*v+.45*reson[i]);
+ let dryE=0,wetE=0;for(let i=0;i<n;i++){dryE+=input[i]**2;wetE+=wet[i]**2;}
+ const gain=Math.min(2,Math.sqrt(dryE/Math.max(1e-12,wetE))),out=new Float32Array(n);
+ for(let i=0;i<n;i++){const fade=Math.max(0,Math.min(1,i/(sr*.004),(n-1-i)/(sr*.018)));out[i]=clamp(input[i]*(1-mix)+wet[i]*gain*mix*fade,-1,1);}
+ return out;
+}
 export function matchLevel(a,b,target=.11){
  const rms=x=>Math.sqrt(x.reduce((s,v)=>s+v*v,0)/Math.max(1,x.length));
  const scale=x=>{let peak=0;for(const v of x)peak=Math.max(peak,Math.abs(v));const gain=Math.min(target/Math.max(rms(x),1e-8),.9/Math.max(peak,1e-8));return Float32Array.from(x,v=>v*gain);};
@@ -75,11 +119,11 @@ export function matchLevel(a,b,target=.11){
 function add(dst,src,offset,gain=1){for(let i=0;i<src.length&&i+offset<dst.length;i++)dst[i+offset]+=src[i]*gain;}
 function kick(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr;ph+=TAU*(hz+125*Math.exp(-t*105)+55*Math.exp(-t*390))/sr;a[i]=Math.sin(ph)*Math.exp(-t/(beat*.105))*Math.max(0,Math.min(1,t*1700,(n-i-1)/(sr*.014)))*.82;}return a;}
 function bass(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr,ph=TAU*hz*t;a[i]=(.8*Math.sin(ph)+.28*Math.sin(ph*2)+.14*Math.sin(ph*3)+.09*Math.sin(ph*4)+.04*Math.sin(ph*5))*.67*Math.max(0,Math.min(1,t/.003,(n-i-1)/(sr*.009)))*Math.exp(-t/(beat*.33));}return a;}
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25}={}){
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
- const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};cache.set(id,synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant}));}return cache.get(id);};
+ const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85,bpm,phrase:variant});cache.set(id,textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,seed:seed^Math.imul(degree+17,127)^variant}));}return cache.get(id);};
  const theme=[0,2,3,2,4,3,1,0],replyPattern=[4,3,5,2];
  for(let bar=0;bar<bars;bar++)for(let step=0;step<16;step++){
   const offset=Math.round((bar*4+step/4)*beat*sr);
