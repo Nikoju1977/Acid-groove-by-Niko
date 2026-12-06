@@ -1,6 +1,7 @@
 // NIKO PSY GENESIS — original experimental instrument laboratory.
 const TAU=2*Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const families=['Liquid','Formant','Cosmic','Metallic','Laser','Organic','Shamanic','Acid'];
+export const topologies=['Parallel PM','Formant bank','Vector morph','Serial PM','Pitch sweep','Ring modulation','Additive ensemble','Phase distortion'];
 const configs=[
  [1,2,3,1.4,.7,1.9,1000,4300,.62],
  [1,3,5,1.1,1.7,.6,600,3500,.8],
@@ -15,15 +16,17 @@ function random(seed){let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;re
 export function patch(index=0,seed=1977){
  if(!Number.isInteger(index)||index<0||index>=128)throw Error('Preset invalide');
  const family=index>>4,v=index&15,c=configs[family],r=random(seed^Math.imul(index+1,0x9e3779b1));
- return {index,name:families[family]+' '+String(v+1).padStart(2,'0'),family,ratios:c.slice(0,3),indices:c.slice(3,6).map(x=>x*(.65+.7*r())),cut:c[6]*(.85+.3*r()),sweep:c[7]*(.8+.4*r()),res:c[8]*(.65+.3*r()),morph:.25+.65*r(),motion:.3+.65*r(),attack:family===6?.025:.003+.008*r(),release:.08+.22*r(),detune:2+10*r(),seed:seed>>>0};
+ return {index,name:families[family]+' '+String(v+1).padStart(2,'0'),family,topology:topologies[family],ratios:c.slice(0,3),indices:c.slice(3,6).map(x=>x*(.65+.7*r())),cut:c[6]*(.85+.3*r()),sweep:c[7]*(.8+.4*r()),res:c[8]*(.65+.3*r()),morph:.25+.65*r(),motion:.3+.65*r(),attack:family===6?.025:.003+.008*r(),release:.08+.22*r(),detune:2+10*r(),seed:seed>>>0};
 }
 export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8}={}){
  if(![1,2,4,8].includes(oversample)||!Number.isFinite(hz)||hz<20||hz>5000||!Number.isFinite(seconds)||seconds<=0||seconds>4||!Number.isFinite(sr)||sr<8000||sr>96000)throw Error('Paramètres de note invalides');
  const os=oversample,rate=sr*os,n=Math.round(sr*seconds),out=new Float32Array(n),hold=Math.max(.02,seconds-p.release);
  const carrier=[0,0,0],mod=[0,0,0],r=random(p.seed^Math.round(hz)),phase=r()*TAU;
- let ic1=0,ic2=0,lp1=0,lp2=0,lp3=0,lp4=0;
+ let ic1=0,ic2=0,lp1=0,lp2=0,lp3=0,lp4=0,form1=0,form2=0;
  const aa=1-Math.exp(-TAU*Math.min(sr*.38,rate*.4)/rate);
  const k=2-1.6*clamp(p.res,0,.95);
+ const fc1=1-Math.exp(-TAU*Math.min(sr*.35,900)/rate),fc2=1-Math.exp(-TAU*Math.min(sr*.35,2200)/rate);
+ const cfreq=[0,1,2].map(op=>hz*(op===0?1:op===1?2:1.5)*2**((op-1)*p.detune/1200)),mfreq=p.ratios.map(v=>hz*v),voice=[0,0,0],ix=[0,0,0];
  let g=0,a1=0,a2=0,a3=0,env=0,lfo=0;
  const harmonics=Math.min(12,Math.max(1,Math.floor(sr*.35/hz)));
  const N=512,tables=[new Float32Array(N),new Float32Array(N)];
@@ -39,14 +42,23 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
   }
   let x=0;
   for(let op=0;op<3;op++){
-   const cf=hz*(op===0?1:op===1?2:1.5)*2**((op-1)*p.detune/1200);
-   const mf=hz*p.ratios[op],max=Math.max(0,(sr*.38-cf)/Math.max(1,mf)-1);
+   const cf=cfreq[op]*(p.family===4?1+.045*Math.exp(-t*18):1);
+   const mf=mfreq[op],max=Math.max(0,(sr*.38-cf)/Math.max(1,mf)-1);
    const index=clamp(p.indices[op]*(.45+.55*Math.exp(-t*3))*(1+.25*lfo)*velocity,0,Math.min(3,max));
    carrier[op]=(carrier[op]+cf/rate)%1;mod[op]=(mod[op]+Math.min(mf,rate*.4)/rate)%1;
-   if(cf<sr*.43)x+=Math.sin(TAU*carrier[op]+index*Math.sin(TAU*mod[op]))*[.6,.24,.16][op];
+   ix[op]=index;voice[op]=cf<sr*.43?Math.sin(TAU*carrier[op]+index*Math.sin(TAU*mod[op])):0;x+=voice[op]*[.6,.24,.16][op];
   }
   const morph=clamp(p.morph+.2*lfo,0,1),w=read(tables[0],carrier[0])*(1-morph)+read(tables[1],carrier[0])*morph;
-  x=(x*.72+w*.28)*env*velocity;
+  switch(p.family){
+ case 0:x=.80*x+.20*w;break;
+ case 1:form1+=(w-form1)*fc1;form2+=(w-form2)*fc2;x=.4*x+.6*(form2-form1)*2.1;break;
+ case 2:x=(.2+.65*morph)*w+(.8-.65*morph)*x;break;
+ case 3:x=.75*Math.sin(TAU*carrier[0]+Math.min(ix[0],1.2)*voice[1])+.25*voice[2];break;
+ case 4:x=.9*voice[0]+.10*w;break;
+ case 5:x=.60*x+.40*voice[0]*voice[1];break;
+ case 6:x=.32*x+.68*w;break;
+ case 7:{const ph=carrier[0],pivot=.25+.22*morph,warped=ph<pivot?.5*ph/pivot:.5+.5*(ph-pivot)/(1-pivot);x=.65*Math.sin(TAU*warped)+.35*w;break;}
+ }x*=env*velocity;
   const v3=x-ic2,v1=a1*ic1+a2*v3,v2=ic2+a2*ic1+a3*v3;ic1=2*v1-ic1;ic2=2*v2-ic2;
   const shaped=Math.tanh((v2*.84+v1*.16)*1.6)/Math.tanh(1.6);
   // Four-pole anti-alias low-pass before decimation. Not a brick-wall filter.
@@ -61,26 +73,31 @@ export function matchLevel(a,b,target=.11){
  const x=scale(a),y=scale(b),common=Math.min(rms(x),rms(y));return [Float32Array.from(x,v=>v*common/Math.max(rms(x),1e-8)),Float32Array.from(y,v=>v*common/Math.max(rms(y),1e-8))];
 }
 function add(dst,src,offset,gain=1){for(let i=0;i<src.length&&i+offset<dst.length;i++)dst[i+offset]+=src[i]*gain;}
-function kick(sr,beat,hz){const n=Math.round(sr*beat*.23),a=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr;ph+=TAU*(hz+150*Math.exp(-t*85))/sr;a[i]=Math.sin(ph)*Math.exp(-t/(beat*.075))*Math.min(1,t*1200,(n-i-1)/(sr*.009))*.82;}return a;}
-function bass(sr,beat,hz){const n=Math.round(sr*beat*.23),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr,ph=TAU*hz*t;a[i]=(Math.sin(ph)+.32*Math.sin(ph*2)+.18*Math.sin(ph*3))*.67*Math.min(1,t/.004,(n-i-1)/(sr*.008))*Math.exp(-t/(beat*.27));}return a;}
+function kick(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);let ph=0;for(let i=0;i<n;i++){const t=i/sr;ph+=TAU*(hz+125*Math.exp(-t*105)+55*Math.exp(-t*390))/sr;a[i]=Math.sin(ph)*Math.exp(-t/(beat*.105))*Math.max(0,Math.min(1,t*1700,(n-i-1)/(sr*.014)))*.82;}return a;}
+function bass(sr,beat,hz){const n=Math.round(sr*beat*.2275),a=new Float32Array(n);for(let i=0;i<n;i++){const t=i/sr,ph=TAU*hz*t;a[i]=(.8*Math.sin(ph)+.28*Math.sin(ph*2)+.14*Math.sin(ph*3)+.09*Math.sin(ph*4)+.04*Math.sin(ph*5))*.67*Math.max(0,Math.min(1,t/.003,(n-i-1)/(sr*.009)))*Math.exp(-t/(beat*.33));}return a;}
 export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
- const note=(degree,reply=false)=>{const id=degree+':'+reply;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),q=reply?patch((index+49)%128,seed):p;cache.set(id,synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85}));}return cache.get(id);};
+ const note=(degree,reply=false,variant=0)=>{const id=degree+':'+reply+':'+variant;if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};cache.set(id,synthNote(q,{hz:f,seconds:beat*(reply?.5:.72),sr,oversample,velocity:.85}));}return cache.get(id);};
  const theme=[0,2,3,2,4,3,1,0],replyPattern=[4,3,5,2];
  for(let bar=0;bar<bars;bar++)for(let step=0;step<16;step++){
   const offset=Math.round((bar*4+step/4)*beat*sr);
   if(step%4===0)add(tracks.kick,k,offset);
-  else add(tracks.bass,b,offset,.72);
+  else add(tracks.bass,b,offset,[0,.78,.70,.74][step%4]);
   if(step%4===2){const hn=Math.round(sr*.042),h=new Float32Array(hn);let prev=0;for(let i=0;i<hn;i++){const v=r()*2-1;h[i]=(v-prev)*Math.exp(-i/(sr*.011))*.12;prev=v;}add(tracks.hat,h,offset);}
-  if([2,5,8,14].includes(step)){const degree=theme[(bar%2)*4+[2,5,8,14].indexOf(step)]+(bar%8===7?2:0);add(tracks.lead,note(degree),offset,.34);}
+  const hits=bar%4===3?[2,6,9,13,15]:bar%4===1?[2,5,10,14]:[2,5,8,14];if(hits.includes(step)){const degree=theme[((bar%2)*4+hits.indexOf(step))%8]+(bar%8===7?2:0);add(tracks.lead,note(degree,false,Math.floor(bar/4)),offset,.34*(step%4===0?.8:1));}
   if([3,11,15].includes(step)&&bar%4>=2)add(tracks.reply,note(replyPattern[bar%4],true),offset,.23);
  }
  const left=new Float32Array(n),right=new Float32Array(n);
  for(let i=0;i<n;i++){const center=tracks.kick[i]+tracks.bass[i]+tracks.hat[i]*.7;left[i]=center+tracks.lead[i]*.92+tracks.reply[i]*.65;right[i]=center+tracks.lead[i]*.65+tracks.reply[i]*.92;}
  let peak=0;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));const gain=Math.min(1,.89/Math.max(peak,1e-9));for(let i=0;i<n;i++){left[i]*=gain;right[i]*=gain;}
  return {left,right,tracks,sr,bpm,bars,patch:p};
+}
+export function matchStereo(a,b,target=.13){
+ const stats=x=>{let e=0,peak=0;for(let i=0;i<x.left.length;i++){const l=x.left[i],r=x.right[i];e+=(l*l+r*r)*.5;peak=Math.max(peak,Math.abs(l),Math.abs(r));}return {rms:Math.sqrt(e/x.left.length),peak};};
+ const sa=stats(a),sb=stats(b),common=Math.min(target,.89*sa.rms/Math.max(sa.peak,1e-9),.89*sb.rms/Math.max(sb.peak,1e-9));
+ return [[a,sa],[b,sb]].map(([x,s])=>{const gain=common/Math.max(s.rms,1e-9);return {...x,left:Float32Array.from(x.left,v=>v*gain),right:Float32Array.from(x.right,v=>v*gain),gain};});
 }
 export function wav(left,right=left,sr=44100){
  if(left.length!==right.length)throw Error('Canaux incompatibles');const n=left.length,b=new ArrayBuffer(44+n*6),v=new DataView(b);const s=(i,x)=>{for(const c of x)v.setUint8(i++,c.charCodeAt(0));};

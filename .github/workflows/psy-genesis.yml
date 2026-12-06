@@ -18,7 +18,7 @@ jobs:
       - name: Render 16-bar audition
         run: |
           mkdir -p genesis-audio
-          node --input-type=module -e "import {renderLoop,wav} from './psy-genesis/genesis.mjs';import fs from 'node:fs';const a=renderLoop({index:0,bars:16});fs.writeFileSync('genesis-audio/NIKO-Genesis-16-bars.wav',Buffer.from(wav(a.left,a.right,a.sr)));for(const [k,v] of Object.entries(a.tracks))fs.writeFileSync('genesis-audio/'+k+'.wav',Buffer.from(wav(v,v,a.sr)));"
+          node --input-type=module -e "import {renderLoop,matchStereo,wav} from './psy-genesis/genesis.mjs';import fs from 'node:fs';const a=renderLoop({index:0,bars:16});const [x,y]=matchStereo(a,renderLoop({index:48,bars:16}));for(const [name,z] of [['A-Liquid',x],['B-Metallic',y]])fs.writeFileSync('genesis-audio/'+name+'.wav',Buffer.from(wav(z.left,z.right,z.sr)));fs.writeFileSync('genesis-audio/NIKO-Genesis-16-bars.wav',Buffer.from(wav(a.left,a.right,a.sr)));for(const [k,v] of Object.entries(a.tracks))fs.writeFileSync('genesis-audio/'+k+'.wav',Buffer.from(wav(v,v,a.sr)));"
       - uses: actions/upload-artifact@v4
         with:
           name: NIKO-Genesis-audition
