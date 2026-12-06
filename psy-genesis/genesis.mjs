@@ -20,6 +20,44 @@ export function patch(index=0,seed=1977){
  const family=index>>4,v=index&15,c=configs[family],r=random(seed^Math.imul(index+1,0x9e3779b1));
  return {index,name:families[family]+' '+String(v+1).padStart(2,'0'),family,topology:topologies[family],ratios:c.slice(0,3),indices:c.slice(3,6).map(x=>x*(.65+.7*r())),cut:c[6]*(.85+.3*r()),sweep:c[7]*(.8+.4*r()),res:c[8]*(.65+.3*r()),morph:.25+.65*r(),motion:.3+.65*r(),attack:family===6?.025:.003+.008*r(),release:.08+.22*r(),detune:2+10*r(),seed:seed>>>0};
 }
+// V9 genetic sound design. Only bounded parameters consumed by the DSP are mutated.
+const geneBounds={cut:[150,8500],sweep:[100,10000],res:[.02,.92],morph:[0,1],attack:[.002,.08],release:[.035,.35],detune:[0,24]};
+export function validateGenome(g){
+ if(!g||g.version!==1||!Number.isInteger(g.index)||g.index<0||g.index>127)throw Error('Genome invalide');
+ const p=patch(g.index,Number.isInteger(g.seed)?g.seed:1977),out={version:1,index:g.index,seed:p.seed};
+ for(const [k,[a,b]] of Object.entries(geneBounds)){if(!Number.isFinite(g[k]))throw Error('Gene invalide : '+k);out[k]=clamp(g[k],a,b);}
+ for(const key of ['ratios','indices']){if(!Array.isArray(g[key])||g[key].length!==3||!g[key].every(Number.isFinite))throw Error('Operateurs invalides');out[key]=g[key].map(v=>clamp(v,key==='ratios'?.5:0,key==='ratios'?8:3));}
+ return out;
+}
+export function genomeFromPatch(index,seed=1977){const p=patch(index,seed);return validateGenome({...p,version:1});}
+export function genomePatch(g){const v=validateGenome(g);return {...patch(v.index,v.seed),...v,name:families[v.index>>4]+' · evolved'};}
+export const evolutionTargets=['balanced','liquid','bright','dark'];
+export function evolveTimbres({index=0,seed=1977,bpm=145,target='balanced',generations=4,population=8,mutation=.55}={}){
+ if(!evolutionTargets.includes(target)||!Number.isFinite(bpm)||bpm<125||bpm>195)throw Error('Evolution invalide');
+ const initial=genomeFromPatch(index,seed),r=random(seed^0x6a09e667^index),depth=clamp(Number.isFinite(mutation)?mutation:.55,0,1),rounds=clamp(Math.round(generations)||4,1,6),count=clamp(Math.round(population)||8,4,12);
+ const desired={balanced:[.055,.15],liquid:[.035,.24],bright:[.12,.18],dark:[.018,.12]}[target],seen=new Map();
+ function measure(g){
+  const key=JSON.stringify(g);if(seen.has(key))return seen.get(key);
+  let e=0,diff=0,lowE=0,first=0,last=0,peak=0,total=0;
+  for(const [note,seconds] of [[220,.24],[329.63,.32],[440,.19]]){
+   const a=synthNote(genomePatch(g),{hz:note,sr:16000,seconds,bpm,oversample:2});let low=0,prev=0;for(let i=0;i<a.length;i++){const x=a[i];e+=x*x;diff+=(x-prev)**2;prev=x;low+=(x-low)*.0682;lowE+=low*low;peak=Math.max(peak,Math.abs(x));if(i<a.length/2)first+=x*x;else last+=x*x;}total+=a.length;
+  }
+  const rms=Math.sqrt(e/total),brightness=diff/Math.max(e,1e-12),lowRatio=lowE/Math.max(e,1e-12),movement=Math.abs(first-last)/Math.max(e,1e-12),crest=peak/Math.max(rms,1e-9);
+  const score=100-13*Math.abs(Math.log((rms+1e-7)/.16))-9*Math.abs(Math.log((brightness+1e-7)/desired[0]))-22*lowRatio-16*Math.abs(movement-desired[1])-3*Math.max(0,crest-6);
+  const item={genome:g,score,metrics:{rms,brightness,lowRatio,movement,crest}};seen.set(key,item);return item;
+ }
+ function breed(a,b){
+  const g={...a,index:r()<.25?b.index:a.index};
+  for(const [k,[lo,hi]] of Object.entries(geneBounds)){const x=r()<.5?a[k]:b[k];g[k]=clamp(x+(r()*2-1)*(hi-lo)*depth*.18,lo,hi);}
+  for(const k of ['ratios','indices'])g[k]=a[k].map((x,i)=>clamp((r()<.5?x:b[k][i])+(r()*2-1)*depth*(k==='ratios'?.6:.45),k==='ratios'?.5:0,k==='ratios'?8:3));
+  return validateGenome(g);
+ }
+ const baseline=measure(initial),history=[];let pool=[baseline];
+ for(let i=1;i<count;i++)pool.push(measure(breed(initial,genomeFromPatch((index+i*17)%128,seed))));
+ for(let gen=0;gen<rounds;gen++){pool.sort((a,b)=>b.score-a.score);history.push(pool[0].score);if(gen===rounds-1)break;const elite=pool.slice(0,Math.max(2,Math.ceil(count/3)));pool=[...elite];while(pool.length<count){const a=elite[Math.floor(r()*elite.length)].genome,b=elite[Math.floor(r()*elite.length)].genome;pool.push(measure(breed(a,b)));}}
+ const ranked=[...seen.values()].sort((a,b)=>b.score-a.score),unique=ranked.filter(x=>JSON.stringify(x.genome)!==JSON.stringify(initial));
+ return {version:1,target,baseline,history,evaluated:seen.size,candidates:unique.slice(0,3)};
+}
 export const modulationSources=['slow','pulse','envelope','decay','phrase','velocity','random','tension'];
 export const modulationDestinations=['cutoff','resonance','pm','morph','pitch','drive','balance','amplitude'];
 export const modulationProfiles={
@@ -276,9 +314,9 @@ export function sampleVoice(sample,{sr=44100,seconds=.1,pitch=1,highpass=0,peak=
  out[i]=(highpass>0?z-low:z)*fade;max=Math.max(max,Math.abs(out[i]));}
  const gain=Math.min(8,peak/Math.max(max,1e-8));for(let i=0;i<n;i++)out[i]*=gain;return out;
 }
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={},composition={},sampleKit=null,factory={}}={}){
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={},composition={},sampleKit=null,factory={},genome=null}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
- const p=patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat','clap','psyFx','atmosphere'].map(k=>[k,new Float32Array(n)]));
+ const p=genome?genomePatch(genome):patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat','clap','psyFx','atmosphere'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
  const factoryProfile=factory.profile||'off',factoryAmount=factoryProfiles.includes(factoryProfile)?clamp(Number.isFinite(factory.amount)?factory.amount:.6,0,1):0;
  const makeFactory=(role,hz=root)=>factorySound(role+'-'+factoryProfile,{sr,hz,bpm,seed}).pcm;

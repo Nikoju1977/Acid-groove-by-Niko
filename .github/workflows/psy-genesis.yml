@@ -25,6 +25,8 @@ jobs:
           node psy-genesis/sample-audition.mjs
       - name: Render original factory one-shots and four kit comparisons
         run: node psy-genesis/factory-audition.mjs
+      - name: Render evolved presets and matched auditions
+        run: node psy-genesis/evolution-audition.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: NIKO-Genesis-audition
