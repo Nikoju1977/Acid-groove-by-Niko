@@ -19,5 +19,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test psytrance/director.test.mjs
+      - run: node --test psytrance/*.test.mjs
       - run: node --check track-worker.js
