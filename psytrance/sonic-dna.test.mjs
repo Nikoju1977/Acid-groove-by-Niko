@@ -8,7 +8,7 @@ for(const p of ['machine-dsp.js','singularity-elite.js','track-worker.js'])vm.ru
 const ev=s=>vm.runInContext(s,ctx,{timeout:120000});
 test('all ten DNA families produce distinct deterministic bounded audio',()=>{
  const names=Array.from(ev('PSY_DNA_FAMILIES'));
- const sample=(family,offset=0,hz=330)=>{Object.assign(ctx,{family,offset,hz});return Array.from(ev(`(()=>{const v=psyDNAVoice(16000,145,1977,{lead:family,motion:85,color:65});return Float32Array.from({length:4096},(_,i)=>v.run(hz,i/16000,offset+i/16000,.8));})()`));};
+ const sample=(family,offset=0,hz=330)=>{Object.assign(ctx,{dnaFamily:family,offset,hz});return Array.from(ev(`(()=>{const v=psyDNAVoice(16000,145,1977,{lead:dnaFamily,motion:85,color:65});return Float32Array.from({length:4096},(_,i)=>v.run(hz,i/16000,offset+i/16000,.8));})()`));};
  assert.equal(names.length,10);
  const signatures=names.map(n=>{const a=sample(n);assert.ok(a.every(x=>Number.isFinite(x)&&Math.abs(x)<=1));assert.ok(a.some(x=>Math.abs(x)>.05));assert.deepEqual(a,sample(n));assert.notDeepEqual(a,sample(n,3));assert.ok(sample(n,0,5000).every(Number.isFinite));return JSON.stringify(a);});
  assert.equal(new Set(signatures).size,10);
