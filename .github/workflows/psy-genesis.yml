@@ -23,6 +23,8 @@ jobs:
         run: |
           command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           node psy-genesis/sample-audition.mjs
+      - name: Render original factory one-shots and four kit comparisons
+        run: node psy-genesis/factory-audition.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: NIKO-Genesis-audition
