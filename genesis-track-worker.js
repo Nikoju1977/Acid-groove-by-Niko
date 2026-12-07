@@ -7,6 +7,7 @@ self.onmessage=async e=>{try{
  if(e.data?.opts?.psyGenesis?.enabled&&!bridge){
   bridge=await import('./psy-genesis/long-bridge.mjs');
   globalThis.NikoGenesisBridge=bridge.createLongGenesis;
+  globalThis.NikoPeakAudit=(await import('./psy-genesis/peak-audit.mjs')).createPeakAudit;
  }
  original(e);
 }catch(error){self.postMessage({type:'error',message:String(error.message||error)});}};
