@@ -1,0 +1,8 @@
+# NEURAL PSY — external generative sound design
+Experimental branch. The browser does not run a neural model. It imports original or authorized isolated WAV notes into the existing lead/stabs sampler, keeping the kick and bass synthesis unchanged. Source notes must be named by MIDI pitch, e.g. 48.wav, 60.wav, 72.wav. The model's pitch is not guaranteed by the prompt: verify and tune notes before loading. One to twelve per role, up to 5 seconds each. Stereo is converted to mono, DC removed, windowed sinc resampled to 24 kHz, fades applied and peak limited. Preview approval is invalidated on bank changes and uses the same PCM on export. Session-only banks; project JSON records note numbers but not audio.
+
+Optional local generation: install torch, diffusers, transformers, accelerate, soundfile and dependencies appropriate to your machine; obtain a local Diffusers-format Stable Audio Open 1.0 model after reviewing its license. No automatic downloads or hosted calls from this adapter.
+```sh
+python engine/psy_neural_generate.py --model /path/to/local/model --out /path/to/notes --description "liquid FM squelch, analog resonant formants" --notes 48 60 72 --confirm-license
+```
+Then open the psytrance page on a local static server, load notes for lead or stabs, compose and preview before export. See https://huggingface.co/stabilityai/stable-audio-open-1.0 and https://huggingface.co/docs/diffusers/main/api/pipelines/stable_audio. ACE-Step can be used separately to create original material, but is not executed by this branch. No Suno model or output used. Full GPU inference, physical device performance, full 420-second rendering and listening tests not yet verified.
