@@ -19,8 +19,8 @@ self.onmessage = async ({data}) => {
     catch (e) { if (typeof e?.status !== "number" || e.status !== 0) throw e; }
     if (typeof exit === "number" && exit !== 0) throw new Error("Renderer: " + exit);
     const bytes = module.FS.readFile("/output.wav");
-    checkWav(bytes);
-    const copy = bytes.slice().buffer;
+    checkWav(bytes, {rate: data.rate ?? 44100, seconds: data.seconds});
+    const copy = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
     self.postMessage({type:"done", wav:copy, log:logs.slice(-20).join("\n")}, [copy]);
   } catch(e) {
     self.postMessage({type:"error", message:String(e?.message || e)});

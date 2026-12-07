@@ -11,22 +11,33 @@ export function makeArgs(input) {
     "--set","compose.style="+style,"--set","compose.style_mix=Off",
     "--set","compose.bpm="+bpm,"--quality","quest","--pcm24","--out","/output.wav","--report"];
 }
-export function checkWav(bytes) {
+export function checkWav(bytes, expected = {}) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 44) throw new Error("WAV vide");
   const tag = p => String.fromCharCode(...bytes.subarray(p,p+4));
   if (tag(0)!=="RIFF" || tag(8)!=="WAVE") throw new Error("WAV invalide");
   const v = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   if (v.getUint32(4,true)+8 !== bytes.length) throw new Error("RIFF tronqué");
-  let fmt=false, audio=false;
-  for(let p=12;p+8<=bytes.length;) {
-    const n=v.getUint32(p+4,true), start=p+8;
-    if(start+n>bytes.length) throw new Error("Bloc WAV tronqué");
-    if(tag(p)==="fmt " && n>=16) {
+  let rate=0, frames=0, dataStart=-1, p=12;
+  for(;p+8<=bytes.length;) {
+    const n=v.getUint32(p+4,true), start=p+8, end=start+n+(n%2);
+    if(end>bytes.length) throw new Error("Bloc WAV tronqué");
+    if(tag(p)==="fmt ") {
+      if(rate || n<16) throw new Error("Bloc fmt invalide");
       const format=v.getUint16(start,true), channels=v.getUint16(start+2,true);
-      fmt=(format===1 || format===65534) && channels===2 && v.getUint16(start+14,true)===24;
+      rate=v.getUint32(start+4,true);
+      if(format!==1 || channels!==2 || v.getUint16(start+14,true)!==24 ||
+         ![44100,48000].includes(rate) || v.getUint16(start+12,true)!==6 ||
+         v.getUint32(start+8,true)!==rate*6) throw new Error("PCM stéréo 24 bits absent");
     }
-    if(tag(p)==="data") audio=n>0 && n%6===0;
-    p=start+n+(n%2);
+    if(tag(p)==="data") {
+      if(dataStart!==-1 || !n || n%6) throw new Error("Bloc audio invalide");
+      dataStart=start;frames=n/6;
+    }
+    p=end;
   }
-  if(!fmt || !audio) throw new Error("PCM stéréo 24 bits absent");
+  if(p!==bytes.length || !rate || dataStart<0) throw new Error("WAV incomplet");
+  if(expected.rate && rate!==expected.rate) throw new Error("Fréquence de sortie incorrecte");
+  if(expected.seconds && Math.abs(frames-expected.seconds*rate)>1) throw new Error("Durée de sortie incorrecte");
+  if(!bytes.subarray(dataStart,dataStart+frames*6).some(x=>x!==0)) throw new Error("Audio silencieux");
+  return {rate,frames,seconds:frames/rate};
 }
