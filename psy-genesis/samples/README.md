@@ -1,0 +1,2 @@
+# GENESIS starter sample bank
+Six unmodified FLAC one-shots from the CC0 LMMS Assets repository, pinned to commit bc09e0745c69c73bd6c3112122031e4963ce3876. See manifest.json for original filenames and blob SHA. These are electronic drum candidates, not an auditioned or ranked professional psytrance pack. The factory kick sample supplies the click layer only; original tuned kick and rolling bass remain the low-end foundation. User-supplied local samples are not redistributed. Only import content you have permission to use.

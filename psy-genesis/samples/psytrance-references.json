@@ -1,0 +1,53 @@
+{
+  "status": "Reference catalog only — source pages report CC0; original audio not downloaded or bundled. Freesound original downloads may require login. Verify source and audition before use.",
+  "sources": [
+    {
+      "role": "kick",
+      "name": "ASBS Pure Psytrance Kick 000",
+      "url": "https://freesound.org/people/ASBS/sounds/128625/",
+      "license": "CC0-1.0"
+    },
+    {
+      "role": "kick",
+      "name": "dannyu81 Psytrance Kick 01",
+      "url": "https://freesound.org/people/dannyu81/sounds/505456/",
+      "license": "CC0-1.0"
+    },
+    {
+      "role": "kick",
+      "name": "dannyu81 Psytrance Kick 02",
+      "url": "https://freesound.org/people/dannyu81/sounds/505455/",
+      "license": "CC0-1.0"
+    },
+    {
+      "role": "kick",
+      "name": "dannyu81 Psytrance Kick 03",
+      "url": "https://freesound.org/people/dannyu81/sounds/505459/",
+      "license": "CC0-1.0"
+    },
+    {
+      "role": "bass",
+      "name": "dannyu81 Psytrance Bass 02",
+      "url": "https://freesound.org/people/dannyu81/sounds/505453/",
+      "license": "CC0-1.0"
+    },
+    {
+      "role": "bass",
+      "name": "dannyu81 Psytrance Bass 03",
+      "url": "https://freesound.org/people/dannyu81/sounds/505452/",
+      "license": "CC0-1.0"
+    },
+    {
+      "role": "fx",
+      "name": "dannyu81 Psytrance FX 01",
+      "url": "https://freesound.org/people/dannyu81/sounds/505451/",
+      "license": "CC0-1.0"
+    },
+    {
+      "role": "fx",
+      "name": "dannyu81 Psytrance FX 03",
+      "url": "https://freesound.org/people/dannyu81/sounds/505457/",
+      "license": "CC0-1.0"
+    }
+  ]
+}
