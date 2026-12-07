@@ -22,7 +22,7 @@ export function createLongGenesis(sr,bpm,seed,rootHz,options={}){
  function note(role,hz){
   const k=key(hz),cache=caches[role];let a=cache.get(k);if(a)return a;
   const f=clamp(440*2**((k-69)/12),30,1500);
-  if(role===2){a=factorySound('bass-'+profile,{sr,hz:f,bpm,seed}).pcm;if(prepared.bass&&sampleMix){const ref=reference(prepared.bass,options.bassHz)||55,alt=sampleVoice(prepared.bass,{sr,seconds:a.length/sr,pitch:clamp(f/ref,.5,2),peak:.64});blend(a,alt,sampleMix);}}
+  if(role===2){a=factorySound('bass-'+profile,{sr,hz:f,bpm,seed,bassEngine:options.bassEngine}).pcm;if(prepared.bass&&sampleMix){const ref=reference(prepared.bass,options.bassHz)||55,alt=sampleVoice(prepared.bass,{sr,seconds:a.length/sr,pitch:clamp(f/ref,.5,2),peak:.64});blend(a,alt,sampleMix);}}
   else{const q=role===0?p:counter,seconds=.6;const dry=synthNote(q,{sr,hz:f,seconds,bpm,oversample:2,modulation,decimation});
    const donor=mode.startsWith('spectral')?synthNote(patch((q.index+48)%128,seed),{sr,hz:f,seconds,bpm,oversample:2,decimation}):null;
    a=textureNote(dry,{mode,amount:.45,sr,hz:f,bpm,seed,donor});
