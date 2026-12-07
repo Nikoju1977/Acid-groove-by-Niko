@@ -55,7 +55,8 @@ def main():
             sys.exit("Missing engine data: " + asset)
     args = ["em++", "-std=c++20", "-O2", "-ffp-contract=off", "-fexceptions",
             '-DPHOS_VERSION="1.6.0"', '-DPHOS_SOURCE_DATA_DIR="/"',
-            "-I" + str(core / "include"), "-I" + str(core / "third_party")]
+            "-I" + str(core / "include"), "-I" + str(core / "third_party"),
+            "-iquote", str(core / "src"), "-iquote", str(UP / "Tools/render")]
     args += [str(stage / "FieldLibrary.cpp") if s == "src/FieldLibrary.cpp" else str(core / s) for s in sources]
     args += [str(stage / "main.cpp"), "-sMODULARIZE=1", "-sEXPORT_ES6=1",
              "-sENVIRONMENT=worker,node", "-sALLOW_MEMORY_GROWTH=1", "-sSTACK_SIZE=16777216",
