@@ -1,3 +1,4 @@
+import {createAnalogMotion} from './analog-motion.mjs';
 import {createFIR} from './fir-decimator.mjs';
 // NIKO PSY GENESIS — original experimental instrument laboratory.
 import {factorySound,factoryProfiles} from './factory-bank.mjs';
@@ -85,11 +86,12 @@ export function compileModulation({profile='off',amount=.6,routes=null,seed=1977
   for(let i=0;i<8;i++)output[i]=clamp(output[i],-1,1);return output;
  }};
 }
-export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8,bpm=145,phrase=0,modulation={},decimation='legacy'}={}){
+export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8,bpm=145,phrase=0,modulation={},decimation='legacy',analogAmount=0}={}){
  if(![1,2,4,8].includes(oversample)||!Number.isFinite(hz)||hz<20||hz>5000||!Number.isFinite(seconds)||seconds<=0||seconds>4||!Number.isFinite(sr)||sr<8000||sr>96000)throw Error('Paramètres de note invalides');
  if(!['legacy','fir'].includes(decimation))throw Error('Invalid decimation mode');
  const os=oversample,rate=sr*os,n=Math.round(sr*seconds),out=new Float32Array(n),hold=Math.max(.02,seconds-p.release);
  const fir=decimation==='fir'&&os>1?createFIR(os):null;
+ const analog=createAnalogMotion({seed:p.seed^Math.round(hz)^Math.imul(p.index+1,0x45d9f3b),amount:analogAmount,phrase});
  function capture(j,x){const i=Math.floor((j-(fir?.delay||0))/os);if(i<0||i>=n)return;const fade=Math.min(1,i/(sr*.003),(n-1-i)/(sr*.015));out[i]=x*Math.max(0,fade);}
  const carrier=[0,0,0],mod=[0,0,0],r=random(p.seed^Math.round(hz)),phase=r()*TAU;
  let ic1=0,ic2=0,lp1=0,lp2=0,lp3=0,lp4=0,form1=0,form2=0;
@@ -108,8 +110,9 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
    env=Math.min(1,t/Math.max(.001,p.attack))*Math.exp(-Math.max(0,t-hold)/Math.max(.01,p.release*.24));
    lfo=.72*Math.sin(TAU*(bpm/60)*t*(p.family===4?2:.5)+phase)+.28*Math.sin(TAU*(bpm/60)*t/4+phase+phrase*Math.PI/4);
    m=matrix.active?matrix.at(t,bpm,phrase,env,velocity,t):zero;
+   if(analog.active)m=analog.at(t,bpm,m);
    const cut=clamp((p.cut+p.sweep*Math.exp(-t*(p.family===4?15:4))*(.8+.2*lfo)+p.cut*.25*lfo)*2**(m[0]*1.3),100,sr*.37);
-   g=Math.tan(Math.PI*cut/rate);const damp=matrix.active?2-1.6*clamp(p.res+m[1]*.35,0,.95):k;a1=1/(1+g*(g+damp));a2=g*a1;a3=g*a2;
+   g=Math.tan(Math.PI*cut/rate);const damp=(matrix.active||analog.active)?2-1.6*clamp(p.res+m[1]*.35,0,.95):k;a1=1/(1+g*(g+damp));a2=g*a1;a3=g*a2;
   }
   let x=0;
   for(let op=0;op<3;op++){
@@ -320,7 +323,7 @@ export function sampleVoice(sample,{sr=44100,seconds=.1,pitch=1,highpass=0,peak=
  out[i]=(highpass>0?z-low:z)*fade;max=Math.max(max,Math.abs(out[i]));}
  const gain=Math.min(8,peak/Math.max(max,1e-8));for(let i=0;i<n;i++)out[i]*=gain;return out;
 }
-export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={},composition={},sampleKit=null,factory={},genome=null,decimation='legacy'}={}){
+export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=2,bars=16,space=0.25,texture='off',textureAmount=.45,donorIndex=null,modulation={},psycho={},composition={},sampleKit=null,factory={},genome=null,decimation='legacy',analogAmount=0}={}){
  if(![4,8,16].includes(bars)||bpm<125||bpm>195||!Number.isFinite(bpm)||!Number.isInteger(key)||key<0||key>11)throw Error('Boucle invalide');
  const p=genome?genomePatch(genome):patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat','clap','psyFx','atmosphere'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
@@ -346,7 +349,7 @@ export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=
  }
  const sampledHat=kit.hat&&amount?sampleVoice(kit.hat,{sr,seconds:beat*.42,highpass:2500,peak:.14}):null;
  const sampledClap=kit.clap&&amount?sampleVoice(kit.clap,{sr,seconds:beat*.65,highpass:220,peak:.2}):null;
- const note=(degree,reply=false,variant=0,duration=reply?.5:.72)=>{const id=degree+':'+reply+':'+variant+':'+duration.toFixed(3);if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant,modulation,decimation});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant,decimation}):null;const shaped=textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant});
+ const note=(degree,reply=false,variant=0,duration=reply?.5:.72)=>{const id=degree+':'+reply+':'+variant+':'+duration.toFixed(3);if(!cache.has(id)){const pc=scale[((degree%7)+7)%7]+12*Math.floor(degree/7),f=root*4*2**(pc/12),original=reply?patch((index+49)%128,seed):p,q={...original,cut:original.cut*(1+.12*variant),morph:clamp(original.morph+.08*variant,0,1),indices:original.indices.map(x=>x*(1+.08*variant))};const dry=synthNote(q,{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant,modulation,decimation,analogAmount});const donor=(texture==='spectral'||texture==='spectralHybrid')?synthNote(patch(donorIndex??((q.index+48)%128),seed),{hz:f,seconds:beat*duration,sr,oversample,velocity:.85,bpm,phrase:variant,decimation}):null;const shaped=textureNote(dry,{mode:texture,amount:textureAmount,sr,hz:f,bpm,donor,seed:seed^Math.imul(degree+17,127)^variant});
  if(factoryAmount){const role=reply?(factoryProfile==='forest'||factoryProfile==='dark'?'forest':'squelch'):'goa',alt=makeFactory(role,f),mix=factoryAmount*.35;for(let i=0;i<shaped.length;i++){const fade=Math.max(0,Math.min(1,(shaped.length-1-i)/(sr*.008)));shaped[i]=shaped[i]*(1-mix)+(alt[i]||0)*mix*fade*.45;}}
  cache.set(id,shaped);}return cache.get(id);};
  const score=composePhrases({seed,bars,profile:composition.profile??'classic',variation:composition.variation}),byStep=new Map();for(const ev of score.events){const id=ev.bar*16+ev.step;if(!byStep.has(id))byStep.set(id,[]);byStep.get(id).push(ev);}
