@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "licensePolicy": "CC0 only; external assets not bundled or auditioned",
+  "packs": [
+    {
+      "id": "ms20-drums",
+      "name": "MS-20 · Drums",
+      "description": "Korg MS-20 enregistré · 21 sons",
+      "source": "https://www.frequency303.com/samples/ms20-drums/",
+      "download": "https://storage.googleapis.com/www-frequency303-com-data-prod/MS-20-Drums.zip",
+      "announcedCount": 21,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    },
+    {
+      "id": "ms20-kicks-long",
+      "name": "MS-20 · Kicks longs",
+      "description": "Korg MS-20 enregistré · 12 sons",
+      "source": "https://www.frequency303.com/samples/ms20-drums/",
+      "download": "https://storage.googleapis.com/www-frequency303-com-data-prod/MS-20-Kicks-LongDecay.zip",
+      "announcedCount": 12,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    },
+    {
+      "id": "ms20-kicks",
+      "name": "MS-20 · More Drums",
+      "description": "Korg MS-20 enregistré · 61 sons",
+      "source": "https://www.frequency303.com/samples/ms20-drums/",
+      "download": "https://storage.googleapis.com/www-frequency303-com-data-prod/MS-20-Kicks.zip",
+      "announcedCount": 61,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    },
+    {
+      "id": "tx81z-drums",
+      "name": "TX81Z · FM Drums",
+      "description": "Yamaha TX81Z enregistré · 54 sons",
+      "source": "https://www.frequency303.com/samples/tx81z-drums/",
+      "download": "https://storage.googleapis.com/www-frequency303-com-data-prod/TX81Z-Drums-AllanLegemaate.zip",
+      "announcedCount": 54,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    },
+    {
+      "id": "stargate",
+      "name": "Stargate Sample Pack",
+      "description": "Percussions, basses et effets",
+      "source": "https://github.com/stargatedaw/stargate-sample-pack",
+      "download": "https://github.com/stargatedaw/stargate-sample-pack/archive/refs/heads/main.zip",
+      "announcedCount": null,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    },
+    {
+      "id": "freepats-percussion",
+      "name": "FreePats Synthesizer Percussion",
+      "description": "Percussions modélisées Yoshimi / Geonkick · SFZ/WAV",
+      "source": "https://freepats.zenvoid.org/Percussion/electric-percussion.html",
+      "download": "https://freepats.zenvoid.org/Percussion/SynthesizerPercussion/SynthesizerPercussion-SFZ-20220718.7z",
+      "announcedCount": null,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    },
+    {
+      "id": "lately-bass",
+      "name": "FreePats Lately Bass",
+      "description": "Basse FM multisample · SFZ/WAV",
+      "source": "https://github.com/freepats/lately-bass",
+      "download": null,
+      "announcedCount": null,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    },
+    {
+      "id": "mechsounds",
+      "name": "MechSounds",
+      "description": "Textures mécaniques et industrielles",
+      "source": "https://johnoestmannmusic.com/mechsounds/",
+      "download": null,
+      "announcedCount": null,
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "availability": "external"
+    }
+  ]
+}
