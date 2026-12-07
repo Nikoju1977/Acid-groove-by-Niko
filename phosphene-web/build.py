@@ -43,7 +43,11 @@ def main():
     needle = "const std::string home = executableDirectory();"
     if cli.count(needle) != 1:
         sys.exit("Unexpected CLI resource lookup")
-    (stage / "main.cpp").write_text(cli.replace(needle, 'const std::string home = "/";'))
+    cli = cli.replace(needle, 'const std::string home = "/";')
+    serial = "probe::configureFromEnvironment();"
+    if cli.count(serial) != 1:
+        sys.exit("Unexpected CLI probe configuration")
+    (stage / "main.cpp").write_text(cli.replace(serial, "probe::setThreads(1);"))
     assets = ["library.phoswt", "bass.phosmdl", "melody.phosmdl", "voices.phosvx"]
     for asset in assets:
         f = core / "data" / asset

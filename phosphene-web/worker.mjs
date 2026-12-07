@@ -10,7 +10,6 @@ self.onmessage = async ({data}) => {
     const module = await createModule({
       noInitialRun: true,
       locateFile: name => new URL("./generated/" + name, import.meta.url).href,
-      preRun: [m => { m.ENV.PHOS_PROBE_THREADS = "1"; }],
       print: s => logs.push(String(s)),
       printErr: s => logs.push(String(s))
     });
