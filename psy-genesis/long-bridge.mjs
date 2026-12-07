@@ -1,3 +1,4 @@
+import {createPsySpace} from './psy-space.mjs';
 import {evolutionState} from './sound-evolution.mjs';
 // GENESIS timbres in the existing long-form arrangement, not a repeated loop.
 import {patch,genomePatch,validateGenome,synthNote,textureNote,sampleVoice} from './genesis.mjs';
@@ -35,5 +36,6 @@ export function createLongGenesis(sr,bpm,seed,rootHz,options={}){
  // Fast path: voice lookup changes only when its note changes.
  const previous=[NaN,NaN,NaN],current=[null,null,null],lastAge=[Infinity,Infinity,Infinity];
  function read(role,hz,age,time=0){if(!Number.isFinite(hz)||!Number.isFinite(age)||age<0||age>(role===2?slot:.6)){lastAge[role]=Infinity;return 0;}const evolves=role!==2&&evolutionAmount>0;if(previous[role]!==hz||(evolves&&age<lastAge[role])){previous[role]=hz;const evo=evolves?evolutionState({seconds:Math.max(0,time-age),bpm,amount:evolutionAmount,seed,role}):null;current[role]=note(role,hz,evo);}lastAge[role]=age;return current[role]?.[Math.floor(age*sr)]||0;}
- return {mix,lowMix,sampleMix,hasHat:!!hat,hasClap:!!clap,hat(age){return hat?.[Math.floor(age*sr)]||0;},clap(age){return clap?.[Math.floor(age*sr)]||0;},kick(age){return kick[Math.floor(age*sr)]||0;},bass(hz,age){return read(2,hz,age);},lead(hz,age,time){return read(0,hz,age,time);},counter(hz,age,time){return read(1,hz,age,time);}};
+ const space=createPsySpace(sr,{amount:options.spaceAmount,width:options.spaceWidth});
+ return {space,mix,lowMix,sampleMix,hasHat:!!hat,hasClap:!!clap,hat(age){return hat?.[Math.floor(age*sr)]||0;},clap(age){return clap?.[Math.floor(age*sr)]||0;},kick(age){return kick[Math.floor(age*sr)]||0;},bass(hz,age){return read(2,hz,age);},lead(hz,age,time){return read(0,hz,age,time);},counter(hz,age,time){return read(1,hz,age,time);}};
 }
