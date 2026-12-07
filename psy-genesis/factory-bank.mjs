@@ -1,3 +1,4 @@
+import {rollingBass} from './rolling-bass.mjs';
 // Original, dependency-free GENESIS factory sound designs.
 const TAU=2*Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const factoryRoles=['kick','bass','laser','squelch','goa','forest','atmosphere','riser'];
@@ -5,10 +6,11 @@ export const factoryProfiles=['fullon','goa','forest','dark'];
 const labels={kick:'Tuned kick',bass:'Rolling bass',laser:'Psy laser',squelch:'Liquid squelch',goa:'Goa lead',forest:'Forest texture',atmosphere:'Atmosphere',riser:'Transition riser'};
 export const factoryCatalog=factoryRoles.flatMap(role=>factoryProfiles.map((profile,variant)=>({id:role+'-'+profile,role,profile,variant,label:labels[role]+' · '+profile,referenceHz:role==='kick'||role==='bass'?55:220})));
 function rng(seed){let x=seed>>>0||1;return()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return(x>>>0)/4294967296;};}
-export function factorySound(id,{sr=44100,hz=null,bpm=145,seed=1977}={}){
+export function factorySound(id,{sr=44100,hz=null,bpm=145,seed=1977,bassEngine='legacy'}={}){
  const item=factoryCatalog.find(x=>x.id===id);if(!item)throw Error('Unknown factory sound');if(!Number.isFinite(sr)||sr<8000||sr>96000||!Number.isFinite(bpm)||bpm<100||bpm>220)throw Error('Invalid render settings');
  const {role,variant:v}=item,f=hz??item.referenceHz;if(!Number.isFinite(f)||f<30||f>1500)throw Error('Invalid tuning');
  const beat=60/bpm,seconds=role==='kick'||role==='bass'?beat*.2275:role==='laser'?beat*.55:role==='atmosphere'||role==='riser'?beat*2:beat*.78;
+ if(role==='bass'&&bassEngine==='rolling-v2')return {pcm:rollingBass({sr,hz:f,bpm,variant:v}),sr,hz:f,id,role,profile:item.profile};
  const n=Math.max(16,Math.round(seconds*sr)),pcm=new Float32Array(n),random=rng(seed^Math.imul(v+1,0x45d9f3b)^factoryRoles.indexOf(role)),phase=random()*TAU;
  let ph=0,mod=0,low=0,high=0,prevNoise=0,noiseState=0,max=0;
  const weights=[.78,.61,.46,.86],harmonic=weights[v],maxH=Math.min(24,Math.floor(sr*.39/f));
