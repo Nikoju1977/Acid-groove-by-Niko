@@ -58,7 +58,7 @@ def main():
             "-I" + str(core / "include"), "-I" + str(core / "third_party")]
     args += [str(stage / "FieldLibrary.cpp") if s == "src/FieldLibrary.cpp" else str(core / s) for s in sources]
     args += [str(stage / "main.cpp"), "-sMODULARIZE=1", "-sEXPORT_ES6=1",
-             "-sENVIRONMENT=worker", "-sALLOW_MEMORY_GROWTH=1", "-sSTACK_SIZE=16777216",
+             "-sENVIRONMENT=worker,node", "-sALLOW_MEMORY_GROWTH=1", "-sSTACK_SIZE=16777216",
              "-sINITIAL_MEMORY=67108864", "-sMAXIMUM_MEMORY=1073741824",
              "-sINVOKE_RUN=0", "-sEXIT_RUNTIME=0", "-sFORCE_FILESYSTEM=1",
              "-sEXPORTED_RUNTIME_METHODS=['callMain','FS']", "-sDISABLE_EXCEPTION_CATCHING=0"]
