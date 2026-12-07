@@ -34,6 +34,12 @@ jobs:
         run: bash phosphene-web/bootstrap-emsdk.sh --install
       - name: Compile real Phosphene and verify generated WAV
         run: bash phosphene-web/bootstrap-emsdk.sh --build
+      - name: Verify genuine audio in Chromium at mobile viewport
+        run: |
+          npm install --prefix "$RUNNER_TEMP/phos-browser" --no-save playwright@1.51.1
+          "$RUNNER_TEMP/phos-browser/node_modules/.bin/playwright" install chromium
+          cp phosphene-web/browser-smoke.mjs "$RUNNER_TEMP/phos-browser/browser-smoke.mjs"
+          node "$RUNNER_TEMP/phos-browser/browser-smoke.mjs"
       - name: Summarize local build outputs
         run: |
           ls -lh phosphene-web/generated/phos-render.*
