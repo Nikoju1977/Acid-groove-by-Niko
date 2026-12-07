@@ -1,3 +1,4 @@
+import {createFIR} from './fir-decimator.mjs';
 // NIKO PSY GENESIS — original experimental instrument laboratory.
 import {factorySound,factoryProfiles} from './factory-bank.mjs';
 import {prepareSample,matchPolarity} from './sample-analysis.mjs';
@@ -84,9 +85,12 @@ export function compileModulation({profile='off',amount=.6,routes=null,seed=1977
   for(let i=0;i<8;i++)output[i]=clamp(output[i],-1,1);return output;
  }};
 }
-export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8,bpm=145,phrase=0,modulation={}}={}){
+export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8,bpm=145,phrase=0,modulation={},decimation='legacy'}={}){
  if(![1,2,4,8].includes(oversample)||!Number.isFinite(hz)||hz<20||hz>5000||!Number.isFinite(seconds)||seconds<=0||seconds>4||!Number.isFinite(sr)||sr<8000||sr>96000)throw Error('Paramètres de note invalides');
+ if(!['legacy','fir'].includes(decimation))throw Error('Invalid decimation mode');
  const os=oversample,rate=sr*os,n=Math.round(sr*seconds),out=new Float32Array(n),hold=Math.max(.02,seconds-p.release);
+ const fir=decimation==='fir'&&os>1?createFIR(os):null;
+ function capture(j,x){const i=Math.floor((j-(fir?.delay||0))/os);if(i<0||i>=n)return;const fade=Math.min(1,i/(sr*.003),(n-1-i)/(sr*.015));out[i]=x*Math.max(0,fade);}
  const carrier=[0,0,0],mod=[0,0,0],r=random(p.seed^Math.round(hz)),phase=r()*TAU;
  let ic1=0,ic2=0,lp1=0,lp2=0,lp3=0,lp4=0,form1=0,form2=0;
  const aa=1-Math.exp(-TAU*Math.min(sr*.38,rate*.4)/rate);
@@ -130,8 +134,10 @@ export function synthNote(p,{hz=220,seconds=.6,sr=44100,oversample=2,velocity=.8
   const drive=1.6+m[5]*.85,shaped=Math.tanh((v2*.84+v1*.16)*drive)/Math.tanh(drive);
   // Four-pole anti-alias low-pass before decimation. Not a brick-wall filter.
   lp1+=(shaped-lp1)*aa;lp2+=(lp1-lp2)*aa;lp3+=(lp2-lp3)*aa;lp4+=(lp3-lp4)*aa;
-  if(j%os===os-1){const i=Math.floor(j/os),fade=Math.min(1,i/(sr*.003),(n-1-i)/(sr*.015));out[i]=lp4*Math.max(0,fade);}
+  if(fir)fir.push(shaped);
+  if(j%os===os-1)capture(j,fir?fir.read():lp4);
  }
+ if(fir)for(let j=n*os;j<n*os+fir.delay;j++){fir.push(0);if(j%os===os-1)capture(j,fir.read());}
  return out;
 }
 // GENESIS V4: windowed granular resampling and damped, tuned delay resonators.
