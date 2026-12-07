@@ -15,6 +15,7 @@ export function createLongGenesis(sr,bpm,seed,rootHz,options={}){
  function blend(target,alt,amount){const phase=matchPolarity(target,alt,sr).sign;for(let i=0;i<target.length;i++)target[i]=target[i]*(1-amount)+(alt[i]||0)*amount*phase;}
  if(prepared.kick&&sampleMix){const ref=reference(prepared.kick,options.kickHz);if(options.kickMode==='full'){const alt=sampleVoice(prepared.kick,{sr,seconds:kick.length/sr,pitch:ref?clamp(root/ref,.5,2):1,peak:.82});blend(kick,alt,sampleMix);}else{const click=sampleVoice(prepared.kick,{sr,seconds:Math.min(.055,kick.length/sr),highpass:650,peak:.24});for(let i=0;i<click.length;i++)kick[i]=clamp(kick[i]+click[i]*sampleMix,-.95,.95);}}
  const hat=prepared.hat?sampleVoice(prepared.hat,{sr,seconds:Math.min(.18,slot*1.6),highpass:2500,peak:.22}):null,clap=prepared.clap?sampleVoice(prepared.clap,{sr,seconds:Math.min(.25,slot*2.5),highpass:220,peak:.28}):null;
+ const decimation=options.decimation==='fir'?'fir':'legacy';
  const mode=['off','grain','resonator','hybrid','spectral','spectralHybrid'].includes(options.texture)?options.texture:'spectral';
  const modulation={profile:['off','liquid','organic','cosmic','alien'].includes(options.motion)?options.motion:'cosmic',amount:.6};
  function key(hz){return Math.round(69+12*Math.log2(clamp(hz,30,1500)/440));}
@@ -22,8 +23,8 @@ export function createLongGenesis(sr,bpm,seed,rootHz,options={}){
   const k=key(hz),cache=caches[role];let a=cache.get(k);if(a)return a;
   const f=clamp(440*2**((k-69)/12),30,1500);
   if(role===2){a=factorySound('bass-'+profile,{sr,hz:f,bpm,seed}).pcm;if(prepared.bass&&sampleMix){const ref=reference(prepared.bass,options.bassHz)||55,alt=sampleVoice(prepared.bass,{sr,seconds:a.length/sr,pitch:clamp(f/ref,.5,2),peak:.64});blend(a,alt,sampleMix);}}
-  else{const q=role===0?p:counter,seconds=.6;const dry=synthNote(q,{sr,hz:f,seconds,bpm,oversample:2,modulation});
-   const donor=mode.startsWith('spectral')?synthNote(patch((q.index+48)%128,seed),{sr,hz:f,seconds,bpm,oversample:2}):null;
+  else{const q=role===0?p:counter,seconds=.6;const dry=synthNote(q,{sr,hz:f,seconds,bpm,oversample:2,modulation,decimation});
+   const donor=mode.startsWith('spectral')?synthNote(patch((q.index+48)%128,seed),{sr,hz:f,seconds,bpm,oversample:2,decimation}):null;
    a=textureNote(dry,{mode,amount:.45,sr,hz:f,bpm,seed,donor});
    let peak=0;for(const x of a)peak=Math.max(peak,Math.abs(x));const gain=Math.min(3,.8/Math.max(1e-8,peak));for(let i=0;i<a.length;i++)a[i]*=gain;
   }
