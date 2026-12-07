@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acid Groove | Phosphene local</title>
+<style>body{background:#10141c;color:#eee;font:16px system-ui;max-width:680px;margin:auto;padding:24px}label{display:block;margin:16px 0}input,select,button{font:inherit;padding:12px;background:#232c38;color:#fff;border:1px solid #6c7885;border-radius:8px}button{margin:8px 8px 8px 0}audio{width:100%}a{color:#8edbff}pre{white-space:pre-wrap;overflow-wrap:anywhere}button:disabled{opacity:.5}</style>
+</head><body><h1>Phosphene · Psytrance Lab</h1><p>Moteur original, rendu local expérimental. Compilation préalable nécessaire.</p>
+<form id="settings"><label>Style <select id="style"><option>Goa</option><option selected>Full-On</option><option>Progressive</option><option>Dark Forest</option><option>Hi-Tech</option></select></label>
+<label>BPM <input id="bpm" type="number" min="100" max="190" value="145" required></label>
+<label>Seed <input id="seed" type="number" min="0" max="4294967295" value="2026" required></label>
+<button type="submit" id="preview">Préécouter 24 s</button><button type="button" id="render" disabled>Générer 7 min</button><button type="button" id="cancel" disabled>Annuler</button></form>
+<p id="status" role="status" aria-live="polite">Prêt pour une compilation locale.</p>
+<audio id="audio" controls preload="metadata"></audio><p><a id="download" hidden download="phosphene.wav">Télécharger le WAV 24 bits</a></p><pre id="log"></pre>
+<p>Phosphene : René Weller, AGPL-3.0. <a href="https://github.com/reneweller-coding/Phosphene/tree/bb5de65c76c9efa8828b2b85ce0f1f71dfa4721e">Source d'origine</a> · <a href="https://github.com/Nikoju1977/Acid-groove-by-Niko/tree/integration/phosphene-native/phosphene-web">Source du pont</a> · <a href="./generated/LICENSE-AGPL.txt">Licence</a>. Aucune garantie.</p>
+<script type="module" src="./ui.mjs"></script></body></html>
