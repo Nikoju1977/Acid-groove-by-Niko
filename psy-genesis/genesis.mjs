@@ -325,7 +325,7 @@ export function renderLoop({index=0,seed=1977,bpm=145,key=0,sr=44100,oversample=
  const p=genome?genomePatch(genome):patch(index,seed),beat=60/bpm,n=Math.round(bars*4*beat*sr),tracks=Object.fromEntries(['kick','bass','lead','reply','hat','clap','psyFx','atmosphere'].map(k=>[k,new Float32Array(n)]));
  const root=55*2**(key/12),k=kick(sr,beat,root),b=bass(sr,beat,root),r=random(seed),scale=[0,2,3,5,7,8,10],cache=new Map();
  const factoryProfile=factory.profile||'off',factoryAmount=factoryProfiles.includes(factoryProfile)?clamp(Number.isFinite(factory.amount)?factory.amount:.6,0,1):0;
- const makeFactory=(role,hz=root)=>factorySound(role+'-'+factoryProfile,{sr,hz,bpm,seed}).pcm;
+ const makeFactory=(role,hz=root)=>factorySound(role+'-'+factoryProfile,{sr,hz,bpm,seed,bassEngine:factory.bassEngine}).pcm;
  if(factoryAmount){for(const [target,role] of [[k,'kick'],[b,'bass']]){const alt=makeFactory(role);for(let i=0;i<target.length;i++)target[i]=target[i]*(1-factoryAmount)+(alt[i]||0)*factoryAmount;}}
  const factoryFX=factoryAmount?{laser:makeFactory('laser',root*4),squelch:makeFactory('squelch',root*4),forest:makeFactory('forest',root*4),riser:makeFactory('riser',root*4),atmosphere:makeFactory('atmosphere',root*4)}:null;
  const kit=sampleKit||{},amount=clamp(Number.isFinite(kit.amount)?kit.amount:.6,0,1),slot=beat*.2275;
