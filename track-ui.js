@@ -51,17 +51,17 @@ let assetBusy=false;
 let techSamples=null;
 const machineBanks={},rackControls=['rackPalette','rackRole','rackMachine','rackRom','rackLoad','rackClear'].map($);settings.push(...rackControls);
 const rackStatus=$('rackStatus');
-function describeRack(){rackStatus.textContent=Object.entries(machineBanks).map(([role,b])=>role+' : '+b.machine+' (notes ROM)').join(' · ')||'Aucune banque ROM chargée. Les timbres originaux ne nécessitent aucune ROM.';}
+function describeRack(){rackStatus.textContent=Object.entries(machineBanks).map(([role,b])=>role+' : '+b.machine+' (notes échantillonnées)').join(' · ')||'Aucune banque échantillonnée chargée. Les timbres originaux ne nécessitent aucune ROM.';}
 for(const id of ['rackPalette','rackRole','rackMachine','rackRom'])$(id).addEventListener('change',()=>{changed();refresh()});
 $('rackClear').onclick=()=>{if(job||assetBusy)return;for(const k of Object.keys(machineBanks))delete machineBanks[k];$('rackRom').value='';describeRack();changed();refresh()};
 function sampleMachine(machine,rom,note){return new Promise((resolve,reject)=>{const worker=new Worker('./legendary/gearmulator/render-worker.js');let timer;const finish=(error,value)=>{clearTimeout(timer);worker.terminate();error?reject(error):resolve(value)};timer=setTimeout(()=>finish(Error('Délai de rendu dépassé : '+machine)),180000);worker.onerror=e=>finish(Error(e.message||'Erreur moteur'));worker.onmessage=({data:d})=>{if(d.error)finish(Error(d.error));else if(d.done)finish(null,d.bytes)};worker.postMessage({options:{machine,bpm:120,bars:1,notes:[note],events:[{tick:0,bytes:[144,note,100]},{tick:720,bytes:[128,note,0]}]},rom});});}
 $('rackLoad').onclick=async()=>{if(job||assetBusy)return;const f=$('rackRom').files[0],machine=$('rackMachine').value,role=$('rackRole').value;if(!f||!f.size||f.size>32*1024**2||/\\.(mp3|wav|flac|ogg|m4a|opus|aac|mp4)$/i.test(f.name)){rackStatus.textContent='Choisis le firmware ROM autorisé, pas un morceau audio.';return;}assetBusy=true;refresh();try{const rom=await f.arrayBuffer(),roots=[];for(const note of [36,48,60,72,84]){rackStatus.textContent='Rendu authentique '+machine+' · '+(roots.length+1)+'/5';const raw=await sampleMachine(machine,rom,note),b=readSingularityWav(raw,5),n=Math.min(96000,Math.floor(b.left.length*24000/b.rate)),data=new Float32Array(n);let peak=0;for(let i=0;i<n;i++){const p=i*b.rate/24000,j=Math.floor(p),k=Math.min(j+1,b.left.length-1),t=p-j;data[i]=((b.left[j]+b.right[j])*(1-t)+(b.left[k]+b.right[k])*t)*.5;peak=Math.max(peak,Math.abs(data[i]));}if(!Number.isFinite(peak)||peak<.0001)throw Error('Note ROM silencieuse : essaie un autre firmware compatible.');for(let i=0;i<n;i++)data[i]*=Math.min(1,(n-1-i)/480);roots.push({note,data});}machineBanks[role]={machine,roots};describeRack();}catch(e){rackStatus.textContent=e.message;}finally{$('rackRom').value='';assetBusy=false;changed();refresh()}};
 async function prepareRack(opts){const sources={};const choice=$('rackPalette').value;const auto=choice==='auto';if(choice!=='native'&&(!auto||opts.instrumentBank==='original')){const {trackPalette,originalBank}=await import('./legendary/engine.mjs');const palette=trackPalette(opts.style,choice);for(const [role,preset] of Object.entries(palette))sources[role]=originalBank(preset);}for(const [role,bank] of Object.entries(machineBanks))sources[role]={roots:bank.roots};if(Object.keys(sources).length)opts.machineSamples=sources;}
 
-const techImport=$('techImport');settings.push(techImport);
+const techImport=$('techImport'),techImportRole=$('techImportRole');settings.push(techImport,techImportRole);techImportRole.onchange=()=>{changed();refresh();};
 techImport.onchange=async()=>{
  if(job||assetBusy)return;
- const chosen=[...techImport.files];if(!chosen.length)return;
+ const chosen=[...techImport.files],role=techImportRole.value;if(!chosen.length)return;
  assetBusy=true;refresh();
  try{
   if(chosen.length>12)throw Error('12 notes maximum.');
@@ -78,8 +78,11 @@ techImport.onchange=async()=>{
    for(let i=0;i<n;i++)data[i]*=Math.min(1,(n-1-i)/Math.max(1,Math.min(240,n/2)));
    roots.push({note,data});
   }
-  techSamples={roots};instruments.querySelector('option[value="tech-import"]').disabled=false;instruments.value='tech-import';
-  $('techImportStatus').textContent=roots.length+' notes WAV chargées · banque prête.';
+  roots.sort((a,b)=>a.note-b.note);
+  if(role==='legacy'){techSamples={roots};instruments.querySelector('option[value="tech-import"]').disabled=false;instruments.value='tech-import';}
+  else if(['bass','lead','stabs'].includes(role)){machineBanks[role]={machine:'WAV importés',roots};describeRack();}
+  else throw Error('Destination inconnue.');
+  $('techImportStatus').textContent=roots.length+' notes WAV chargées · '+role+' · banque prête.';
  }catch(e){$('techImportStatus').textContent=e.message;}finally{techImport.value='';assetBusy=false;changed();refresh();}
 };
 
