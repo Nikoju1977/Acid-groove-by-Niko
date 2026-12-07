@@ -1,0 +1,42 @@
+name: Phosphene WASM verification
+on:
+  push:
+    branches: [integration/phosphene-native]
+    paths:
+      - 'phosphene-web/**'
+      - '.github/workflows/phosphene-wasm.yml'
+      - '.gitmodules'
+      - 'vendor/phosphene'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phosphene-wasm-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.repository == 'Nikoju1977/Acid-groove-by-Niko' && github.ref == 'refs/heads/integration/phosphene-native' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Validate JS protocol and shell syntax
+        run: |
+          bash -n phosphene-web/bootstrap-emsdk.sh
+          python3 -m py_compile phosphene-web/build.py
+          node --check phosphene-web/worker.mjs
+          node --check phosphene-web/ui.mjs
+          node --test phosphene-web/protocol.test.mjs
+      - name: Install pinned Emscripten SDK and verify C++20
+        run: bash phosphene-web/bootstrap-emsdk.sh --install
+      - name: Compile real Phosphene and verify generated WAV
+        run: bash phosphene-web/bootstrap-emsdk.sh --build
+      - name: Summarize local build outputs
+        run: |
+          ls -lh phosphene-web/generated/phos-render.*
+          ls -lh phosphene-web/generated/smoke-fullon.wav
+          echo 'Original C++ WASM renderer and 10-second PCM24 smoke test passed.' >> "$GITHUB_STEP_SUMMARY"
+# No paid runner, artifact storage, deploy, cache or write token.
