@@ -37,9 +37,3 @@ jobs:
         run: |
           ffmpeg -hide_banner -nostdin -i psy-render/NIKO-Full-On-7min.wav -af loudnorm=I=-11:TP=-1.5:LRA=9:print_format=json -f null - 2> psy-render/loudness.txt || { cat psy-render/loudness.txt; exit 1; }
           cat psy-render/loudness.txt
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && hashFiles('psy-render/*.wav') != '' }}
-        with:
-          name: NIKO-Full-On-7min
-          path: psy-render/
-          retention-days: 7
