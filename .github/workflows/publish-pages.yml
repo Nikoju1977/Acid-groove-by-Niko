@@ -41,6 +41,23 @@ jobs:
             cp "$asset" public/
           done
           cp -R sampler public/sampler
+          # Publish both PsyGenesis web entry points and their runtime dependencies.
+          node --check genesis-track-worker.js
+          cp genesis-track-worker.js public/
+          mkdir -p public/psytrance public/psy-genesis
+          cp psytrance/index.html psytrance/director.mjs public/psytrance/
+          for asset in genesis factory-bank bank-storage sample-analysis fir-decimator rolling-bass analog-motion sound-evolution psy-space peak-audit long-bridge worker; do
+            node --check "psy-genesis/$asset.mjs"
+            cp "psy-genesis/$asset.mjs" public/psy-genesis/
+          done
+          cp psy-genesis/index.html public/psy-genesis/
+          cp -R psy-genesis/samples public/psy-genesis/samples
+          test -s public/psytrance/index.html
+          test -s public/psy-genesis/index.html
+          test -s public/genesis-track-worker.js
+          grep -q 'href="./psytrance/"' public/index.html
+          grep -q 'href="./psy-genesis/"' public/index.html
+          node -e "const fs=require('node:fs');const path=require('node:path');for(const dir of ['public/psytrance','public/psy-genesis'])for(const name of fs.readdirSync(dir).filter(x=>/\\.(mjs|html)$/.test(x))){const file=path.join(dir,name);const src=fs.readFileSync(file,'utf8');for(const m of src.matchAll(/(?:from|import)\\s*['\x22]([^'\x22]+)['\x22]/g)){if(m[1].startsWith('.'))if(!fs.existsSync(path.resolve(dir,m[1])))throw Error('Missing published import: '+file+' -> '+m[1]);}}"
           mkdir -p public/legendary
           cp legendary/engine.mjs public/legendary/engine.mjs
           node --test legendary/engine.test.mjs
@@ -74,6 +91,8 @@ jobs:
               assert not p.is_symlink(), f'Symlink: {p}'
               assert p.is_dir() or (p.is_file() and p.stat().st_nlink == 1), f'Unsupported file: {p}'
           assert (root/'index.html').is_file()
+          for name in ['psytrance/index.html','psytrance/director.mjs','psy-genesis/index.html','psy-genesis/worker.mjs','psy-genesis/genesis.mjs','psy-genesis/samples/manifest.json','genesis-track-worker.js']:
+              assert (root/name).is_file(), f'Missing PsyGenesis asset: {name}'
           assert (root/'.nojekyll').is_file()
           assert len(list((root/'legendary/gearmulator/engines').glob('*.wasm'))) == 6
           print('Publication directory validated')
