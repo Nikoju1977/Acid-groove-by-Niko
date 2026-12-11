@@ -1,0 +1,51 @@
+name: NIKO DJ engine smoke test
+on:
+  push:
+    branches: ['dj-lab/underground-december-2026']
+    paths: ['dj-lab/**', '.github/workflows/niko-dj-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install and verify tools
+        run: |
+          python -m pip install 'yt-dlp[default]'
+          yt-dlp --version
+          ffmpeg -version
+          python -m py_compile dj-lab/dj_mix.py
+      - name: Build original test signals and mix
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dj-smoke
+          ffmpeg -v error -f lavfi -i 'aevalsrc=0.4*sin(2*PI*55*t)*exp(-25*mod(t\,60/140)):s=48000:d=16' -ac 2 dj-smoke/a.wav
+          ffmpeg -v error -f lavfi -i 'aevalsrc=0.4*sin(2*PI*70*t)*exp(-25*mod(t\,60/140)):s=48000:d=16' -ac 2 dj-smoke/b.wav
+          printf '%s\n' '[{"path":"a.wav","bpm":140,"bars":8},{"path":"b.wav","bpm":140,"bars":8}]' > dj-smoke/manifest.json
+          python dj-lab/dj_mix.py dj-smoke/manifest.json --bars 2 --output dj-smoke/test.mp3
+          python dj-lab/dj_mix.py dj-smoke/manifest.json --bars 2 --output dj-smoke/test.wav
+          python - <<'PY'
+          import json, subprocess
+          for extension in ("mp3","wav"):
+              info=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_format","-show_streams","-of","json","dj-smoke/test."+extension]))
+              assert abs(float(info["format"]["duration"])-24)<.2, info
+              assert info["streams"][0]["channels"]==2
+              assert info["streams"][0]["sample_rate"]=="48000"
+              print(extension, "passed")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NIKO-DJ-smoke-audio
+          path: |
+            dj-smoke/test.mp3
+            dj-smoke/test.wav
+          retention-days: 1
